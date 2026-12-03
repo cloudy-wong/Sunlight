@@ -32,7 +32,7 @@ import {
   type CaptureStatus,
 } from "./templates";
 
-/** 采集落点（相对 vault 根；默认收进 Inbox）。 */
+/** 采集落点（默认库内 `Inbox/`；调用方可通过 `CaptureDeps.folder` 覆盖）。 */
 export const DEFAULT_CAPTURE_FOLDER = "Inbox";
 
 export type CaptureFailureReason = "bad-uri" | "scheme-not-allowed";

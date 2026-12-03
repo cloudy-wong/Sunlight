@@ -1,7 +1,7 @@
 {
   "id": "sunlight",
   "name": "Sunlight",
-  "version": "0.1.0",
+  "version": "0.9.0",
   "minAppVersion": "1.10.2",
   "description": "Sunlight 工作台：把任务、查询、日记、项目与知识采集收进一个 Obsidian 工作台。",
   "author": "Sunlight Contributors",

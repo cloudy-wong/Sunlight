@@ -8,6 +8,27 @@
   --sunlight-border: var(--background-modifier-border);
 }
 
+/* P-71 · A3 无障碍 token（亮/暗两套）：.sl-* 与 CRM 行内色值一律引这里的变量，
+   不在规则里散写色值。对比度按 WCAG 4.5:1 选值（暗色底 #1c1c1c 下 text 12.7:1 / muted 7.4:1 /
+   danger 6.7:1 / warn 8.9:1），实测见 QA/P-71/a11y.json。 */
+body {
+  --sl-color-text: #1f1f1f;
+  --sl-color-muted: #6b7280;
+  --sl-color-danger: #b42318;
+  --sl-color-warn: #b45309;
+  --sl-color-surface: #ffffff;
+  --sl-color-surface-alt: #f6f7f9;
+}
+
+body.theme-dark {
+  --sl-color-text: #e6e6e6;
+  --sl-color-muted: #b3b8c2;
+  --sl-color-danger: #ff8a80;
+  --sl-color-warn: #f0b429;
+  --sl-color-surface: #1c1c1c;
+  --sl-color-surface-alt: #262626;
+}
+
 .sunlight-view {
   display: flex;
   flex-direction: column;
@@ -1015,4 +1036,210 @@
   .canvas.sl-canvas-touch[data-sl-touch="pan"] .canvas-node-group::after {
     pointer-events: none;
   }
+}
+
+/* P-64 · Life OS 看板（sunlight-lifeos）与移动端录入表单。
+   取值逐条对应 docs/design-tokens.md：色/间距/字号三段。 */
+.sl-lifeos {
+  box-sizing: border-box;
+  max-width: min(100%, 720px);
+  margin: 0 auto;
+  padding: 12px; /* space-3 */
+  overflow-x: hidden;
+  color: var(--sl-color-text);
+  font-size: 14px; /* font-body */
+  line-height: 1.4;
+}
+
+.sl-lifeos-header {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px; /* space-2 */
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 12px; /* space-3 */
+}
+
+.sl-lifeos-title {
+  margin: 0;
+  font-size: 16px; /* font-title */
+}
+
+.sl-lifeos-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px; /* space-2 */
+}
+
+.sl-lifeos-control {
+  display: flex;
+  align-items: center;
+  gap: 4px; /* space-1 */
+}
+
+.sl-lifeos-label {
+  font-size: 12px; /* font-caption */
+  color: var(--sl-color-muted);
+}
+
+.sl-lifeos-select,
+.sl-lifeos-input,
+.sl-lifeos-save {
+  box-sizing: border-box;
+  min-height: 44px; /* touch-min */
+  font-size: 14px; /* font-body */
+}
+
+.sl-lifeos-select {
+  min-width: 96px;
+}
+
+.sl-lifeos-summary {
+  font-size: 12px; /* font-caption */
+  color: var(--sl-color-muted);
+  margin-bottom: 8px; /* space-2 */
+}
+
+.sl-lifeos-chart-wrap {
+  position: relative;
+  width: 100%;
+  margin-bottom: 8px; /* space-2 */
+  background: var(--sl-color-surface);
+}
+
+.sl-lifeos-chart {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+
+.sl-lifeos-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px; /* space-3 */
+  margin-top: 4px; /* space-1 */
+  font-size: 12px; /* font-caption */
+  color: var(--sl-color-muted);
+}
+
+.sl-lifeos-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px; /* space-1 */
+}
+
+.sl-lifeos-swatch {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+}
+
+.sl-lifeos-hover {
+  position: absolute;
+  z-index: 2;
+  padding: 4px 8px; /* space-1 space-2 */
+  background: var(--sl-color-surface-alt);
+  border: 1px solid #e4e4e7;
+  border-radius: 4px;
+  font-size: 11px; /* font-tick */
+  color: var(--sl-color-text);
+  pointer-events: none;
+  white-space: nowrap;
+}
+
+.sl-lifeos-table-wrap {
+  width: 100%;
+  overflow-x: hidden;
+  margin-bottom: 16px; /* space-4 */
+}
+
+.sl-lifeos-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 12px; /* font-caption */
+}
+
+.sl-lifeos-table th,
+.sl-lifeos-table td {
+  padding: 4px 8px; /* space-1 space-2 */
+  text-align: left;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+
+.sl-lifeos-table th {
+  background: var(--sl-color-surface-alt);
+  color: var(--sl-color-muted);
+  font-weight: 600;
+}
+
+.sl-lifeos-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px; /* space-2 */
+  align-items: flex-end;
+}
+
+.sl-lifeos-field {
+  display: flex;
+  flex-direction: column;
+  gap: 4px; /* space-1 */
+  width: min(100%, 320px);
+}
+
+.sl-lifeos-input {
+  width: 100%;
+}
+
+.sl-lifeos-save {
+  padding: 0 16px; /* space-4 */
+  cursor: pointer;
+}
+
+.sl-lifeos-status {
+  flex-basis: 100%;
+  font-size: 12px; /* font-caption */
+  color: var(--sl-color-muted);
+  min-height: 1.4em;
+}
+
+.sl-lifeos-error {
+  color: var(--sl-color-danger);
+}
+
+.sl-lifeos-skeleton {
+  padding: 24px; /* space-6 */
+  color: var(--sl-color-muted);
+  font-size: 12px;
+}
+
+@media (max-width: 480px) {
+  /* 375px：表头 6 列折两行（3+3），触控目标保持 44px，不产生横向滚动。 */
+  .sl-lifeos-table thead tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sl-lifeos-table tbody tr {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+
+  .sl-lifeos-header {
+    align-items: flex-start;
+  }
+}
+
+/* P-71 · A3：焦点可见。Obsidian 核心 CSS 有 `:focus{outline:none}`，插件控件若不自己给指示
+   就会「Tab 得到焦点但看不见」。这里只作用于 Sunlight 自己的视图容器，不碰 Obsidian 核心。
+   同时覆盖 `:focus`：Chromium 对 `input[type=date]` 这类原生控件在键盘聚焦时不一定命中
+   `:focus-visible`（实测 `matches(':focus-visible')===false`），只写 `:focus-visible` 会漏。 */
+.workspace-leaf-content[data-type^="sunlight-"] :is(button, input, select, textarea, a[href], [tabindex]):focus,
+.workspace-leaf-content[data-type^="sunlight-"] :is(button, input, select, textarea, a[href], [tabindex]):focus-visible {
+  /* !important：Obsidian 核心对 input[type=date] 等原生控件有一条更高优先级的 outline:none，
+     不加压不住（实测该 input 的 computed outline-style 仍是 none）。 */
+  outline: 2px solid var(--sl-color-text) !important;
+  outline-offset: 2px;
 }

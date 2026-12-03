@@ -1,4 +1,4 @@
-import { Plugin } from "obsidian";
+import { Plugin, requestUrl } from "obsidian";
 import { DOMAIN_FLAGS, createDefaultSettings, type SunlightSettings } from "./core/settings/schema";
 import { loadSettings, migrateSettings } from "./core/settings/migrate";
 import { SunlightSettingTab } from "./core/settings/tab";
@@ -15,6 +15,7 @@ import { attachFolderTemplates } from "./features/automation/folder-templates";
 import { attachSaveHook } from "./features/automation/save-hook";
 import { attachJournalMode, openTodayJournal, registerWritebackJournalCommand } from "./features/journal/commands";
 import { attachJournalMobileCss } from "./features/journal/mobile-css";
+import { attachFollowup, detachFollowup } from "./features/crm/followup-view";
 import { JOURNAL_COMMAND_NAMES } from "./features/journal/journal-ops";
 import { attachBrokenCitations, researchEnabled, type BrokenCitationsAttachment } from "./features/research/broken-citations";
 import { attachPdfAnnotView, type MarginAttachment } from "./features/pdf-annot/margin-view";
@@ -23,6 +24,10 @@ import { attachCanvasNodeOpen } from "./features/canvas-room/open-node";
 import { attachCanvasTouch, type CanvasTouchAttachment } from "./features/canvas-room/touch";
 import { attachCanvasQuarantine, type CanvasQuarantineAttachment } from "./features/canvas-room/quarantine";
 import { attachWebclip, type WebclipAttachment } from "./features/webclip/view";
+import { attachLifeOs, type LifeOsAttachment } from "./features/life-os/view";
+import { createNetworkGuard, type NetworkGuard } from "./features/life-os/network-guard";
+import { appendOuraDecision } from "./features/life-os/product";
+import type { OuraDirectDecision } from "./features/life-os/oauth";
 
 /**
  * Sunlight 装配层（≤120 行）：只做注册与门控，不写业务。
@@ -34,6 +39,11 @@ export default class SunlightPlugin extends Plugin {
   settings: SunlightSettings = createDefaultSettings();
   readOnly = false;
   settingsChangeCount = 0;
+  /**
+   * P-65 · Oura 直连的唯一出网封装（`NetworkGuard`）：设置页二次确认、证据探针都读同一实例。
+   * `requestUrl` 只在本装配层注入一次（全仓扫描白名单见 `tests/unit/repo-network-allowlist.spec.ts`）。
+   */
+  ouraGuard: NetworkGuard = createNetworkGuard({ getSettings: () => this.settings.privacy });
   private tab: SunlightSettingTab | null = null;
   private statusEl: HTMLElement | null = null;
   private reloadTimer: number | null = null;
@@ -43,9 +53,15 @@ export default class SunlightPlugin extends Plugin {
   private canvasTouch: CanvasTouchAttachment | null = null;
   private canvasQuarantine: CanvasQuarantineAttachment | null = null;
   private webclip: WebclipAttachment | null = null;
+  private lifeOs: LifeOsAttachment | null = null;
 
   override async onload(): Promise<void> {
     await this.applyLoadedSettings();
+    // P-65：把真实 requestUrl 注入 NetworkGuard（唯一出网封装）。默认两开关都 false 时它一次都不发。
+    this.ouraGuard = createNetworkGuard({
+      getSettings: () => this.settings.privacy,
+      transport: (request) => this.ouraTransport(request),
+    });
     for (const view of viewRegistrations(this)) {
       this.registerView(view.type, view.create);
     }
@@ -85,6 +101,11 @@ export default class SunlightPlugin extends Plugin {
     // P-60 装配：`flags.webclip=true` 才注册 `sunlight-webclip` 视图、`open-webclip`/`clip-clipboard`
     // 命令与 `obsidian://sunlight` 协议入口（三处同一门控，C-03 §4.4）。
     this.webclip = attachWebclip(this);
+    // P-64 装配：`flags.lifeOs=true` 才注册 `sunlight-lifeos` 视图 + 「打开 Life OS」「记录睡眠」两条命令
+    // （三处同一门控，C-03 §4.4；业务全在 features/life-os）。P-65 同门控再注册「导入 Oura 导出」。
+    this.lifeOs = attachLifeOs(this, this.taskTable.bus);
+    // P-68 装配：注册 `sunlight-followup` 视图 + `open-followup` 命令（「该联系谁」CRM 提醒与纠错）。
+    attachFollowup(this);
   }
 
   override onunload(): void {
@@ -106,6 +127,10 @@ export default class SunlightPlugin extends Plugin {
     this.canvasQuarantine = null;
     this.webclip?.detach();
     this.webclip = null;
+    this.lifeOs?.detach();
+    this.lifeOs = null;
+    // P-68：关掉「该联系谁」leaf（C-02 §2.6）。
+    detachFollowup(this.app);
     this.taskTable = null;
     this.statusEl?.remove();
     this.statusEl = null;
@@ -131,6 +156,32 @@ export default class SunlightPlugin extends Plugin {
     this.settings = migrateSettings(JSON.parse(JSON.stringify(this.settings))).settings;
     await this.saveData(this.settings);
     this.applyFlagSideEffects();
+  }
+
+  /**
+   * P-65 · Oura 直连的真正出网注入点：只有 `NetworkGuard` 放行后才走到这里。
+   * 全仓 `requestUrl(` 调用白名单 = 本文件（装配注入）+ `features/webclip/mobile-import.ts`（P-60/P-61
+   * 既有调用点）；白名单常量与扫描断言见 `tests/unit/repo-network-allowlist.spec.ts`。
+   */
+  private async ouraTransport(request: {
+    readonly url: string;
+    readonly method: string;
+    readonly headers?: Readonly<Record<string, string>>;
+    readonly body?: string;
+  }): Promise<{ status: number; text: string }> {
+    const response = await requestUrl({
+      url: request.url,
+      method: request.method,
+      ...(request.headers === undefined ? {} : { headers: { ...request.headers } }),
+      ...(request.body === undefined ? {} : { body: request.body }),
+      throw: false,
+    });
+    return { status: response.status, text: response.text };
+  }
+
+  /** P-65 · `enableOuraDirect({confirm:true})` 成功后把 ADR-17 追加进库内 `DECISIONS.md`。 */
+  async recordOuraDecision(decision: OuraDirectDecision): Promise<string> {
+    return appendOuraDecision(this.app, decision);
   }
 
   private async applyLoadedSettings(): Promise<void> {

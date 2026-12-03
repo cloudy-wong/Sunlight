@@ -31,6 +31,11 @@ export interface ChecklistInput {
   files: string[];
   version: string;
   subscribed: boolean;
+  /**
+   * 第 4/5/6/7/8/10 项证据链接的基址（可选，默认 `QA_EVIDENCE_DIR` 相对路径）。
+   * 桌面端由 `resolveQaBase(app)` 传入 `file:///<绝对路径>/QA/P-48/`；既有调用不传即向后兼容。
+   */
+  qaBase?: string;
 }
 
 export const CHECKLIST_ITEM_COUNT = 12 as const;
@@ -44,8 +49,47 @@ export const PUBLISH_MANUAL_STEPS = [
   "在 Obsidian 桌面端把 `Docs/` 加入已发布文件夹并检查 100 页索引",
   "点「发布」等待站点构建完成，再复制站点链接人工核对首页与第 100 页",
 ] as const;
-/** 本地静态导出根（file:// 相对 URL 的基址；只在本机打开，不上传）。 */
-export const LOCAL_QA_BASE = "file:///F:/Sunlight/plugin/QA/P-48/";
+/**
+ * QA 证据目录：**vault 相对路径**，不带盘符。
+ *
+ * 发布物 `main.js` 里只留相对路径（换机/换 vault 后仍有效，也不把本机路径写进产物）；
+ * 桌面端由 `resolveQaBase()` 在运行时拼成 `file://` 绝对基址，移动端直接用它。
+ */
+export const QA_EVIDENCE_DIR = "QA/P-48/";
+
+/**
+ * 发布清单里 6 个证据链接（第 4/5/6/7/8/10 项）的基址。
+ *
+ * - **桌面端**：`app.vault.adapter.getBasePath()`（Electron 绝对路径）→
+ *   `file:///<绝对路径>/QA/P-48/`，点开就是本机 QA 证据文件；
+ * - **移动端**（adapter 无 `getBasePath`）/ 单测 / 取不到路径：退回 vault 相对路径
+ *   `QA_EVIDENCE_DIR`，由 Obsidian 在库内打开。
+ *
+ * 只读 `adapter.getBasePath`：不新增设置项、不联网、不 import publish、不调 requestUrl/fetch。
+ */
+export function resolveQaBase(app?: App | null): string {
+  const adapter = (app?.vault as unknown as { adapter?: { getBasePath?: () => string } } | null | undefined)?.adapter;
+  const getBasePath = adapter?.getBasePath?.bind(adapter);
+  if (typeof getBasePath !== "function") {
+    return QA_EVIDENCE_DIR;
+  }
+  let basePath: unknown;
+  try {
+    basePath = getBasePath();
+  } catch {
+    // 移动端/受限宿主上取路径可能抛错：按「拿不到」处理，退回相对路径。
+    return QA_EVIDENCE_DIR;
+  }
+  if (typeof basePath !== "string" || basePath.trim().length === 0) {
+    return QA_EVIDENCE_DIR;
+  }
+  // 盘符 `\` → `/`、去尾斜杠、去前导斜杠后拼 `file:///<绝对路径>/QA/P-48/`。
+  const normalized = basePath.replace(/\\/g, "/").replace(/\/+$/, "").replace(/^\/+/, "");
+  if (normalized.length === 0) {
+    return QA_EVIDENCE_DIR;
+  }
+  return `file:///${normalized}/${QA_EVIDENCE_DIR}`;
+}
 /** 本卡证据文件（清单 status 判据；由 GUI 打开清单时与库内文件路径合并）。 */
 export const QA_EVIDENCE_FILES = [
   "QA/P-48/perf.json",
@@ -62,8 +106,12 @@ export function checklistFilesForDeck(file: string): string[] {
   return [file, ...QA_EVIDENCE_FILES];
 }
 
-/** 12 项模板：id / 文案 / evidencePath / target；status 由 `buildChecklist` 计算。 */
-function itemTemplates(version: string): Array<Omit<ChecklistItem, "status">> {
+/**
+ * 12 项模板：id / 文案 / evidencePath / target；status 由 `buildChecklist` 计算。
+ * `qaBase` 只影响第 4/5/6/7/8/10 项的 url 前缀（默认 vault 相对路径）。
+ */
+function itemTemplates(version: string, qaBase: string = QA_EVIDENCE_DIR): Array<Omit<ChecklistItem, "status">> {
+  const base = qaBase.endsWith("/") ? qaBase : `${qaBase}/`;
   return [
     {
       id: "docs-frontmatter",
@@ -87,31 +135,31 @@ function itemTemplates(version: string): Array<Omit<ChecklistItem, "status">> {
       id: "first-paint",
       label: "首屏 p95 ≤2000ms（5 次冷启动采样）",
       evidencePath: "QA/P-48/perf.json",
-      target: { type: "url", href: `${LOCAL_QA_BASE}perf.json` },
+      target: { type: "url", href: `${base}perf.json` },
     },
     {
       id: "dom-budget",
       label: "DOM 预算：全 deck ≤600 节点、页码 50 / 100",
       evidencePath: "QA/P-48/dom.json",
-      target: { type: "url", href: `${LOCAL_QA_BASE}dom.json` },
+      target: { type: "url", href: `${base}dom.json` },
     },
     {
       id: "mobile-375",
       label: "375px：无横向滚动、翻页按钮 ≥44×44px",
       evidencePath: "QA/P-48/m1.txt",
-      target: { type: "url", href: `${LOCAL_QA_BASE}m1.txt` },
+      target: { type: "url", href: `${base}m1.txt` },
     },
     {
       id: "static-export",
       label: "本地静态导出：index.html + assets/（只相对路径）",
       evidencePath: "QA/P-48/export/manifest.json",
-      target: { type: "url", href: `${LOCAL_QA_BASE}export/index.html` },
+      target: { type: "url", href: `${base}export/index.html` },
     },
     {
       id: "export-manifest",
       label: "导出清单：100 个 section、0 个 404",
       evidencePath: "QA/P-48/export/manifest.json",
-      target: { type: "url", href: `${LOCAL_QA_BASE}export/manifest.json` },
+      target: { type: "url", href: `${base}export/manifest.json` },
     },
     {
       id: PUBLISH_ITEM_ID,
@@ -123,7 +171,7 @@ function itemTemplates(version: string): Array<Omit<ChecklistItem, "status">> {
       id: "viewstate",
       label: "视图状态：关闭后恢复第 57 页（±1、≤300ms）",
       evidencePath: "QA/P-48/viewstate.json",
-      target: { type: "url", href: `${LOCAL_QA_BASE}viewstate.json` },
+      target: { type: "url", href: `${base}viewstate.json` },
     },
     {
       id: "plugin-version",
@@ -146,7 +194,7 @@ function itemTemplates(version: string): Array<Omit<ChecklistItem, "status">> {
  */
 export function buildChecklist(input: ChecklistInput): ChecklistItem[] {
   const files = new Set(input.files);
-  return itemTemplates(input.version).map((template) => {
+  return itemTemplates(input.version, input.qaBase ?? QA_EVIDENCE_DIR).map((template) => {
     if (template.id === PUBLISH_ITEM_ID) {
       return { ...template, status: input.subscribed ? "pass" : "blocked-paid" };
     }
@@ -264,6 +312,8 @@ export class PublishChecklistModal extends Modal {
       files: this.options.files,
       version: this.options.version,
       subscribed: this.options.subscribed,
+      // 桌面端拼本机 file:// 基址；移动端（无 getBasePath）退回 vault 相对路径。
+      qaBase: resolveQaBase(this.app),
     });
     const channels = this.options.channels ?? appChecklistChannels(this.app);
     const linkFor = (item: ChecklistItem): void => {

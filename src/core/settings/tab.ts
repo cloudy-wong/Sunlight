@@ -2,14 +2,30 @@
 // 硬规则：14 个 flag 各渲染一行开关（false 也渲染，可点开）；data-flag 只在开启时写，
 // 关闭行写 data-flag-off。这样默认 14 行、[data-flag] 计数=开启数，A3 的 tasks=false 时计数仍为 0。
 // 外部变更只重建受影响的 flag 分组；纯值变更走 syncValues()，不重建 DOM、不抢焦点。
-import { PluginSettingTab, Setting, type Plugin } from "obsidian";
+import { Modal, Notice, PluginSettingTab, Setting, type Plugin } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "./schema";
 import { docsEnabled, renderDocsSettings } from "../../features/docs/doc-schema";
+import {
+  OURA_CONFIRM_TEXT,
+  disableOuraDirect,
+  enableOuraDirect,
+  ouraDirectStatus,
+  type OuraDirectDecision,
+  type OuraDirectResult,
+} from "../../features/life-os/oauth";
+import type { NetworkGuard } from "../../features/life-os/network-guard";
 
 export interface SunlightSettingsHost extends Plugin {
   settings: SunlightSettings;
   readOnly: boolean;
   saveSettings(): Promise<void>;
+  /**
+   * P-65 · 设置页「Oura 健康数据」开关的生产开启入口：`enableOuraDirect({confirm:true})` 用的
+   * 同一份 `NetworkGuard`（唯一出网封装）。缺失时开关禁用并提示，不静默改成裸布尔。
+   */
+  ouraGuard?: NetworkGuard;
+  /** P-65 · 直连开启成功后把 ADR-17 追加进 `DECISIONS.md`（库内留痕）。 */
+  recordOuraDecision?(decision: OuraDirectDecision): Promise<string>;
 }
 
 const FLAG_LABELS: Record<DomainFlag, string> = {
@@ -53,6 +69,11 @@ const SECTION_TITLES: Record<SectionKey, string> = {
   privacy: "隐私",
   docs: "文档",
 };
+
+/** `ToggleComponent.toggleEl` 是 `<label class="checkbox-container">`，真正的状态在内部 `<input>` 上。 */
+function toggleInputEl(toggle: { toggleEl: HTMLElement }): HTMLElement {
+  return toggle.toggleEl.querySelector("input") ?? toggle.toggleEl;
+}
 
 export class SunlightSettingTab extends PluginSettingTab {
   private readonly host: SunlightSettingsHost;
@@ -240,7 +261,133 @@ export class SunlightSettingTab extends PluginSettingTab {
 
   private renderPrivacy(group: HTMLElement): void {
     this.addToggle(group, "privacy.networkEnabled", "允许联网", "总开关；关闭时 Oura 强制关闭");
-    this.addToggle(group, "privacy.ouraEnabled", "Oura 健康数据", "networkEnabled=false 时写 true 无效");
+    this.addOuraToggle(group);
+  }
+
+  /**
+   * P-65 · 「Oura 健康数据」不是普通布尔：开启必须经 `enableOuraDirect({confirm:true})`
+   * （总开关打开时先弹二次确认 Modal；总开关关闭时走同一入口的 `OURA-NET-OFF` 分支）。
+   * 拒绝/失败保持 `false`，并提示原因；成功才落盘 + 追加 ADR-17。
+   */
+  private addOuraToggle(group: HTMLElement): void {
+    const setting = new Setting(group)
+      .setName("Oura 健康数据")
+      .setDesc("默认关（DEFERRED-07）；开启需二次确认，并写 DECISIONS.md 的 ADR-17");
+    setting.settingEl.dataset.setting = "privacy.ouraEnabled";
+    setting.addToggle((toggle) => {
+      toggle.setValue(this.host.settings.privacy.ouraEnabled === true);
+      toggle.setDisabled(this.host.readOnly);
+      toggle.onChange(async (value) => {
+        if (this.host.readOnly) {
+          toggle.setValue(false);
+          return;
+        }
+        const guard = this.host.ouraGuard;
+        if (guard === undefined) {
+          toggle.setValue(false);
+          new Notice("Sunlight: Oura 直连未装配（ouraGuard 缺失），开关保持关闭");
+          return;
+        }
+        if (!value) {
+          const closed = disableOuraDirect(this.host.settings.privacy);
+          await this.host.saveSettings();
+          new Notice(`Sunlight: ${closed.message}`);
+          this.syncValues();
+          return;
+        }
+        const networkOn = this.host.settings.privacy.networkEnabled === true;
+        // 总开关关闭时不弹确认（开了也无效），但照样走 enableOuraDirect({confirm:true}) 的
+        // OURA-NET-OFF 分支 —— 设置页就是 A4 的产品取证路径。
+        const confirmed = networkOn ? await this.confirmOuraDirect() : false;
+        const confirm = networkOn ? confirmed : true;
+        const result = await enableOuraDirect({
+          settings: this.host.settings.privacy,
+          guard,
+          confirm,
+          probe: false,
+        });
+        if (!result.ok) {
+          this.host.settings.privacy.ouraEnabled = false;
+          await this.host.saveSettings();
+          this.recordOuraDirectProbe(result, confirm, null);
+          new Notice(`Sunlight: ${result.message}`, 9000);
+          this.syncValues();
+          return;
+        }
+        await this.host.saveSettings();
+        let decisionPath: string | null = null;
+        if (result.decision !== undefined && this.host.recordOuraDecision !== undefined) {
+          decisionPath = await this.host.recordOuraDecision(result.decision);
+        }
+        this.recordOuraDirectProbe(result, confirm, decisionPath);
+        new Notice(
+          decisionPath === null
+            ? "Sunlight: Oura 直连已开启（ADR-17 记录待写）"
+            : `Sunlight: Oura 直连已开启；ADR-17 已追加到 ${decisionPath}`,
+          9000,
+        );
+        this.syncValues();
+      });
+      this.controls.set("privacy.ouraEnabled", { el: toggleInputEl(toggle), kind: "boolean" });
+    });
+  }
+
+  /** 二次确认 Modal（确认=true；取消/ESC/关闭=false）。 */
+  private confirmOuraDirect(): Promise<boolean> {
+    return new Promise((resolve) => {
+      let settled = false;
+      const done = (value: boolean): void => {
+        if (settled) {
+          return;
+        }
+        settled = true;
+        resolve(value);
+      };
+      const modal = new Modal(this.app);
+      modal.onOpen = () => {
+        modal.titleEl.setText("开启 Oura 直连？");
+        modal.contentEl.createEl("p", { text: OURA_CONFIRM_TEXT });
+        const row = modal.contentEl.createDiv({ cls: "modal-button-container" });
+        const cancel = row.createEl("button", { text: "取消" });
+        cancel.addEventListener("click", () => {
+          done(false);
+          modal.close();
+        });
+        const confirm = row.createEl("button", { text: "确认开启", cls: "mod-warning" });
+        confirm.setAttr("data-role", "oura-confirm");
+        confirm.addEventListener("click", () => {
+          done(true);
+          modal.close();
+        });
+      };
+      modal.onClose = () => {
+        done(false);
+      };
+      modal.open();
+    });
+  }
+
+  /** 证据探针（只读）：A4 读它证明「设置页开关 → enableOuraDirect」这条生产路径真的走了。 */
+  private recordOuraDirectProbe(
+    result: OuraDirectResult,
+    confirm: boolean,
+    decisionPath: string | null,
+  ): void {
+    (globalThis as Record<string, unknown>).__SL_OURA_DIRECT__ = {
+      via: "settings-toggle",
+      at: new Date().toISOString(),
+      confirm,
+      code: result.code ?? (result.ok ? "OK" : "UNKNOWN"),
+      ok: result.ok,
+      requested: result.requested,
+      settings_unchanged: result.settings_unchanged,
+      message: result.message,
+      networkEnabled: this.host.settings.privacy.networkEnabled,
+      ouraEnabled: this.host.settings.privacy.ouraEnabled,
+      decision_id: result.decision?.id ?? null,
+      decision_path: decisionPath,
+      direct_status: ouraDirectStatus(this.host.settings.privacy),
+    };
   }
 
   private addNumber(group: HTMLElement, key: string, name: string, desc: string, min: number, max: number): void {
@@ -318,7 +465,7 @@ export class SunlightSettingTab extends PluginSettingTab {
         await this.host.saveSettings();
         this.syncValues();
       });
-      this.controls.set(key, { el: toggle.toggleEl, kind: "boolean" });
+      this.controls.set(key, { el: toggleInputEl(toggle), kind: "boolean" });
     });
   }
 
