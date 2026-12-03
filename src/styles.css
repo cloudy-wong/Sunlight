@@ -1,0 +1,1018 @@
+/* Sunlight · 设计变量与骨架样式（P-07 只落最小可用集，视图样式随 P-09 起补充） */
+
+:root {
+  --sunlight-gap: 8px;
+  --sunlight-radius: 6px;
+  --sunlight-row-height: 28px;
+  --sunlight-muted: var(--text-muted);
+  --sunlight-border: var(--background-modifier-border);
+}
+
+.sunlight-view {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sunlight-gap);
+  height: 100%;
+  padding: var(--sunlight-gap);
+  overflow: hidden;
+}
+
+.sunlight-view .sunlight-empty {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+  padding: calc(var(--sunlight-gap) * 2);
+  text-align: center;
+}
+
+.sunlight-view .sunlight-row {
+  align-items: center;
+  border-bottom: 1px solid var(--sunlight-border);
+  display: flex;
+  gap: var(--sunlight-gap);
+  min-height: var(--sunlight-row-height);
+}
+
+/* P-09 可见骨架：工作台 / 错误边界 / 状态栏 / 设置页 */
+.sl-workbench {
+  display: flex;
+  flex-direction: column;
+  gap: var(--sunlight-gap);
+  height: 100%;
+  padding: var(--sunlight-gap);
+  overflow: auto;
+}
+
+.sl-workbench-header {
+  align-items: baseline;
+  border-bottom: 1px solid var(--sunlight-border);
+  display: flex;
+  gap: var(--sunlight-gap);
+  justify-content: space-between;
+  padding-bottom: 4px;
+}
+
+.sl-workbench-header h2 {
+  margin: 0;
+}
+
+.sl-workbench-flag,
+.sl-workbench-hint {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+}
+
+.sl-workbench-grid {
+  display: grid;
+  gap: var(--sunlight-gap);
+  grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
+}
+
+.sl-workbench-card {
+  border: 1px solid var(--sunlight-border);
+  border-radius: var(--sunlight-radius);
+  padding: var(--sunlight-gap);
+}
+
+.sl-workbench-card-title {
+  font-weight: 600;
+}
+
+.sl-workbench-card-desc,
+.sl-workbench-empty,
+.sl-task-table-shell .sl-empty {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+}
+
+.sl-error-boundary {
+  border: 1px solid var(--text-error);
+  border-radius: var(--sunlight-radius);
+  display: flex;
+  flex-direction: column;
+  gap: var(--sunlight-gap);
+  padding: var(--sunlight-gap);
+}
+
+.sl-error-code {
+  color: var(--text-error);
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.sl-error-detail {
+  font-size: var(--font-ui-smaller);
+  margin: 0;
+  white-space: pre-wrap;
+}
+
+.sl-status {
+  cursor: default;
+}
+
+.sl-settings-notice {
+  border-left: 3px solid var(--text-error);
+  color: var(--text-error);
+  padding: 4px 8px;
+}
+
+.sl-settings-value {
+  color: var(--sunlight-muted);
+}
+
+/* P-16 · 表格虚拟滚动：滚动容器 / 撑高画布 / translateY 渲染层 / 44px 行
+   窄屏（≤600px）列宽 flex:1 1 0 并隐藏 owner 列（失败模式③：不写死 min-width）。 */
+.sl-task-table {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-task-table-banner {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+  min-height: 1.2em;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.sl-task-table-toolbar {
+  align-items: center;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  padding: 2px 0;
+}
+
+.sl-task-table-toolbar select,
+.sl-task-table-toolbar input,
+.sl-task-table-toolbar button {
+  max-width: 100%;
+  min-width: 0;
+}
+
+.sl-task-table-head,
+.sl-task-table-row {
+  align-items: center;
+  display: flex;
+  min-width: 0;
+}
+
+.sl-task-table-head {
+  border-bottom: 1px solid var(--sunlight-border);
+  font-weight: 600;
+}
+
+.sl-task-table-row {
+  border-bottom: 1px solid var(--sunlight-border);
+  box-sizing: border-box;
+  contain: layout style;
+  height: var(--sl-row-h, 44px);
+  left: 0;
+  position: absolute;
+  right: 0;
+}
+
+.sl-task-table-row.is-selected {
+  background: var(--background-modifier-hover);
+}
+
+.sl-task-table-cell {
+  flex: 1 1 0;
+  line-height: 1.35;
+  min-width: 0;
+  overflow: hidden;
+  padding: 0 6px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-task-table-head .sl-task-table-cell {
+  cursor: pointer;
+}
+
+.sl-task-table-head .sl-task-table-cell:hover {
+  color: var(--text-accent);
+}
+
+.sl-task-table-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: relative;
+}
+
+.sl-task-table-canvas {
+  min-width: 0;
+  position: relative;
+  width: 100%;
+}
+
+.sl-task-table-layer {
+  left: 0;
+  min-width: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+  will-change: transform;
+}
+
+.sl-task-table-cell[data-editing] {
+  overflow: visible;
+}
+
+.sl-cell-editor {
+  max-width: 100%;
+  width: 100%;
+}
+
+.sl-task-table-row .sl-col-owner,
+.sl-task-table-head .sl-col-owner {
+  flex: 1.2 1 0;
+}
+
+/* P-27：完成按钮列 + 坏 RRULE 行标红 + 孤儿依赖行标 */
+.sl-task-table-cell.sl-col-action {
+  flex: 0 0 64px;
+  padding: 0 4px;
+}
+
+.sl-task-table-row .sl-complete {
+  font-size: var(--font-ui-smaller);
+  max-width: 100%;
+  padding: 0 6px;
+}
+
+.sl-task-table-row.is-invalid,
+.sl-task-table-row.is-invalid .sl-task-table-cell {
+  color: var(--text-error);
+}
+
+.sl-task-table-row.is-invalid {
+  background: rgba(255, 0, 0, 0.08);
+}
+
+.sl-task-table-row.is-dep-missing {
+  box-shadow: inset 3px 0 0 var(--text-error);
+}
+
+.sl-dep-missing,
+.sl-row-error {
+  color: var(--text-error);
+  font-weight: 600;
+}
+
+@media (max-width: 600px) {
+  .sl-task-table-row .sl-col-owner,
+  .sl-task-table-head .sl-col-owner {
+    display: none;
+  }
+
+  .sl-task-table-cell {
+    padding: 0 4px;
+  }
+}
+
+/* P-29 · 收藏库窄屏单列 / 触控目标 / 底部筛选面板 */
+.touch-target {
+  align-items: center;
+  box-sizing: border-box;
+  display: inline-flex;
+  justify-content: center;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+.sl-library {
+  position: relative;
+}
+
+.sl-library-summary {
+  color: var(--sunlight-muted);
+  flex: 0 0 auto;
+  font-size: var(--font-ui-small);
+  min-width: 0;
+  overflow: hidden;
+  padding: 2px 4px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-library-toolbar {
+  align-items: center;
+  display: flex;
+  flex: 0 0 auto;
+  gap: 8px;
+  min-width: 0;
+  padding: 2px 4px;
+}
+
+.sl-library-filter {
+  padding: 0 12px;
+}
+
+.sl-filter-chip {
+  border: 1px solid var(--sunlight-border);
+  border-radius: 999px;
+  color: var(--text-accent);
+  font-size: var(--font-ui-smaller);
+  max-width: 60%;
+  overflow: hidden;
+  padding: 2px 10px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-library-mobile-host {
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.sl-library-mobile {
+  box-sizing: border-box;
+  min-width: 0;
+  padding: 4px 8px;
+}
+
+.sl-library-mobile .sl-library-row {
+  border-bottom: 1px solid var(--sunlight-border);
+  padding: 0;
+}
+
+.sl-library-mobile .sl-library-row.is-flagged .sl-library-title {
+  color: var(--text-error);
+}
+
+.sl-library-cover {
+  background: var(--background-modifier-border);
+}
+
+.sl-library-cover.is-placeholder {
+  background: rgba(128, 128, 128, 0.35);
+}
+
+.sl-library-main {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  justify-content: center;
+}
+
+.sl-library-title {
+  font-size: var(--font-ui-small);
+  line-height: 1.25;
+}
+
+.sl-library-meta {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-smaller);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-library-star,
+.sl-filter-option,
+.sl-filter-close {
+  padding: 0 12px;
+}
+
+.sl-library-star {
+  padding: 0;
+}
+
+.sl-library-empty {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+}
+
+.sl-filter-sheet {
+  background: var(--background-primary);
+  border-top: 1px solid var(--sunlight-border);
+  box-shadow: 0 -4px 12px rgba(0, 0, 0, 0.2);
+}
+
+.sl-filter-header {
+  align-items: center;
+  border-bottom: 1px solid var(--sunlight-border);
+  display: flex;
+  gap: 8px;
+  justify-content: space-between;
+  padding: 8px 12px;
+}
+
+.sl-filter-title {
+  font-weight: 600;
+}
+
+.sl-filter-body {
+  padding: 4px 12px 12px;
+}
+
+.sl-filter-section {
+  padding: 6px 0;
+}
+
+.sl-filter-label {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-smaller);
+  margin-bottom: 4px;
+}
+
+.sl-filter-options {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.sl-filter-option {
+  background: transparent;
+  border: 1px solid var(--sunlight-border);
+  border-radius: var(--sunlight-radius);
+}
+
+.sl-filter-option.is-active {
+  background: var(--background-modifier-hover);
+  border-color: var(--text-accent);
+  color: var(--text-accent);
+}
+
+
+/* P-33 · 项目面板（顶部状态条 / 375px 单列 / 56px 行高 / 44px 触控目标） */
+.project-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  padding: 8px 12px;
+}
+
+.project-panel-status {
+  align-items: center;
+  border-bottom: 1px solid var(--sunlight-border);
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--font-ui-small);
+  gap: 8px;
+  padding: 4px 6px;
+}
+
+.project-panel-title {
+  font-weight: 600;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-panel-aggregate {
+  color: var(--text-accent);
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+
+.project-panel-count {
+  color: var(--sunlight-muted);
+  margin-left: auto;
+  white-space: nowrap;
+}
+
+.project-panel-empty {
+  color: var(--sunlight-muted);
+  padding: 24px 8px;
+  text-align: center;
+}
+
+.project-panel-groups {
+  display: block;
+  min-width: 0;
+}
+
+.project-panel-group {
+  min-width: 0;
+}
+
+.project-panel-group-title {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+  margin: 8px 0 4px;
+}
+
+.project-panel-row {
+  align-items: center;
+  border-bottom: 1px solid var(--sunlight-border);
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-height: 56px;
+  min-width: 0;
+  padding: 4px 6px;
+}
+
+.project-panel-row.is-invalid {
+  color: var(--text-error);
+}
+
+.project-panel-row-main {
+  display: flex;
+  flex: 1 1 140px;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.project-panel-row-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-panel-row-meta {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-smaller);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.project-panel-status-select {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  min-height: 44px;
+  min-width: 44px;
+}
+
+@media (min-width: 640px) {
+  .project-panel-groups {
+    display: grid;
+    gap: 8px;
+    grid-template-columns: 1fr 1fr;
+  }
+}
+
+/* P-39 · 日记字段 Modal（七行）与越界行标红（C-01 §6 data-invalid，P1 第 3 步） */
+.sunlight-journal-fields {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.sunlight-journal-row {
+  border-radius: var(--radius-s);
+  display: flex;
+  gap: 12px;
+  padding: 4px 6px;
+}
+
+.sunlight-journal-label {
+  color: var(--text-muted);
+  flex: 0 0 96px;
+}
+
+.sunlight-journal-row.is-invalid,
+.sunlight-journal-row.is-invalid .sunlight-journal-label {
+  color: var(--text-error);
+}
+
+.sunlight-journal-row.is-invalid {
+  background: rgba(255, 0, 0, 0.08);
+}
+
+/* P-41 · 窄屏（≤480px）日记正文：触控行高 ≥44px + 不产生横向滚动（A2 / 失败模式④）。
+   `sl-journal-note` 只在活动文件位于日记目录时挂到 body（features/journal/mobile-css.ts），
+   桌面端与其它笔记不受影响；正文不设固定 min-width，长内容按容器宽度换行。 */
+@media (max-width: 480px) {
+  body.sl-journal-note .markdown-source-view.mod-cm6 .cm-line,
+  body.sl-journal-note .markdown-preview-view p,
+  body.sl-journal-note .markdown-preview-view li,
+  body.sl-journal-note .markdown-preview-view h1,
+  body.sl-journal-note .markdown-preview-view h2,
+  body.sl-journal-note .markdown-preview-view h3,
+  body.sl-journal-note .markdown-preview-view h4,
+  body.sl-journal-note .markdown-preview-view h5,
+  body.sl-journal-note .markdown-preview-view h6 {
+    box-sizing: border-box;
+    min-height: 44px;
+    padding-bottom: 10px;
+    padding-top: 10px;
+  }
+
+  body.sl-journal-note .markdown-source-view,
+  body.sl-journal-note .markdown-preview-view,
+  body.sl-journal-note .markdown-source-view .cm-scroller,
+  body.sl-journal-note .markdown-source-view .cm-content,
+  body.sl-journal-note .markdown-preview-sizer {
+    max-width: 100%;
+    min-width: 0;
+    overflow-x: hidden;
+  }
+
+  body.sl-journal-note .markdown-source-view .cm-line,
+  body.sl-journal-note .markdown-preview-view,
+  body.sl-journal-note .markdown-preview-view img,
+  body.sl-journal-note .markdown-preview-view table,
+  body.sl-journal-note .markdown-preview-view pre {
+    max-width: 100%;
+  }
+}
+
+/* P-45 · 断链行内标红（[data-broken]）与状态栏计数 */
+.sl-broken-cite {
+  color: var(--text-error);
+  text-decoration: underline wavy var(--text-error);
+  text-underline-offset: 2px;
+}
+
+.sl-broken-status {
+  cursor: pointer;
+}
+
+.sl-broken-status[data-broken-count="0"] {
+  color: var(--sunlight-muted);
+}
+
+/* P-48 · 幻灯片虚拟挂载与发布清单 */
+.sl-slides {
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-slides-scroll {
+  max-width: 100%;
+  overscroll-behavior-y: contain;
+  scroll-snap-type: y mandatory;
+  touch-action: pan-y;
+}
+
+.sl-slides-scroll:focus-visible {
+  outline: 2px solid var(--interactive-accent);
+  outline-offset: -2px;
+}
+
+.sl-slide {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  padding: 6% 8%;
+  overflow: hidden;
+  background: var(--background-primary);
+}
+
+.sl-slide-heading {
+  margin: 0 0 1em;
+  font-size: clamp(20px, 3vw, 34px);
+  line-height: 1.25;
+}
+
+.sl-slide-text {
+  margin: 0 0 0.9em;
+  font-size: clamp(14px, 1.5vw, 18px);
+  line-height: 1.7;
+  overflow-wrap: anywhere;
+}
+
+.sl-slide-snap {
+  width: 100%;
+  pointer-events: none;
+}
+
+.sl-slides-page {
+  position: absolute;
+  top: 10px;
+  right: 14px;
+  padding: 4px 10px;
+  border-radius: 10px;
+  background: var(--background-modifier-hover);
+  color: var(--text-muted);
+  font-variant-numeric: tabular-nums;
+  font-size: 13px;
+  z-index: 3;
+  pointer-events: none;
+}
+
+.sl-slides-nav,
+.sl-slides-checklist {
+  position: absolute;
+  z-index: 4;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 44px;
+  min-height: 44px;
+  width: 44px;
+  height: 44px;
+  padding: 0;
+  border-radius: 12px;
+  border: 1px solid var(--background-modifier-border);
+  background: var(--background-secondary);
+  color: var(--text-normal);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.sl-slides-prev {
+  left: 10px;
+  bottom: 12px;
+}
+
+.sl-slides-next {
+  right: 10px;
+  bottom: 12px;
+}
+
+.sl-slides-checklist {
+  left: 50%;
+  bottom: 12px;
+  transform: translateX(-50%);
+  width: auto;
+  padding: 0 12px;
+  font-size: 13px;
+}
+
+.sl-slides-empty {
+  padding: 32px 24px;
+  color: var(--text-muted);
+}
+
+.sl-checklist {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 12px;
+}
+
+.sl-checklist-row {
+  display: grid;
+  grid-template-columns: 18px minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--background-modifier-border);
+  cursor: pointer;
+}
+
+.sl-checklist-row:hover {
+  background: var(--background-modifier-hover);
+}
+
+.sl-checklist-dot {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  background: var(--text-muted);
+}
+
+.sl-status-pass .sl-checklist-dot {
+  background: var(--color-green);
+}
+
+.sl-status-fail .sl-checklist-dot {
+  background: var(--color-red);
+}
+
+.sl-status-blocked-paid .sl-checklist-dot {
+  background: var(--color-orange, #d9822b);
+}
+
+.sl-checklist-label {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.sl-checklist-status-text {
+  font-size: 12px;
+  color: var(--text-muted);
+  white-space: nowrap;
+}
+
+.sl-checklist-evidence {
+  grid-column: 2 / 4;
+  font-size: 11px;
+  color: var(--text-faint);
+  overflow-wrap: anywhere;
+}
+
+.sl-checklist-note {
+  grid-column: 1 / 4;
+  padding: 8px 4px 2px;
+  border-top: 1px dashed var(--background-modifier-border);
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sl-checklist-steps {
+  margin: 6px 0 0 18px;
+  padding: 0;
+}
+
+@media (max-width: 480px) {
+  .sl-slide {
+    padding: 5% 6%;
+  }
+
+  .sl-slides-nav {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+
+/* P-52 · 页边注视图（sunlight-pdf-margin）：左右定宽 gutter + 正文三列 grid。
+   不变量：G = clamp(200px, 22vw, 280px)（JS 侧 gutterWidthPx() 算好写进 --sl-gutter）；
+   左栏 R_body.left - 8 >= R_note.right、右栏 R_body.right + 8 <= R_note.left；
+   W_view < 640 时改单列（R_body.bottom + 8 <= R_note.top），纵向无横向溢出。 */
+.sl-margin {
+  --sl-gutter: 240px;
+  --sl-gap: 8px;
+  --sl-page-h: 792px;
+  --sl-note-h: 38px;
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sl-margin-status {
+  flex: 0 0 auto;
+  padding: 4px 8px;
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sl-margin-skeleton {
+  padding: 16px;
+  color: var(--text-muted);
+}
+
+.sl-margin-error {
+  padding: 16px;
+  color: var(--text-error);
+}
+
+.sl-margin-scroll {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overflow-x: hidden;
+}
+
+.sl-margin-grid {
+  display: grid;
+  grid-template-columns: var(--sl-gutter) minmax(0, 1fr) var(--sl-gutter);
+  column-gap: var(--sl-gap);
+  row-gap: var(--sl-gap);
+  align-items: stretch;
+}
+
+.sl-margin-rail {
+  position: relative;
+  min-width: 0;
+}
+
+.sl-margin-body {
+  position: relative;
+  min-width: 0;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 4px;
+  background: var(--background-primary-alt);
+}
+
+.sl-margin-note {
+  position: absolute;
+  left: 0;
+  right: 0;
+  width: auto;
+  box-sizing: border-box;
+  height: var(--sl-note-h);
+  overflow: hidden;
+  overflow-wrap: anywhere;
+  word-break: break-word;
+  padding: 2px 6px;
+  border: 1px solid var(--background-modifier-border);
+  border-left: 3px solid var(--sl-note-color, #ffff00);
+  border-radius: 3px;
+  background: var(--background-secondary);
+  font-size: 11px;
+  line-height: 1.25;
+  cursor: pointer;
+}
+
+.sl-margin-note:hover {
+  background: var(--background-modifier-hover);
+}
+
+.sl-margin-note.is-dangling {
+  opacity: 0.55;
+  border-left-color: var(--text-faint);
+}
+
+.sl-margin-note.is-approx {
+  border-style: dashed;
+}
+
+.sl-margin-note-head {
+  display: flex;
+  justify-content: space-between;
+  gap: 6px;
+  color: var(--text-muted);
+}
+
+.sl-margin-note-quote {
+  margin-top: 1px;
+  color: var(--text-normal);
+}
+
+.sl-margin-note-quote.is-empty {
+  color: var(--text-faint);
+}
+
+.sl-margin-note-dangling {
+  color: var(--text-error);
+}
+
+.sl-margin-note-approx {
+  color: var(--text-faint);
+}
+
+.sl-margin[data-layout="stacked"] .sl-margin-grid {
+  grid-template-columns: minmax(0, 1fr);
+}
+
+.sl-margin[data-layout="stacked"] .sl-margin-body {
+  order: 1;
+}
+
+.sl-margin[data-layout="stacked"] .sl-margin-rail[data-side="left"] {
+  order: 2;
+}
+
+.sl-margin[data-layout="stacked"] .sl-margin-rail[data-side="right"] {
+  order: 3;
+}
+
+.sl-margin[data-layout="stacked"] .sl-margin-rail {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sl-margin-pool {
+  display: none;
+}
+
+.sl-margin[data-layout="stacked"] .sl-margin-note {
+  position: static;
+  width: 100%;
+  min-height: 44px;
+  height: auto;
+}
+
+/* P-56 · canvas-room：窄屏画布节点的透明扩边（命中区 ≥44×44 屏幕像素）。
+   44px 是屏幕像素，节点尺寸是画布单位，除以当前画布缩放即换算回画布单位；
+   --sl-canvas-scale 由 features/canvas-room/touch.ts 写在 .canvas 上（默认 1）。
+   扩边挂在 `.canvas-node-container`（节点内容的父元素）而不是 `.canvas-node`：
+   Obsidian 的拖拽/选中处理器挂在内容层，若扩边命中在 `.canvas-node` 上（祖先），
+   事件不会再冒泡到后代处理器，节点就拖不动了。
+   双指（data-sl-touch="pan"）时关掉扩边，手势交回画布做平移/缩放。 */
+@media (max-width: 480px) {
+  /* 节点的内容容器默认 `overflow: hidden` 会把扩边裁掉，这里只放开裁剪，不改尺寸。 */
+  .canvas.sl-canvas-touch .canvas-node-container {
+    overflow: visible;
+  }
+
+  /* 节点上禁止浏览器自带的触摸手势/长按菜单：拖动由 touch.ts 接管（拖节点即移动），
+     背景仍走平台平移，所以这里只作用于节点，不做全局 `touch-action`。 */
+  .canvas.sl-canvas-touch .canvas-node,
+  .canvas.sl-canvas-touch .canvas-node-container,
+  .canvas.sl-canvas-touch .canvas-node-group {
+    touch-action: none;
+    -webkit-touch-callout: none;
+  }
+
+  .canvas.sl-canvas-touch .canvas-node-container::after,
+  .canvas.sl-canvas-touch .canvas-node-group::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    top: 50%;
+    width: max(100%, calc(44px / var(--sl-canvas-scale, 1)));
+    height: max(100%, calc(44px / var(--sl-canvas-scale, 1)));
+    transform: translate(-50%, -50%);
+    /* 放在节点内容**下面**：视觉矩形内的按下仍然命中原来的内容元素，
+       平台的「按住再拖/点选」手势不被打断；扩边只在视觉矩形之外那圈起作用。 */
+    z-index: -1;
+  }
+
+  .canvas.sl-canvas-touch[data-sl-touch="pan"] .canvas-node-container::after,
+  .canvas.sl-canvas-touch[data-sl-touch="pan"] .canvas-node-group::after {
+    pointer-events: none;
+  }
+}

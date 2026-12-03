@@ -1,0 +1,28 @@
+// Sunlight · 状态栏项（A6：禁用插件后 .sl-status 必须为 0）
+import type { Plugin } from "obsidian";
+
+export interface StatusBarHost {
+  settings: { flags: Record<string, boolean> };
+}
+
+/** 1 个状态栏项：注册在 plugin 上，onunload 由 main.ts 调 remove()。 */
+export function createStatusBar(plugin: Plugin, host: StatusBarHost): HTMLElement {
+  const el = plugin.addStatusBarItem();
+  el.addClass("sl-status");
+  el.setAttr("aria-label", "Sunlight");
+  updateStatusBar(el, host);
+  return el;
+}
+
+export function updateStatusBar(el: HTMLElement, host: StatusBarHost): void {
+  const enabled = Object.values(host.settings.flags).filter(Boolean).length;
+  el.setText(`Sunlight · ${enabled} 域`);
+}
+
+/**
+ * P-39：把一条**单行**提示写进同一个状态栏项（复用 `.sl-status`，不新建第二项）。
+ * 换行一律压成空格，保证「状态栏恰好 1 行」；下一次 `updateStatusBar` 会覆盖回域计数。
+ */
+export function setStatusBarMessage(el: HTMLElement, message: string): void {
+  el.setText(message.replace(/\s*[\r\n]+\s*/g, " "));
+}

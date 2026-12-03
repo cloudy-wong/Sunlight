@@ -1,0 +1,445 @@
+/**
+ * P-17 · 采集命令（A1）：`sunlight:capture-uri` / `sunlight:capture-clipboard` /
+ * `sunlight:capture-import` 三条命令收在同一处注册，只在 `flags.capture` 为真时注册
+ * （失败模式②：三条同生共死，避免只剩两条）。
+ *
+ * 剪贴板可用性判定（A1「剪贴板为空时前两条置灰」）：
+ * - 桌面端 Electron 暴露同步 `clipboard.readText()`，`checkCallback(true)` 直接读真实剪贴板，
+ *   为空返回 false → Obsidian 命令面板不给执行（置灰/隐藏由平台决定，本卡只保证返回值）；
+ * - 移动端不调 `navigator.clipboard.readText()`（D8-05 / 被否方案②：无用户手势会被 WKWebView 拒绝），
+ *   采集走 `mobile-entry` 的采集面板入口。
+ *
+ * 信封：每次批量写（每 20 条）发一条 C-04 `sunlight:write`（`feature.capture`），
+ * 装配层可把任务的 EventBus 传进来；不传时只回调、不发总线（单测/证据可注入 spy）。
+ */
+import { Notice, Platform, type App, type Command, type TFile } from "obsidian";
+import { EventBus, toIsoTimestamp } from "../../core/event-bus/bus";
+import type { SunlightSettings } from "../../core/settings/schema";
+import { captureFromClipboard, type CaptureWriteEvent } from "./capture";
+import { captureVaultOf, IMPORT_CHUNK_SIZE, importBatch, writeParsedClipboard } from "./import-batch";
+import { registerMobileEntry } from "./mobile-entry";
+import { parseClipboard } from "./parse-clipboard";
+
+export const CAPTURE_COMMAND_IDS = {
+  uri: "capture-uri",
+  clipboard: "capture-clipboard",
+  import: "capture-import",
+} as const;
+
+export type CaptureCommandKind = keyof typeof CAPTURE_COMMAND_IDS;
+
+/** 采集落点：卡面写 `Inbox/`；dev-vault 真实目录名是小写 `inbox`（Obsidian 路径缓存大小写敏感）。 */
+export const CAPTURE_FOLDER = "inbox" as const;
+
+export interface CapturePluginHost {
+  app: App;
+  settings: SunlightSettings;
+  addCommand(command: Command): unknown;
+}
+
+export interface CaptureCommandResult {
+  kind: CaptureCommandKind;
+  ok: boolean;
+  code?: string;
+  paths: string[];
+  imported?: number;
+  newlyWritten?: number;
+  deduped?: number;
+  skipped?: number;
+  envelopes?: number;
+  elapsedMs: number;
+  notice?: string;
+}
+
+interface ElectronClipboard {
+  readText(): string;
+}
+
+/** Obsidian 桌面端：`window.require("electron").clipboard` 同步读剪贴板。 */
+function electronClipboard(): ElectronClipboard | null {
+  const host = globalThis as { require?: (id: string) => unknown };
+  if (typeof host.require !== "function") {
+    return null;
+  }
+  try {
+    const electron = host.require("electron") as { clipboard?: ElectronClipboard } | null;
+    return electron?.clipboard ?? null;
+  } catch {
+    return null;
+  }
+}
+
+/** 同步可用性探针（checkCallback 必须同步）：桌面端读真实剪贴板，其余平台视为空。 */
+export function readClipboardSync(): string {
+  const clipboard = electronClipboard();
+  if (clipboard === null) {
+    return "";
+  }
+  try {
+    const text = clipboard.readText();
+    return typeof text === "string" ? text : "";
+  } catch {
+    return "";
+  }
+}
+
+/**
+ * 点击执行时再读一次：
+ * 1. 桌面端优先 Electron 同步 `clipboard.readText()`；
+ * 2. 其余平台（含移动端）：`navigator.clipboard.readText()`——命令面板/按钮点击是用户手势，Android WebView 允许；
+ * 3. 仍失败时退到 Capacitor 的 `Clipboard.read()`（Obsidian 移动端宿主）；
+ * 4. 全失败才返回空串，并把失败原因写进 `__SL_CAPTURE__.lastClipboardError` 供排障用。
+ */
+export async function readClipboardText(): Promise<string> {
+  const sync = electronClipboard();
+  if (sync !== null) {
+    try {
+      return sync.readText();
+    } catch {
+      // 落到下面的异步兜底
+    }
+  }
+  const host = globalThis as {
+    Capacitor?: { Plugins?: Record<string, { read?: () => Promise<{ value?: string }> }> };
+  };
+  // 移动端 WebView 在无剪贴板权限时 readText() 可能**永不 resolve**（真机实测：点采集后
+  // 既无文件也无 Notice），所以每一次读取都必须带超时，超时后继续走下一级兜底。
+  const withTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T | null> => {
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    try {
+      return await Promise.race([
+        promise,
+        new Promise<null>((resolve) => {
+          timer = setTimeout(() => resolve(null), ms);
+        }),
+      ]).then((value) => {
+        if (value === null) {
+          recordClipboardError(`${label}:timeout`);
+        }
+        return value;
+      });
+    } catch (error) {
+      recordClipboardError(`${label}:${error instanceof Error ? error.name : String(error)}`);
+      return null;
+    } finally {
+      if (timer !== null) {
+        clearTimeout(timer);
+      }
+    }
+  };
+  if (typeof navigator !== "undefined" && navigator.clipboard?.readText !== undefined) {
+    const text = await withTimeout(navigator.clipboard.readText(), 1200, "navigator");
+    if (typeof text === "string") {
+      return text;
+    }
+  }
+  const capacitorRead = host.Capacitor?.Plugins?.Clipboard?.read;
+  if (typeof capacitorRead === "function") {
+    const result = await withTimeout(
+      capacitorRead.call(host.Capacitor?.Plugins?.Clipboard) as Promise<{ value?: string }>,
+      1200,
+      "capacitor",
+    );
+    if (typeof result?.value === "string") {
+      return result.value;
+    }
+  } else if (Platform.isMobile) {
+    recordClipboardError("capacitor:unavailable");
+  }
+  return "";
+}
+
+/** 剪贴板读取失败原因（只做排障留痕，不参与业务判定）。 */
+function recordClipboardError(reason: string): void {
+  const state = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+    | { lastClipboardError?: string }
+    | undefined;
+  if (state !== undefined) {
+    state.lastClipboardError = reason;
+  }
+}
+
+/** 读上一次剪贴板失败原因；成功读到内容时应为 null。 */
+function clipboardErrorOf(): string | null {
+  const state = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+    | { lastClipboardError?: string }
+    | undefined;
+  return state?.lastClipboardError ?? null;
+}
+
+function publish(result: CaptureCommandResult): CaptureCommandResult {
+  const state = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+    | { last: CaptureCommandResult | null }
+    | undefined;
+  if (state !== undefined) {
+    state.last = result;
+  }
+  return result;
+}
+
+function notice(text: string): string {
+  new Notice(text);
+  return text;
+}
+
+interface RunCaptureOptions {
+  /** `capture-import` 指定 URL 列表文件；缺省用当前活动文件。 */
+  file?: TFile | { path: string } | null;
+  /** 信封出口（命令装配传 EventBus；单测/证据传 spy）。 */
+  emit?: (event: CaptureWriteEvent) => void;
+}
+
+function emitViaBus(bus: EventBus | undefined): ((event: CaptureWriteEvent) => void) | undefined {
+  if (bus === undefined) {
+    return undefined;
+  }
+  return (event) => {
+    bus.emit("sunlight:write", event, { authorized: true });
+  };
+}
+
+/**
+ * 卡面接口契约：`runCaptureCommand(app, kind)`。
+ * `uri`：剪贴板按行拆 URL（1 行 1 条或 N 行 N 条，同一批共用一个 mutationId）；
+ * `clipboard`：整段剪贴板正文入一条笔记（P-13 `captureFromClipboard` 语义）；
+ * `import`：读活动文件（URL 列表）→ `importBatch`。
+ */
+export async function runCaptureCommand(
+  app: App,
+  kind: CaptureCommandKind,
+  options: RunCaptureOptions = {},
+): Promise<CaptureCommandResult> {
+  const startedAt = typeof performance !== "undefined" ? performance.now() : Date.now();
+  const elapsed = (): number => {
+    const now = typeof performance !== "undefined" ? performance.now() : Date.now();
+    return Math.round((now - startedAt) * 1000) / 1000;
+  };
+  const folder = CAPTURE_FOLDER;
+
+  if (kind === "uri") {
+    const text = await readClipboardText();
+    const parsed = parseClipboard(text);
+    if (parsed.total === 0) {
+      const message = notice("剪贴板为空");
+      return publish({ kind, ok: false, code: "CAP-EMPTY", paths: [], elapsedMs: elapsed(), notice: message });
+    }
+    const result = await writeParsedClipboard(captureVaultOf(app), parsed, {
+      folder,
+      chunk: IMPORT_CHUNK_SIZE,
+      captureStatus: "failed",
+      emit: options.emit,
+    });
+    const suffix = result.skipped.length > 0 ? `，跳过 ${result.skipped.length} 条` : "";
+    const message =
+      result.newlyWritten > 0 ? notice(`已采集${suffix}`) : result.deduped > 0 ? notice("已存在") : notice(`URL 不合法${suffix}`);
+    return publish({
+      kind,
+      ok: result.newlyWritten > 0 || result.deduped > 0,
+      code: result.newlyWritten > 0 ? "CAP-OK" : result.deduped > 0 ? "CAP-DUPLICATE" : "CAP-BAD-URL",
+      paths: result.paths,
+      imported: result.imported,
+      newlyWritten: result.newlyWritten,
+      deduped: result.deduped,
+      skipped: result.skipped.length,
+      envelopes: result.envelopes,
+      elapsedMs: elapsed(),
+      notice: message,
+    });
+  }
+
+  if (kind === "clipboard") {
+    const text = await readClipboardText();
+    if (text.trim().length === 0) {
+      // 区分「真的空」与「读不到」（移动端宿主限制）：后者给出可操作的替代入口。
+      const reason = clipboardErrorOf();
+      const message = notice(
+        reason === null
+          ? "剪贴板为空"
+          : `读不到剪贴板（${reason}）：请改用分享/URI 导入，或先粘贴到笔记再采集`,
+      );
+      return publish({ kind, ok: false, code: "CAP-EMPTY", paths: [], elapsedMs: elapsed(), notice: message });
+    }
+    const result = await captureFromClipboard(
+      { text },
+      {
+        vault: captureVaultOf(app),
+        request: async () => ({ status: 0, text: "" }),
+        networkEnabled: false,
+        folder,
+        emit: options.emit,
+      },
+    );
+    const message = result.ok === true && result.deduped === true ? notice("已存在") : notice("已采集");
+    return publish({
+      kind,
+      ok: result.ok === true,
+      code: result.deduped === true ? "CAP-DUPLICATE" : "CAP-OK",
+      paths: result.path === undefined ? [] : [result.path],
+      imported: 1,
+      newlyWritten: result.deduped === true ? 0 : 1,
+      deduped: result.deduped === true ? 1 : 0,
+      skipped: 0,
+      envelopes: result.deduped === true ? 0 : 1,
+      elapsedMs: elapsed(),
+      notice: message,
+    });
+  }
+
+  const file = resolveImportFile(app, options.file);
+  if (file === null) {
+    const message = notice("请先打开 URL 列表文件");
+    return publish({ kind, ok: false, code: "CAP-NO-FILE", paths: [], elapsedMs: elapsed(), notice: message });
+  }
+  const result = await importBatch({ vault: captureVaultOf(app) }, { path: file.path }, {
+    folder,
+    chunk: IMPORT_CHUNK_SIZE,
+    emit: options.emit,
+  });
+  const message = notice(`imported=${result.imported} skipped=${result.skipped.length}`);
+  return publish({
+    kind,
+    ok: true,
+    code: "CAP-OK",
+    paths: result.paths,
+    imported: result.imported,
+    newlyWritten: result.newlyWritten,
+    deduped: result.deduped,
+    skipped: result.skipped.length,
+    envelopes: result.envelopes,
+    elapsedMs: elapsed(),
+    notice: message,
+  });
+}
+
+function resolveImportFile(
+  app: App,
+  explicit: TFile | { path: string } | null | undefined,
+): TFile | null {
+  if (explicit !== null && explicit !== undefined) {
+    const file = app.vault.getAbstractFileByPath(explicit.path);
+    return file === null ? null : (file as TFile);
+  }
+  const active = app.workspace.getActiveFile();
+  if (active !== null && active.extension === "md") {
+    return active;
+  }
+  const fallback = app.vault.getAbstractFileByPath(`${CAPTURE_FOLDER}/import-urls.md`);
+  return fallback === null ? null : (fallback as TFile);
+}
+
+/**
+ * 装配入口（main.ts 只加一行）：三条命令 + 移动端采集入口。
+ * 只在 `flags.capture` 为真时注册（失败模式②）；`bus` 给定时命令写库也照发 C-04 信封。
+ */
+export function registerCaptureCommands(host: CapturePluginHost, bus?: EventBus): void {
+  const commands = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+    | { commandIds: string[]; last: CaptureCommandResult | null; bus: EventBus | null }
+    | undefined;
+  if (!host.settings.flags.capture) {
+    if (commands !== undefined) {
+      commands.commandIds = [];
+    }
+    return;
+  }
+  const emit = emitViaBus(bus);
+  const app = host.app;
+  // 移动端同步探针读不到剪贴板（无 Electron），但命令必须可执行后才好给出真实原因，
+  // 所以移动端一律视为「可能可用」，由 runCaptureCommand 真正读取后再报 CAP-EMPTY / 原因。
+  const canReadClipboard = (): boolean => Platform.isMobile || readClipboardSync().trim().length > 0;
+  const execute = (kind: CaptureCommandKind): (() => void) => () => {
+    void runCaptureCommand(app, kind, { emit });
+  };
+
+  host.addCommand({
+    id: CAPTURE_COMMAND_IDS.uri,
+    name: "采集 URI",
+    checkCallback: (checking: boolean) => {
+      const available = canReadClipboard();
+      if (checking) {
+        return available;
+      }
+      void runCaptureCommand(app, "uri", { emit });
+      return true;
+    },
+  });
+  host.addCommand({
+    id: CAPTURE_COMMAND_IDS.clipboard,
+    name: "采集剪贴板",
+    checkCallback: (checking: boolean) => {
+      const available = canReadClipboard();
+      if (checking) {
+        return available;
+      }
+      void runCaptureCommand(app, "clipboard", { emit });
+      return true;
+    },
+  });
+  host.addCommand({
+    id: CAPTURE_COMMAND_IDS.import,
+    name: "批量导入",
+    callback: execute("import"),
+  });
+
+  // 排障入口：把「这台设备到底能不能读剪贴板」的探针结果写进 vault 的 QA/，
+  // 便于手机端把结果随 vault 同步回电脑排查（真机反馈：手机上读不到剪贴板）。
+  host.addCommand({
+    id: "clipboard-diagnose",
+    name: "诊断：剪贴板可读性",
+    callback: () => {
+      void (async () => {
+        const hostGlobal = globalThis as {
+          Capacitor?: { Plugins?: Record<string, unknown> };
+        };
+        const capabilities = {
+          platform: { isMobile: Platform.isMobile, isDesktop: Platform.isDesktop },
+          userAgent: typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 160),
+          navigatorClipboard:
+            typeof navigator === "undefined" || navigator.clipboard === undefined
+              ? "missing"
+              : typeof navigator.clipboard.readText === "function"
+                ? "readText-available"
+                : "clipboard-without-readText",
+          electronClipboard: electronClipboard() !== null,
+          capacitor: hostGlobal.Capacitor === undefined ? "missing" : "present",
+          capacitorPlugins:
+            hostGlobal.Capacitor?.Plugins === undefined ? [] : Object.keys(hostGlobal.Capacitor.Plugins).slice(0, 40),
+        };
+        let readText: { ok: boolean; length: number; error?: string } = { ok: false, length: 0 };
+        try {
+          const text = await readClipboardText();
+          readText = { ok: text.length > 0, length: text.length };
+        } catch (error) {
+          readText = { ok: false, length: 0, error: error instanceof Error ? `${error.name}:${error.message}` : String(error) };
+        }
+        const report = {
+          at: toIsoTimestamp(),
+          capabilities,
+          readText,
+          lastClipboardError: clipboardErrorOf(),
+        };
+        const path = `QA/clipboard-diagnose-${Date.now()}.json`;
+        try {
+          await app.vault.adapter.write(path, JSON.stringify(report, null, 2));
+          notice(`诊断已写入 ${path}`);
+        } catch (error) {
+          notice(`诊断写入失败：${error instanceof Error ? error.message : String(error)}`);
+        }
+      })();
+    },
+  });
+
+  (globalThis as Record<string, unknown>).__SL_CAPTURE__ = {
+    commandIds: [
+      `sunlight:${CAPTURE_COMMAND_IDS.uri}`,
+      `sunlight:${CAPTURE_COMMAND_IDS.clipboard}`,
+      `sunlight:${CAPTURE_COMMAND_IDS.import}`,
+    ],
+    last: null,
+    bus: bus ?? null,
+    folder: CAPTURE_FOLDER,
+    chunk: IMPORT_CHUNK_SIZE,
+    envelopeTs: toIsoTimestamp(),
+  };
+
+  registerMobileEntry(app, (kind) => void runCaptureCommand(app, kind, { emit }));
+}

@@ -1,0 +1,175 @@
+import { Plugin } from "obsidian";
+import { DOMAIN_FLAGS, createDefaultSettings, type SunlightSettings } from "./core/settings/schema";
+import { loadSettings, migrateSettings } from "./core/settings/migrate";
+import { SunlightSettingTab } from "./core/settings/tab";
+import { createStatusBar, updateStatusBar } from "./core/view-kit/status-bar";
+import { detachViews, openWorkbench, viewRegistrations } from "./core/view-kit/registry";
+import { detachBasesLeaves, registerSunlightBasesView } from "./features/bases-query/view";
+import { attachBaseMigration } from "./features/bases-query/base-migrate";
+import { attachQueryBlocks } from "./features/bases-query/query-block-live";
+import { runQueryFromActiveFile } from "./features/bases-query/run-query";
+import { attachTaskTable, type TaskTableAttachment } from "./features/tasks/table/table-view";
+import { registerCaptureCommands } from "./features/capture/commands";
+import { attachLibraryView, detachLibrary } from "./features/library/library-view";
+import { attachFolderTemplates } from "./features/automation/folder-templates";
+import { attachSaveHook } from "./features/automation/save-hook";
+import { attachJournalMode, openTodayJournal, registerWritebackJournalCommand } from "./features/journal/commands";
+import { attachJournalMobileCss } from "./features/journal/mobile-css";
+import { JOURNAL_COMMAND_NAMES } from "./features/journal/journal-ops";
+import { attachBrokenCitations, researchEnabled, type BrokenCitationsAttachment } from "./features/research/broken-citations";
+import { attachPdfAnnotView, type MarginAttachment } from "./features/pdf-annot/margin-view";
+import { registerControlRoomCommand } from "./features/canvas-room/templates";
+import { attachCanvasNodeOpen } from "./features/canvas-room/open-node";
+import { attachCanvasTouch, type CanvasTouchAttachment } from "./features/canvas-room/touch";
+import { attachCanvasQuarantine, type CanvasQuarantineAttachment } from "./features/canvas-room/quarantine";
+import { attachWebclip, type WebclipAttachment } from "./features/webclip/view";
+
+/**
+ * Sunlight 装配层（≤120 行）：只做注册与门控，不写业务。
+ * P-09 只注册一个视图（sunlight-workbench）和一个命令（sunlight:open-workbench）；
+ * 任务表格/看板/甘特视图与命令归后续卡片（P-15/P-16），本卡不注册占位。
+ * flag 的展示入口只有设置页：14 个 flag 各一行开关，data-flag 仅在开启时写（A3）。
+ */
+export default class SunlightPlugin extends Plugin {
+  settings: SunlightSettings = createDefaultSettings();
+  readOnly = false;
+  settingsChangeCount = 0;
+  private tab: SunlightSettingTab | null = null;
+  private statusEl: HTMLElement | null = null;
+  private reloadTimer: number | null = null;
+  private taskTable: TaskTableAttachment | null = null;
+  private brokenCitations: BrokenCitationsAttachment | null = null;
+  private pdfAnnot: MarginAttachment | null = null;
+  private canvasTouch: CanvasTouchAttachment | null = null;
+  private canvasQuarantine: CanvasQuarantineAttachment | null = null;
+  private webclip: WebclipAttachment | null = null;
+
+  override async onload(): Promise<void> {
+    await this.applyLoadedSettings();
+    for (const view of viewRegistrations(this)) {
+      this.registerView(view.type, view.create);
+    }
+    this.addCommand({ id: "open-workbench", name: "打开工作台", callback: () => void openWorkbench(this) });
+    registerSunlightBasesView(this);
+    attachBaseMigration(this); attachQueryBlocks(this); attachLibraryView(this);
+    this.addCommand({ id: "run-query", name: "运行查询", callback: () => void runQueryFromActiveFile(this) });
+    // P-15 装配：任务表格视图 + `open-task-table` 命令 + 事件总线/撤销栈（业务全在 features/tasks/table）。
+    this.taskTable = attachTaskTable(this); attachFolderTemplates(this);
+    // P-36 装配：保存钩子（格式化 + last-updated + 自写回声守卫），业务全在 features/automation。
+    attachSaveHook(this);
+    registerCaptureCommands(this, this.taskTable.bus);
+    this.tab = new SunlightSettingTab(this); this.addSettingTab(this.tab);
+    this.statusEl = createStatusBar(this, this);
+    // P-40 装配：今天日记的打开命令只在这里注册一次（业务在 features/journal/open.ts）；写回命令沿用 P-39。
+    this.addCommand({ id: "open-journal", name: JOURNAL_COMMAND_NAMES.openToday, callback: () => void openTodayJournal(this, this.statusEl) });
+    registerWritebackJournalCommand(this, this.statusEl);
+    // P-41 装配：onLayoutReady 判 PN 模式（handoff 时命令名加「（只读）」）＋ 窄屏日记正文行高/溢出守卫。
+    attachJournalMode(this);
+    attachJournalMobileCss(this);
+    // P-45 装配：断链行内标记 + 状态栏计数（业务在 features/research/broken-citations）。
+    if (researchEnabled(this)) {
+      this.brokenCitations = attachBrokenCitations(this);
+    }
+    // P-52 装配：`flags.pdfAnnot=true` 才注册 `sunlight-pdf-margin` 视图 + `open-pdf-annotations` 命令
+    // （门控仍走 P-51 的 `attachPdfAnnot()`：视图/命令/设置段三处同一入口，C-03 §4.4）。
+    this.pdfAnnot = attachPdfAnnotView(this);
+    // P-56 装配：命令「新建文章控制室」+ 画布 `file` 节点双击（开笔记 + 写反链）+ 触控命中区/手势分离
+    // （业务全在 features/canvas-room，装配层只登记一次）。
+    registerControlRoomCommand(this);
+    attachCanvasNodeOpen(this);
+    this.canvasTouch = attachCanvasTouch(this);
+    // P-57 装配：坏画布隔离（坏 JSON 画布打不开、file-open 不触发，检测点在 vault modify/create
+    // → `.bad` + `.err.json` → 错误码/「恢复自 .bad」错误面）；
+    // 写盘冲突判定不在这里做（guard 只在写入瞬间做，见 features/canvas-room/write-canvas.ts）。
+    this.canvasQuarantine = attachCanvasQuarantine(this);
+    // P-60 装配：`flags.webclip=true` 才注册 `sunlight-webclip` 视图、`open-webclip`/`clip-clipboard`
+    // 命令与 `obsidian://sunlight` 协议入口（三处同一门控，C-03 §4.4）。
+    this.webclip = attachWebclip(this);
+  }
+
+  override onunload(): void {
+    if (this.reloadTimer !== null) {
+      window.clearTimeout(this.reloadTimer);
+      this.reloadTimer = null;
+    }
+    detachViews(this);
+    detachBasesLeaves(this.app);
+    this.taskTable?.detach(); detachLibrary(this.app);
+    this.brokenCitations?.detach();
+    this.brokenCitations = null;
+    // P-52：detachLeavesOfType + 反注册（C-02 §2.6）。
+    this.pdfAnnot?.detach();
+    this.pdfAnnot = null;
+    this.canvasTouch?.detach();
+    this.canvasTouch = null;
+    this.canvasQuarantine?.detach();
+    this.canvasQuarantine = null;
+    this.webclip?.detach();
+    this.webclip = null;
+    this.taskTable = null;
+    this.statusEl?.remove();
+    this.statusEl = null;
+    this.tab = null;
+  }
+
+  /** A2：外部改 data.json 时重读；300ms 防抖（ST05），只重建受影响分组。 */
+  override onExternalSettingsChange(): void {
+    if (this.reloadTimer !== null) {
+      window.clearTimeout(this.reloadTimer);
+    }
+    this.reloadTimer = window.setTimeout(() => {
+      this.reloadTimer = null;
+      void this.reloadSettings();
+    }, 300);
+  }
+
+  /** 设置页每次改动立即写盘（不在 onunload 里存）。 */
+  async saveSettings(): Promise<void> {
+    if (this.readOnly) {
+      return;
+    }
+    this.settings = migrateSettings(JSON.parse(JSON.stringify(this.settings))).settings;
+    await this.saveData(this.settings);
+    this.applyFlagSideEffects();
+  }
+
+  private async applyLoadedSettings(): Promise<void> {
+    const result = await loadSettings(this);
+    this.settings = result.settings;
+    this.readOnly = result.code === "SL-SET-002";
+    for (const warning of result.warnings) {
+      console.warn(`[sunlight] ${warning}`);
+    }
+    (globalThis as Record<string, unknown>).__SL_SETTINGS__ = this.settings;
+  }
+
+  private async reloadSettings(): Promise<void> {
+    const before = JSON.stringify(this.settings);
+    const previousFlags = { ...this.settings.flags };
+    const result = await loadSettings(this);
+    this.settings = result.settings;
+    this.readOnly = result.code === "SL-SET-002";
+    for (const warning of result.warnings) {
+      console.warn(`[sunlight] ${warning}`);
+    }
+    (globalThis as Record<string, unknown>).__SL_SETTINGS__ = this.settings;
+    this.applyFlagSideEffects();
+    this.tab?.applyExternalChange(previousFlags);
+    if (JSON.stringify(this.settings) === before) {
+      return;
+    }
+    this.settingsChangeCount += 1;
+    this.app.workspace.trigger("sunlight:settings-changed", { settings: this.settings });
+  }
+
+  private applyFlagSideEffects(): void {
+    if (this.statusEl) {
+      updateStatusBar(this.statusEl, this);
+    }
+    // 命令/视图/设置页读同一份 settings.flags：这里只做一致性日志，不做副本。
+    (globalThis as Record<string, unknown>).__SL_FLAG_SNAPSHOT__ = {
+      domainFlags: DOMAIN_FLAGS.length,
+      enabled: DOMAIN_FLAGS.filter((flag) => this.settings.flags[flag]).length,
+    };
+  }
+}
