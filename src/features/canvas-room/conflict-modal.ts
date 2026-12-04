@@ -18,6 +18,7 @@ import {
   type CanvasConflictResolver,
 } from "./conflict";
 import { CHOICE_LABELS } from "./write-canvas";
+import { t } from "../../core/i18n/index";
 
 /** 弹窗标题（A1 证据断言用）。 */
 export const CONFLICT_MODAL_TITLE = "画布冲突" as const;
@@ -142,16 +143,16 @@ export class ConflictModal extends Modal {
     contentEl.empty();
     contentEl.createEl("h3", { text: CONFLICT_MODAL_TITLE, cls: "sunlight-conflict-title" });
     contentEl.createEl("p", {
-      text: `「${basename(this.info.path)}」在插件读取之后被改动过：${conflictReasonLabel(this.info.reason)}。`,
+      text: t("features.canvas-room.6940c374", { v0: basename(this.info.path), v1: conflictReasonLabel(this.info.reason) }),
       cls: "sunlight-conflict-reason",
     });
     contentEl.createEl("p", {
-      text: `磁盘 mtime=${this.info.actual.mtime}，hash=${this.info.actual.hash.slice(0, 12)}…；` +
-        `读取时 mtime=${this.info.expected.mtime}，hash=${this.info.expected.hash.slice(0, 12)}…`,
+      text: t("features.canvas-room.91db20b5", { v0: this.info.actual.mtime, v1: this.info.actual.hash.slice(0, 12) }) +
+        t("features.canvas-room.245a7764", { v0: this.info.expected.mtime, v1: this.info.expected.hash.slice(0, 12) }),
       cls: "sunlight-conflict-detail",
     });
     contentEl.createEl("p", {
-      text: "选择「用我的」会覆盖磁盘上的外部修改；「用磁盘」丢弃本次改动；「另存」会生成一份带日期的副本。",
+      text: t("features.canvas-room.37ce044f"),
       cls: "sunlight-conflict-hint",
     });
 
@@ -168,7 +169,7 @@ export class ConflictModal extends Modal {
     const rememberRow = contentEl.createEl("label", { cls: "sunlight-conflict-remember" });
     const remember = rememberRow.createEl("input", { attr: { type: "checkbox" } });
     this.rememberEl = remember as HTMLInputElement;
-    rememberRow.createSpan({ text: "记住本次选择（本次会话）" });
+    rememberRow.createSpan({ text: t("features.canvas-room.8cc38bc8") });
   }
 
   override onClose(): void {
@@ -225,19 +226,19 @@ export class CanvasErrorModal extends Modal {
     contentEl.empty();
     contentEl.createEl("h3", { text: CANVAS_ERROR_TITLE, cls: "sunlight-canvas-error-title" });
     contentEl.createEl("div", {
-      text: `错误码：${this.info.code}`,
+      text: t("features.canvas-room.cfed3cfc", { v0: this.info.code }),
       cls: "sunlight-canvas-error-code",
       attr: { "data-canvas-error-code": this.info.code },
     });
     contentEl.createEl("p", { text: this.info.message, cls: "sunlight-canvas-error-message" });
-    contentEl.createEl("p", { text: `原文件：${this.info.path}（保持原样，未删除）` });
-    contentEl.createEl("p", { text: `隔离副本：${this.info.badPath}` });
+    contentEl.createEl("p", { text: t("features.canvas-room.875edd13", { v0: this.info.path }) });
+    contentEl.createEl("p", { text: t("features.canvas-room.01092bfb", { v0: this.info.badPath }) });
     if (this.info.errPath !== undefined) {
-      contentEl.createEl("p", { text: `错误记录：${this.info.errPath}` });
+      contentEl.createEl("p", { text: t("features.canvas-room.f56f19c4", { v0: this.info.errPath }) });
     }
 
     const row = contentEl.createDiv({ cls: "sunlight-canvas-error-actions" });
-    const restore = row.createEl("button", { text: "恢复自 .bad", cls: "sunlight-canvas-error-restore" });
+    const restore = row.createEl("button", { text: t("features.canvas-room.7be46330"), cls: "sunlight-canvas-error-restore" });
     restore.onclick = () => {
       const onRestore = this.handlers.onRestore;
       if (onRestore === undefined) {
@@ -249,7 +250,7 @@ export class CanvasErrorModal extends Modal {
         }
       });
     };
-    const close = row.createEl("button", { text: "关闭", cls: "sunlight-canvas-error-close" });
+    const close = row.createEl("button", { text: t("features.canvas-room.6c14bd7f"), cls: "sunlight-canvas-error-close" });
     close.onclick = () => this.close();
   }
 

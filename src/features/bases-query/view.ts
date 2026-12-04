@@ -17,6 +17,7 @@ import {
 } from "obsidian";
 import { rebaseBaseWrite, type BaseSort } from "./query-block";
 import { vaultBaseStore } from "./query-block-live";
+import { t } from "../../core/i18n/index";
 
 export const SUNLIGHT_BASES_VIEW_TYPE = "sunlight-bases";
 export const SUNLIGHT_BASES_VIEW_NAME = "Sunlight 查询视图";
@@ -89,7 +90,7 @@ export class SunlightBasesView extends BasesView {
       return;
     }
     const bar = this.containerEl.createDiv({ cls: "sl-bases-toolbar" });
-    const button = bar.createEl("button", { cls: "sl-bases-sort", text: "改排序" });
+    const button = bar.createEl("button", { cls: "sl-bases-sort", text: t("features.bases-query.7438f7e0") });
     button.dataset.action = "bases-change-sort";
     button.dataset.view = this.config?.name ?? "";
     button.addEventListener("click", () => {
@@ -116,7 +117,7 @@ export class SunlightBasesView extends BasesView {
       (globalThis as Record<string, unknown>).__SL_BASE_REBASE__ = queue;
       const bar = this.containerEl.querySelector(".sl-bases-toolbar");
       const banner = bar === null ? null : bar.createDiv({ cls: "sl-bases-sort-result" });
-      banner?.setText(`排序 → ${next[0]?.property} ${next[0]?.direction}（lost=${result.lost}）`);
+      banner?.setText(t("features.bases-query.aa60197f", { v0: next[0]?.property, v1: next[0]?.direction, v2: result.lost }));
     } catch (error) {
       queue.push({ at: Date.now(), path: file.path, name, next, ok: false, error: String(error) });
       (globalThis as Record<string, unknown>).__SL_BASE_REBASE__ = queue;

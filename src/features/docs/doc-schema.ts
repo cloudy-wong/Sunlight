@@ -1,3 +1,4 @@
+import { t } from "../../core/i18n/index";
 /**
  * P-47 · 结构化文档与幻灯片 schema（覆盖 F6/L1 A1、F6/L2 A2、F6/L8 A4）。
  *
@@ -545,11 +546,11 @@ export function renderDocsSettings(
   }
   container.createEl("div", {
     cls: "sl-docs-row",
-    text: `导出格式：${DOC_EXPORT_FORMAT}（固定；其他值 D004）`,
+    text: t("features.docs.a7617ccd", { v0: DOC_EXPORT_FORMAT }),
   });
   container.createEl("div", {
     cls: "sl-docs-row",
-    text: "分页：正文独立行 ---；frontmatter / fenced code / 列表内不计",
+    text: t("features.docs.5c9f2b15"),
   });
   return { rendered: true, rows: 2 };
 }

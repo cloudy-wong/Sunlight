@@ -23,6 +23,7 @@ import {
   isHttpUrl,
   type ClipFrontmatter,
 } from "./schema";
+import { t } from "../../core/i18n/index";
 
 /** 卡面接口契约：`{id, host, pathPattern, selectors}`。 */
 export interface ClipTemplate {
@@ -310,7 +311,7 @@ export function clipBlockTexts(model: ClipParseResult): ClipBlockText[] {
     { section: "byline", text: bylineParts.length === 0 ? "—" : bylineParts.join(" · ") },
     { section: "excerpt", text: model.fields.excerpt.length === 0 ? "—" : model.fields.excerpt },
     { section: "body", text: model.body.length === 0 ? "—" : model.body },
-    { section: "source", text: `来源：${model.frontmatter.url}` },
+    { section: "source", text: t("features.webclip.cf5999b7", { v0: model.frontmatter.url }) },
   ];
 }
 
@@ -326,8 +327,8 @@ export interface ClipRenderHost {
 }
 
 const SECTION_LABELS: Record<ClipSection, string> = {
-  title: "标题",
-  byline: "作者与日期",
+  title: t("features.webclip.748d7dc7"),
+  byline: t("features.webclip.f0e243fa"),
   excerpt: "摘要",
   body: "正文",
   source: "来源",

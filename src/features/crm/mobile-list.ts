@@ -12,6 +12,7 @@
  */
 import { FOLLOWUP_EMPTY_TEXT, FOLLOWUP_NEVER_LABEL, followupRowFields, type FollowupList, type FollowupRow } from "./followup";
 import { DANGLING_LABEL, DANGLING_LIST_LIMIT } from "./dangling";
+import { t } from "../../core/i18n/index";
 
 /** A3 的行高下限（px）。 */
 export const FOLLOWUP_ROW_MIN_HEIGHT = 44;
@@ -159,7 +160,7 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
 
     const lastContact = meta.createEl("span", { cls: "sl-followup-field" });
     lastContact.setAttribute("data-field", "last-contact");
-    lastContact.setText(`上次 ${fields.last_contact}`);
+    lastContact.setText(t("features.crm.8f26f1be", { v0: fields.last_contact }));
     lastContact.style.whiteSpace = "nowrap";
 
     const cadence = meta.createEl("span", { cls: "sl-followup-field" });
@@ -185,7 +186,7 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
       const refLine = info.createDiv({ cls: "sl-followup-dangling-refs" });
       refLine.setAttribute("data-dangling-shown", String(refs.length));
       refLine.setAttribute("data-dangling-total", String(total));
-      refLine.setText(`${refs.join("、")}${total > refs.length ? ` …（共 ${total} 条）` : ""}`);
+      refLine.setText(`${refs.join("、")}${total > refs.length ? t("features.crm.612e5e59", { v0: total }) : ""}`);
       refLine.style.fontSize = "12px";
       refLine.style.color = "var(--sl-color-warn, #b45309)";
       refLine.style.overflow = "hidden";
@@ -240,7 +241,7 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
       label.style.textOverflow = "ellipsis";
       label.style.whiteSpace = "nowrap";
       const cadence = neverEl.createDiv({ cls: "sl-followup-meta" });
-      cadence.setText(row.dangling === true && row.dangling_label !== undefined && row.dangling_label !== "" ? `每 ${row.cadence_days} 天 · ${row.dangling_label}` : `每 ${row.cadence_days} 天`);
+      cadence.setText(row.dangling === true && row.dangling_label !== undefined && row.dangling_label !== "" ? t("features.crm.00492465", { v0: row.cadence_days, v1: row.dangling_label }) : t("features.crm.eaa756dd", { v0: row.cadence_days }));
       cadence.style.whiteSpace = "nowrap";
       cadence.style.fontSize = "12px";
     }

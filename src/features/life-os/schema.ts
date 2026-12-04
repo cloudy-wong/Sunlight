@@ -23,7 +23,7 @@
  * 未知字段（`my_tag` 之类）不参与校验、原样保留（`C-01` §1.1）。纯函数、零 I/O、零 `obsidian` import。
  */
 
-import { isValidIsoDate } from "../journal/date";
+import { isValidStrictIsoDate } from "../../core/time/dates";
 
 /** `C-01` §3 `NOTE_SCHEMA_VERSION`；本卡迁移后的目标版本。 */
 export const LIFE_SCHEMA_VERSION = 2 as const;
@@ -187,7 +187,7 @@ export function validateJournal(fm: Record<string, unknown>): ValidationResult<J
   if ("schemaVersion" in fm && fm.schemaVersion !== LIFE_SCHEMA_VERSION) {
     pushError(errors, "schemaVersion", "LIFE-E03", `schemaVersion 必须为 ${LIFE_SCHEMA_VERSION}`);
   }
-  if ("date" in fm && fm.date !== undefined && !isValidIsoDate(fm.date)) {
+  if ("date" in fm && fm.date !== undefined && !isValidStrictIsoDate(fm.date)) {
     pushError(errors, "date", "LIFE-E03", "date 必须是真实日历日 YYYY-MM-DD");
   }
   if ("weather" in fm && fm.weather !== undefined && !isOneLineText(fm.weather, LIFE_LIMITS.weatherMaxCodeUnits)) {
@@ -293,7 +293,7 @@ export function validateLedger(fm: Record<string, unknown>): ValidationResult<Le
   if ("account" in fm && fm.account !== undefined && !isOneLineText(fm.account, LIFE_LIMITS.accountMaxCodeUnits)) {
     pushError(errors, "account", "LIFE-E03", `account 必须是单行文本且 ≤${LIFE_LIMITS.accountMaxCodeUnits} 码元`);
   }
-  if ("date" in fm && fm.date !== undefined && !isValidIsoDate(fm.date)) {
+  if ("date" in fm && fm.date !== undefined && !isValidStrictIsoDate(fm.date)) {
     pushError(errors, "date", "LIFE-E03", "date 必须是真实日历日 YYYY-MM-DD");
   }
 

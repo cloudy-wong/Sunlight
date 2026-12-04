@@ -10,6 +10,7 @@
  * 375px 下 `document.body.scrollWidth − clientWidth ≤ 0`。
  */
 import { Platform, type App } from "obsidian";
+import { t } from "../../core/i18n/index";
 
 export const CAPTURE_ENTRY_ATTR = "data-capture-entry" as const;
 export const CAPTURE_PANEL_ATTR = "data-capture-panel" as const;
@@ -29,9 +30,9 @@ interface MobileWorkspace {
 }
 
 const ACTIONS: ReadonlyArray<{ kind: MobileCaptureKind; label: string }> = [
-  { kind: "uri", label: "采集 URL" },
-  { kind: "clipboard", label: "采集剪贴板" },
-  { kind: "import", label: "批量导入" },
+  { kind: "uri", label: t("features.capture.2bbd4c1a") },
+  { kind: "clipboard", label: t("features.capture.d79dbb84") },
+  { kind: "import", label: t("features.capture.14b1962e") },
 ];
 
 function safeRemove(doc: Document): void {
@@ -102,7 +103,7 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
     ].join(";"),
   );
   const hint = doc.createElement("div");
-  hint.textContent = "移动端会先试系统剪贴板；读不到时请先粘贴到笔记，再用「采集剪贴板」。";
+  hint.textContent = t("features.capture.19ef9f30");
   styleButton(hint, "font-size:12px;line-height:1.4;color:var(--text-muted)");
   panel.appendChild(hint);
   const row = doc.createElement("div");
@@ -115,7 +116,7 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
   const entry = doc.createElement("button");
   entry.id = ENTRY_ID;
   entry.type = "button";
-  entry.textContent = "采集";
+  entry.textContent = t("features.capture.c3f8933d");
   entry.setAttribute(CAPTURE_ENTRY_ATTR, "capture");
   entry.setAttribute("aria-label", "采集");
   entry.setAttribute("title", "采集");

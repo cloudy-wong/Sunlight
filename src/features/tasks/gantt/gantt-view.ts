@@ -46,6 +46,7 @@ import {
 } from "./view-state";
 import type { SameSourceRow } from "../../../core/view-kit/row-snapshot";
 import { exportSnapshot } from "./export-snapshot";
+import { t } from "../../../core/i18n/index";
 
 export const GANTT_VIEW_TYPE = "sunlight-gantt";
 export const GANTT_COMMAND_ID = "open-gantt";
@@ -578,7 +579,7 @@ export class GanttView extends ItemView {
       console.error("[sunlight] VW-E23 甘特渲染失败", error);
       this.model = null;
       if (this.bannerEl !== null) {
-        this.bannerEl.setText("VW-E23 甘特渲染失败，可重试一次");
+        this.bannerEl.setText(t("features.tasks.bdc840b4"));
       }
     }
   }
@@ -590,7 +591,7 @@ export class GanttView extends ItemView {
       return;
     }
     const end = addDays(this.state.rangeStart, Math.max(1, Math.ceil(model.canvasWidth / model.dayWidth)));
-    range.setText(`${this.state.rangeStart} → ${end} · ${this.state.zoom} (${model.dayWidth}px/天)`);
+    range.setText(t("features.tasks.b4cec4b3", { v0: this.state.rangeStart, v1: end, v2: this.state.zoom, v3: model.dayWidth }));
     if (this.headerEl !== null) {
       for (const button of Array.from(this.headerEl.querySelectorAll("[data-zoom]"))) {
         const element = button as HTMLElement;
@@ -777,7 +778,7 @@ export class GanttView extends ItemView {
     label.dataset["label"] = "1";
     label.dataset["path"] = bar.path;
     label.textContent = bar.issues.length === 0 ? bar.title : `${bar.title} · ${bar.issues.join("/")}`;
-    label.title = `${bar.path} · ${bar.start} → ${bar.due}${bar.shifted === null ? "" : `（顺延自 ${bar.baseStart}）`}`;
+    label.title = `${bar.path} · ${bar.start} → ${bar.due}${bar.shifted === null ? "" : t("features.tasks.8d51359c", { v0: bar.baseStart })}`;
     label.style.position = "absolute";
     label.style.left = "0";
     label.style.top = `${top}px`;
@@ -920,7 +921,7 @@ export class GanttView extends ItemView {
       barEl.style.width = `${Math.max(drag.bar.w + deltaPx, 1)}px`;
     }
     if (this.bannerEl !== null) {
-      this.bannerEl.setText(`预览：${drag.path} due ${drag.originalDue} → ${next}（松手才落盘）`);
+      this.bannerEl.setText(t("features.tasks.58f9636d", { v0: drag.path, v1: drag.originalDue, v2: next }));
     }
   }
 

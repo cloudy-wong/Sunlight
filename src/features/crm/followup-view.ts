@@ -67,6 +67,7 @@ import {
   mountFollowupList,
   type FollowupListStats,
 } from "./mobile-list";
+import { t } from "../../core/i18n/index";
 
 export const FOLLOWUP_VIEW_TYPE = "sunlight-followup";
 export const FOLLOWUP_COMMAND_ID = "open-followup";
@@ -637,7 +638,7 @@ export class FollowupView extends ItemView {
       const list = this.list;
       const suffix = mode === "mobile" ? " · 单列" : "";
       this.summaryEl.setText(
-        `${FOLLOWUP_COMMAND_NAME} · 超期 ${list.due_count} 位 · ${FOLLOWUP_NEVER_LABEL} ${list.never_count} 位 · 今天 ${list.today}${suffix}`,
+        t("features.crm.df27820d", { v0: FOLLOWUP_COMMAND_NAME, v1: list.due_count, v2: FOLLOWUP_NEVER_LABEL, v3: list.never_count, v4: list.today, v5: suffix }),
       );
     }
     this.publishStats();

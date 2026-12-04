@@ -10,7 +10,13 @@
  *    加后再减回到原值（卡面 A2）。
  *
  * 纯函数、零 I/O、零 `obsidian` import：Node 单测、证据脚本、Obsidian 渲染进程共用同一份实现。
+ *
+ * P-73b：`localDate` 与 `isValidIsoDate` 的实现已收进 `src/core/time/dates.ts`（后者为
+ * `isValidStrictIsoDate`，C-01 §2 年份下界 0001 的严格档），本模块只再导出，对外 API 与语义不变；
+ * 这样 `features/life-os` 不再需要跨域 import `features/journal`。
  */
+
+import { isValidStrictIsoDate, localDate } from "../../core/time/dates";
 
 /** 本地日历日字符串，严格 `YYYY-MM-DD`（`C-01` §1.3）。 */
 export type IsoDate = string;
@@ -20,26 +26,12 @@ export const JOURNAL_DATE_FORMAT = "YYYY-MM-DD" as const;
 
 const ISO_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
-function pad2(value: number): string {
-  return value < 10 ? `0${value}` : String(value);
-}
-
-/** 四位数年份补零；0001–9999 之外由 `parseDateField` 拒绝。 */
-function pad4(value: number): string {
-  return String(value).padStart(4, "0");
-}
-
 /**
- * `Date` → 本地日历日 `YYYY-MM-DD`。
+ * `Date` → 本地日历日 `YYYY-MM-DD`（实现与注释在 `core/time/dates.ts`）。
  *
  * 只读本地三段，绝不做 UTC 换算（失败模式①：同一时刻两台机器必须得到各自的「本地日」）。
  */
-export function localDate(d: Date): IsoDate {
-  if (Number.isNaN(d.getTime())) {
-    throw new RangeError("localDate: 非法 Date");
-  }
-  return `${pad4(d.getFullYear())}-${pad2(d.getMonth() + 1)}-${pad2(d.getDate())}`;
-}
+export { localDate };
 
 /**
  * 严格解析 `YYYY-MM-DD` 为本地零点 `Date`。
@@ -77,10 +69,13 @@ export function parseDateField(s: string): Date | null {
   return parsed;
 }
 
-/** 值域校验：`journal.date` / 文件名日期是否是可写入的本地日。 */
-export function isValidIsoDate(value: unknown): value is IsoDate {
-  return parseDateField(typeof value === "string" ? value : "") !== null;
-}
+/**
+ * 值域校验：`journal.date` / 文件名日期是否是可写入的本地日。
+ *
+ * `C-01` §2 合法域 `0001-01-01…9999-12-31`；实现是 `core/time/dates.ts` 的 `isValidStrictIsoDate`
+ * （P-73b 前是本文件自带的 `year < 1` 拒绝），这里只再导出，保持既有导入方与语义不变。
+ */
+export const isValidIsoDate = isValidStrictIsoDate;
 
 /**
  * 按本地日历日加减 `n` 天（`n` 可为负）；纯日分量运算、DST 安全。

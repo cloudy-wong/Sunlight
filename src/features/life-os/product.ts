@@ -26,6 +26,7 @@ import {
   type MergeVault,
 } from "./merge";
 import type { OuraDirectDecision } from "./oauth";
+import { t } from "../../core/i18n/index";
 
 /** 命令面板里显示为「Sunlight: 导入 Oura 导出」。 */
 export const OURA_IMPORT_COMMAND_ID = "import-oura";
@@ -224,13 +225,13 @@ class OuraImportModal extends Modal {
   }
 
   override onOpen(): void {
-    this.titleEl.setText("导入 Oura 导出");
+    this.titleEl.setText(t("features.life-os.33e9c1a9"));
     this.contentEl.createEl("p", {
-      text: "选择 Oura 导出的 JSON/CSV 文件（导出文件导入是默认零出网路径；重复文件按 source_hash 判重）。",
+      text: t("features.life-os.d3fa07cd"),
       cls: "sl-oura-import-desc",
     });
     const row = this.contentEl.createDiv({ cls: "sl-oura-import-row" });
-    const button = row.createEl("button", { text: "选择文件", cls: "mod-cta" });
+    const button = row.createEl("button", { text: t("features.life-os.21a6f5a8"), cls: "mod-cta" });
     this.inputEl = row.createEl("input", {
       attr: {
         type: "file",
@@ -250,18 +251,18 @@ class OuraImportModal extends Modal {
       this.inputEl?.click();
     });
     this.statusEl = this.contentEl.createDiv({ cls: "sl-oura-import-status", attr: { "data-role": "oura-import-status" } });
-    this.statusEl.setText("尚未选择文件。");
+    this.statusEl.setText(t("features.life-os.ac7a02aa"));
   }
 
   private async runFile(file: File): Promise<void> {
     if (this.statusEl !== null) {
-      this.statusEl.setText(`正在导入 ${file.name}（${file.size} bytes）…`);
+      this.statusEl.setText(t("features.life-os.c09e66ac", { v0: file.name, v1: file.size }));
     }
     try {
       const text = await file.text();
       const result = await this.runtime.importText(text, file.name);
       if (this.statusEl !== null) {
-        this.statusEl.setText(this.runtime.lastNotice ?? (result.ok ? "导入完成" : "导入失败"));
+        this.statusEl.setText(this.runtime.lastNotice ?? (result.ok ? t("features.life-os.75c33f5c") : t("features.life-os.a01a8d53")));
         this.statusEl.toggleClass("sl-oura-import-error", !result.ok);
       }
     } catch (error) {

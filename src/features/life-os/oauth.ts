@@ -16,6 +16,7 @@
  * 本模块不 import obsidian、不直接调 `requestUrl`。
  */
 import { OURA_PERSONAL_INFO_URL, type NetworkGuard } from "./network-guard";
+import { t } from "../../core/i18n/index";
 
 /** 卡片与 `ADR-05` 的延后编号：直连本体延后，开关可见但默认关。 */
 export const OURA_OAUTH_DEFERRED = "DEFERRED-07" as const;
@@ -108,7 +109,7 @@ export function buildDecisionRecord(ms: number): OuraDirectDecision {
     at,
     deferred: OURA_OAUTH_DEFERRED,
     text:
-      `## ADR-17 · Oura OAuth 直连由用户二次确认后开启（${at}）\n\n` +
+      t("features.life-os.c39bab0d", { v0: at }) +
       `- 裁定：直连默认关（${OURA_OAUTH_DEFERRED}）；用户只能经设置页「隐私 → Oura 健康数据」二次确认开启，` +
       `开启记录写本节；` +
       `\n- 出网边界：只走 \`api.ouraring.com\`（\`docs/privacy.md\` 白名单第 1 条）+ \`privacy.networkEnabled\` 总开关；` +

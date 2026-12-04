@@ -26,6 +26,7 @@ import { Notice, type TFile } from "obsidian";
 import { parseCanvas } from "./canvas-doc";
 import { snapshotCanvas, type CanvasSnapshot } from "./conflict";
 import { writeCanvas, type CanvasWriteHost } from "./write-canvas";
+import { t } from "../../core/i18n/index";
 
 /** `ANCHORS#Platform` 的最小形状（`Platform.isMobile` / `Platform.isPhone`）。 */
 export interface PlatformLike {
@@ -409,7 +410,7 @@ async function persistDrag(state: CanvasDragState): Promise<void> {
   if (expected === null) {
     dragLog({ event: "drag-write-skip", nodeId: state.nodeId, reason: "snapshot-null" });
     revertNode(state);
-    new Notice("画布快照失败，本次移动未保存");
+    new Notice(t("features.canvas-room.72c1c6ee"));
     return;
   }
   const x = typeof state.node.x === "number" ? Math.round(state.node.x) : state.startX;
@@ -420,12 +421,12 @@ async function persistDrag(state: CanvasDragState): Promise<void> {
   } catch {
     dragLog({ event: "drag-write-skip", nodeId: state.nodeId, reason: "read-failed" });
     revertNode(state);
-    new Notice("画布读取失败，本次移动未保存");
+    new Notice(t("features.canvas-room.c4e19689"));
     return;
   }
   const parsed = parseCanvas(text);
   if (!parsed.ok) {
-    new Notice("画布内容无法解析，本次移动未保存");
+    new Notice(t("features.canvas-room.97323f33"));
     dragLog({ event: "drag-write-skip", nodeId: state.nodeId, reason: parsed.error.code });
     revertNode(state);
     return;

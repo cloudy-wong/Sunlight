@@ -35,6 +35,7 @@ import {
   type ModeDecision,
   type ParsedPeriodicNotes,
 } from "./mode";
+import { t } from "../../core/i18n/index";
 
 /** 只要求 main.ts 能提供的最小插件面（便于单测用假插件）。 */
 export interface JournalCommandPlugin {
@@ -53,7 +54,7 @@ export class JournalFieldsModal extends Modal {
   }
 
   override onOpen(): void {
-    this.titleEl.setText("日记字段");
+    this.titleEl.setText(t("features.journal.3ff00913"));
     this.contentEl.addClass("sunlight-journal-fields");
     renderJournalRows(this.contentEl, this.rows);
   }
@@ -345,7 +346,7 @@ export async function openTodayJournal(
     (globalThis as Record<string, unknown>).__SL_JOURNAL_LAST__ = { outcome, mode: modeState };
     return outcome;
   } catch (error) {
-    new Notice(`打开今日日记失败：${error instanceof Error ? error.message : String(error)}`);
+    new Notice(t("features.journal.c79bd3fc", { v0: error instanceof Error ? error.message : String(error) }));
     return null;
   }
 }
@@ -364,7 +365,7 @@ export function registerWritebackJournalCommand(
       try {
         await writebackJournal(createObsidianJournalHost(plugin, statusEl, now));
       } catch (error) {
-        new Notice(`写回日记字段失败：${error instanceof Error ? error.message : String(error)}`);
+        new Notice(t("features.journal.e66baf8b", { v0: error instanceof Error ? error.message : String(error) }));
       }
     },
   });
@@ -390,7 +391,7 @@ export function registerJournalCommands(
       try {
         await openJournalViaOps(createObsidianJournalHost(plugin, statusEl, now));
       } catch (error) {
-        new Notice(`打开今日日记失败：${error instanceof Error ? error.message : String(error)}`);
+        new Notice(t("features.journal.c79bd3fc", { v0: error instanceof Error ? error.message : String(error) }));
       }
     },
   });

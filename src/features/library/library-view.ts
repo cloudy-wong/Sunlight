@@ -40,6 +40,7 @@ import {
   type CoverStore,
   type MobileListStats,
 } from "./mobile-list";
+import { t } from "../../core/i18n/index";
 
 export const LIBRARY_VIEW_TYPE = "sunlight-library";
 export const LIBRARY_COMMAND_ID = "open-library";
@@ -136,7 +137,7 @@ export class LibraryView extends ItemView {
     this.shellEl.style.position = "relative";
     this.summaryEl = this.shellEl.createDiv({ cls: "sl-library-summary" });
     this.toolbarEl = this.shellEl.createDiv({ cls: "sl-library-toolbar" });
-    const filterButton = this.toolbarEl.createEl("button", { cls: "sl-library-filter touch-target", text: "筛选" });
+    const filterButton = this.toolbarEl.createEl("button", { cls: "sl-library-filter touch-target", text: t("features.library.dcce9a14") });
     filterButton.setAttribute("data-action", "filter");
     filterButton.setAttribute("aria-label", "打开筛选面板");
     filterButton.style.minWidth = `${TOUCH_TARGET_SIZE}px`;
@@ -373,7 +374,7 @@ export class LibraryView extends ItemView {
   private updateChrome(): void {
     if (this.summaryEl !== null) {
       const suffix = this.mobileMode ? " · 单列" : "";
-      this.summaryEl.setText(`收藏库 · 共 ${this.rows.length} 篇 · 当前 ${this.visible.length} 篇${suffix}`);
+      this.summaryEl.setText(t("features.library.270f619c", { v0: this.rows.length, v1: this.visible.length, v2: suffix }));
     }
     if (this.chipEl !== null) {
       const chip = filterChipLabel(this.filter);

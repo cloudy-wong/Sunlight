@@ -46,6 +46,7 @@ import { exportSnapshot } from "./export-snapshot";
 import { completeRecurring, isRecurringFrontmatter } from "../recur/complete-recurring";
 import { orphanIndex } from "../recur/orphan-deps";
 import type { TaskRow } from "../deps/graph";
+import { t } from "../../../core/i18n/index";
 
 export const TASK_TABLE_VIEW_TYPE = "sunlight-task-table";
 export const TASK_TABLE_COMMAND_ID = "open-task-table";
@@ -91,11 +92,11 @@ export interface TableState {
 }
 
 export const TABLE_COLUMNS: readonly { field: SortField; label: string }[] = [
-  { field: "title", label: "标题" },
-  { field: "status", label: "状态" },
-  { field: "priority", label: "优先级" },
-  { field: "due", label: "截止" },
-  { field: "owner", label: "负责人" },
+  { field: "title", label: t("features.tasks.748d7dc7") },
+  { field: "status", label: t("features.tasks.62e951a6") },
+  { field: "priority", label: t("features.tasks.7cabe771") },
+  { field: "due", label: t("features.tasks.7f090d0a") },
+  { field: "owner", label: t("features.tasks.974d383f") },
 ];
 
 export const PRIORITY_RANK: Record<string, number> = { P0: 0, P1: 1, P2: 2, P3: 3 };
@@ -492,7 +493,7 @@ export class TaskTableView extends ItemView {
     const statusSelect = bar.createEl("select", { cls: "sl-filter-status" });
     statusSelect.dataset.filter = "status";
     for (const value of ["", ...TASK_STATUS_VALUES]) {
-      statusSelect.createEl("option", { text: value === "" ? "全部状态" : value });
+      statusSelect.createEl("option", { text: value === "" ? t("features.tasks.1a4c26d9") : value });
       const option = statusSelect.lastElementChild as HTMLOptionElement | null;
       if (option !== null) {
         option.value = value;
@@ -506,7 +507,7 @@ export class TaskTableView extends ItemView {
     const prioritySelect = bar.createEl("select", { cls: "sl-filter-priority" });
     prioritySelect.dataset.filter = "priority";
     for (const value of ["", ...TASK_PRIORITY_VALUES]) {
-      prioritySelect.createEl("option", { text: value === "" ? "全部优先级" : value });
+      prioritySelect.createEl("option", { text: value === "" ? t("features.tasks.0c91968e") : value });
       const option = prioritySelect.lastElementChild as HTMLOptionElement | null;
       if (option !== null) {
         option.value = value;
@@ -528,13 +529,13 @@ export class TaskTableView extends ItemView {
     const batchSelect = bar.createEl("select", { cls: "sl-batch-status" });
     batchSelect.dataset.action = "batch-status";
     for (const value of TASK_STATUS_VALUES) {
-      batchSelect.createEl("option", { text: `批量改状态 → ${value}` });
+      batchSelect.createEl("option", { text: t("features.tasks.152be6ac", { v0: value }) });
       const option = batchSelect.lastElementChild as HTMLOptionElement | null;
       if (option !== null) {
         option.value = value;
       }
     }
-    const batchButton = bar.createEl("button", { cls: "sl-batch-apply", text: "执行" });
+    const batchButton = bar.createEl("button", { cls: "sl-batch-apply", text: t("features.tasks.28febba2") });
     batchButton.dataset.action = "batch-apply";
     batchButton.addEventListener("click", () => {
       void this.runBatchStatus(batchSelect.value);
@@ -553,7 +554,7 @@ export class TaskTableView extends ItemView {
       });
     }
     // P-27：操作列（完成即滚动入口），不参与排序。
-    header.createDiv({ cls: "sl-task-table-cell sl-col-action", text: "操作" });
+    header.createDiv({ cls: "sl-task-table-cell sl-col-action", text: t("features.tasks.f3ea6d34") });
   }
 
   private async runBatchStatus(status: string): Promise<void> {
@@ -864,7 +865,7 @@ export class TaskTableView extends ItemView {
         }
         // P-27：完成按钮（点一次完成；坏 RRULE 只标红，不写库）。
         const actionCell = el.createDiv({ cls: "sl-task-table-cell sl-col-action" });
-        const completeButton = actionCell.createEl("button", { cls: "sl-complete", text: "完成" });
+        const completeButton = actionCell.createEl("button", { cls: "sl-complete", text: t("features.tasks.33246f6a") });
         completeButton.dataset["action"] = "complete";
         completeButton.dataset["path"] = data?.path ?? "";
         completeButton.addEventListener("click", (event) => {

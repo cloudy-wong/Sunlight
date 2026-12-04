@@ -15,11 +15,11 @@
  *  - 跨币种：只汇总 `CNY`，`USD`/`EUR` 行计入 `excluded` 并记 `FX-UNCONVERTED`，不跨币种相加、汇率不参与；
  *  - 金额一律先转「分」整数再求和，输出两位小数（`0.1+0.2` 不会出现 14 位小数）。
  *
- * 纯函数、零 I/O、零 `obsidian` import；`localDate` 复用 P-39 的 `journal/date.ts`，不重写。
+ * 纯函数、零 I/O、零 `obsidian` import；`localDate` 来自 `core/time/dates.ts`（P-73b 前复用
+ * `features/journal/date.ts`，造成 life-os → journal 跨域 import），不重写。
  */
 
-import { addDays, type IsoDate } from "../../core/time/dates";
-import { localDate } from "../journal/date";
+import { addDays, localDate, type IsoDate } from "../../core/time/dates";
 import { amountToCents, centsToAmount } from "./schema";
 
 /** 卡片只允许三个窗口；`trend()` 拒绝其它值，`buildSeries()` 保持通用。 */

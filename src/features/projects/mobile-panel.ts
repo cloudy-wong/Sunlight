@@ -10,6 +10,7 @@
 import { Platform } from "obsidian";
 import { TASK_STATUS_VALUES, isTaskStatus } from "./write-coordinator";
 import type { PanelState, ProjectPanelRow } from "./panel";
+import { t } from "../../core/i18n/index";
 
 export const MOBILE_BREAKPOINT = 640;
 export const MOBILE_ROW_HEIGHT = 56;
@@ -70,14 +71,14 @@ export function buildPanelDom(state: PanelState, doc: Document): HTMLElement {
   status.dataset["panelTotal"] = String(model.total);
   const title = doc.createElement("span");
   title.className = "project-panel-title";
-  title.textContent = model.project === "" ? "（未选择项目）" : model.project;
+  title.textContent = model.project === "" ? t("features.projects.6a6993fb") : model.project;
   const aggregate = doc.createElement("span");
   aggregate.className = "project-panel-aggregate";
   // 人机交接 ①：顶部状态条必须能直接读到「聚合 x ms」。
-  aggregate.textContent = `聚合 ${model.ms} ms`;
+  aggregate.textContent = t("features.projects.52f0f1ce", { v0: model.ms });
   const count = doc.createElement("span");
   count.className = "project-panel-count";
-  count.textContent = `${model.total} 个待办`;
+  count.textContent = t("features.projects.8ec2b91a", { v0: model.total });
   status.appendChild(title);
   status.appendChild(aggregate);
   status.appendChild(count);

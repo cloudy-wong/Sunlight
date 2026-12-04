@@ -32,6 +32,7 @@ import {
   type RruleErrorCode,
 } from "../../../core/time/rrule";
 import { normalizeDependencyRef } from "../deps/graph";
+import { t } from "../../../core/i18n/index";
 
 /** 平台 `vault` 的扩展能力（真实 Obsidian 有；测试替身可以只实现用到的部分）。 */
 export interface RecurVault extends MutationVault {
@@ -478,7 +479,7 @@ export function openRecurringEntry(
   }
   return {
     empty: false,
-    text: `${items.length} 条重复任务`,
+    text: t("features.tasks.a8aa8cc9", { v0: items.length }),
     items,
     writes: 0,
     nextOccurrenceCalls: calls,

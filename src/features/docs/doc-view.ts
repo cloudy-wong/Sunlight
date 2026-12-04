@@ -8,6 +8,7 @@
 
 import { ItemView, type App, type WorkspaceLeaf } from "obsidian";
 import { DOC_VIEW_TYPE, parseDocStructure, type ChapterNode } from "./doc-schema";
+import { t } from "../../core/i18n/index";
 
 export const DOC_EMPTY_TEXT = "未打开 Markdown 笔记";
 export const DOC_ITEM_CLASS = "sunlight-doc-item";
@@ -48,7 +49,7 @@ export class DocOutlineView extends ItemView {
     if (!parsed.ok) {
       contentEl.createEl("p", {
         cls: "sunlight-doc-error",
-        text: `${parsed.code}（行 ${parsed.line + 1}）：导出直接返回，不进渲染`,
+        text: t("features.docs.b7b73b56", { v0: parsed.code, v1: parsed.line + 1 }),
       });
       return;
     }

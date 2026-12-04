@@ -21,6 +21,7 @@ import { ItemView, type App, type TFile, type ViewStateResult, type WorkspaceLea
 import { docsEnabled, parseDocStructure, parseFrontmatter, type SlideBlock } from "./doc-schema";
 import { ScrollFrameCoalescer } from "../../core/view-kit/virtual-list";
 import { checklistFilesForDeck, openPublishChecklist } from "./publish-checklist";
+import { t } from "../../core/i18n/index";
 
 export const SLIDES_VIEW_TYPE = "sunlight-slides";
 export const SLIDES_COMMAND_ID = "open-slides";
@@ -577,13 +578,13 @@ export class SlidesView extends ItemView {
 
     const prev = root.createEl("button", {
       cls: "sl-slides-nav sl-slides-prev",
-      text: "上一页",
-      attr: { "data-slide-prev": "1", "aria-label": "上一页" },
+      text: t("features.docs.b41561d8"),
+      attr: { "data-slide-prev": "1", "aria-label": t("features.docs.b41561d8") },
     });
     const next = root.createEl("button", {
       cls: "sl-slides-nav sl-slides-next",
-      text: "下一页",
-      attr: { "data-slide-next": "1", "aria-label": "下一页" },
+      text: t("features.docs.67a246a3"),
+      attr: { "data-slide-next": "1", "aria-label": t("features.docs.67a246a3") },
     });
     for (const button of [prev, next]) {
       button.style.minWidth = "44px";
@@ -595,8 +596,8 @@ export class SlidesView extends ItemView {
     // 人机交接 ②：发布清单按钮 → 12 行清单（第 9 项 blocked-paid，零网络）。
     const checklistButton = root.createEl("button", {
       cls: "sl-slides-checklist",
-      text: "发布清单",
-      attr: { "data-publish-checklist": "1", "aria-label": "打开发布清单" },
+      text: t("features.docs.7c26bb30"),
+      attr: { "data-publish-checklist": "1", "aria-label": t("features.docs.2f54eee8") },
     });
     checklistButton.style.minWidth = "44px";
     checklistButton.style.minHeight = "44px";

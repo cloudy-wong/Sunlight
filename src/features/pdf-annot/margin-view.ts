@@ -33,6 +33,7 @@ import {
 } from "./annotation-schema";
 import { measureOverlap, rectOf, type OverlapReport, type Rect, type RectReadable } from "./overlap-check";
 import { BODY_GAP_PX, MIN_TOUCH_PX, measureHitAreas, type HitAreaReport } from "./hit-area";
+import { t } from "../../core/i18n/index";
 
 // 布局常量对外复用（单测/证据脚本按同一份阈值断言，不另抄一份数字）。
 export { BODY_GAP_PX, MIN_TOUCH_PX } from "./hit-area";
@@ -471,7 +472,7 @@ export function mountMarginView(
   const root = el.createDiv({ cls: "sl-margin" });
   const status = root.createDiv({ cls: "sl-margin-status" });
   status.setText(
-    `批注 ${built.models.length} · 页 ${state.totalPages} · AN05 ${built.an05}${built.approx_count > 0 ? ` · approx ${built.approx_count}` : ""}`,
+    t("features.pdf-annot.85d2b6cb", { v0: built.models.length, v1: state.totalPages, v2: built.an05, v3: built.approx_count > 0 ? ` · approx ${built.approx_count}` : "" }),
   );
   const scrollEl = root.createDiv({ cls: "sl-margin-scroll" });
   const grid = scrollEl.createDiv({ cls: "sl-margin-grid" });
@@ -496,9 +497,11 @@ export function mountMarginView(
     root.style.setProperty("--sl-gap", `${BODY_GAP_PX}px`);
     root.style.setProperty("--sl-page-h", `${pageHeight * (state.zoom / 100)}px`);
     root.style.setProperty("--sl-note-h", `${NOTE_BLOCK_HEIGHT_PX}px`);
-    // 分栏：正文平面按总页数拉高（页边注按页对齐）；单列：正文只占**一页**高，
-    // 页边注紧跟其后堆叠——否则 60 页的空白平面会把 44px 的批注挤到几万像素之外（A4 的可见性前提）。
-    const bodyPages = state.layout === "split" ? Math.max(1, state.totalPages) : 1;
+    // 分栏：正文平面按总页数拉高（页边注按页对齐）；单列：正文平面高度归 0。
+    // P-71b：单列（移动端）没有 PDF 页面可渲染，若仍保留「一页高」的空白平面，
+    // 首屏会被 792px 的空白 box 占满、批注要下滑才可见（真机 F11 复现）。
+    // 归 0 后 rail 紧跟状态条，首条批注落在首屏；分栏几何（R_body）不变。
+    const bodyPages = state.layout === "split" ? Math.max(1, state.totalPages) : 0;
     bodyEl.style.height = `${bodyPages * pageHeight * (state.zoom / 100)}px`;
     root.dataset["viewport"] = String(Math.round(state.viewWidth));
     grid.dataset["pages"] = String(state.totalPages);
@@ -533,7 +536,7 @@ export function mountMarginView(
     if (model.quote.length > 0) {
       note.createDiv({ cls: "sl-margin-note-quote", text: model.quote });
     } else {
-      note.createDiv({ cls: "sl-margin-note-quote is-empty", text: `（无引文）p.${model.page}` });
+      note.createDiv({ cls: "sl-margin-note-quote is-empty", text: t("features.pdf-annot.43129c06", { v0: model.page }) });
     }
     if (model.dangling) {
       note.createDiv({ cls: "sl-margin-note-dangling", text: DANGLE_TEXT });
@@ -562,7 +565,7 @@ export function mountMarginView(
       }
       if (model.dangling) {
         // AN05：只给定位提示（C-06 §4.3「不自动猜测同名文件」），不写盘、不改 id。
-        status.setText(`${AN05} ${DANGLE_TEXT}：${model.id}（p.${model.page}）→ 请手动定位 PDF`);
+        status.setText(t("features.pdf-annot.e7ef7534", { v0: AN05, v1: DANGLE_TEXT, v2: model.id, v3: model.page }));
         if (options.onLocate !== undefined) {
           options.onLocate(model);
         } else {
@@ -986,7 +989,7 @@ export class MarginView extends ItemView {
       leaf,
       () => {
         this.skeletonEl = this.contentEl.createDiv({ cls: "sl-margin-skeleton" });
-        this.skeletonEl.setText("正在装载页边注…");
+        this.skeletonEl.setText(t("features.pdf-annot.9e1104f5"));
       },
       () => this.render(),
     );
@@ -1040,7 +1043,7 @@ export class MarginView extends ItemView {
     } catch (error) {
       COUNTERS.exceptions += 1;
       this.statusEl = this.contentEl.createDiv({ cls: "sl-margin-error" });
-      this.statusEl.setText(`VW-E52 页边注渲染失败：${String(error)}`);
+      this.statusEl.setText(t("features.pdf-annot.caf5f12f", { v0: String(error) }));
       console.warn("[sunlight] VW-E52", error);
     }
   }

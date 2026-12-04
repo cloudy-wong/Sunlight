@@ -28,6 +28,7 @@ import {
 } from "./fallback";
 import { CLIP_PROTOCOL_ACTION, CLIP_URI_BAD, parseClipboardText, parseUri } from "./parse";
 import type { ClipUriCode } from "./parse";
+import { t } from "../../core/i18n/index";
 
 export { CLIP_PROTOCOL_ACTION, CLIP_URI_BAD, parseClipboardText, parseUri } from "./parse";
 export type { ClipUriFailure, ClipboardClip, ParseClipboardResult, ParseUriResult, ParsedClipUri } from "./parse";
@@ -310,21 +311,21 @@ export async function importFromClipboard(plugin: ClipPluginLike): Promise<ClipI
     text = await readClipboardText();
   } catch (error) {
     runtime.lastError = error instanceof Error ? error.message : String(error);
-    new Notice("Sunlight: 读不到剪贴板（CLIP-NO-CLIPBOARD）");
+    new Notice(t("features.webclip.0a0cc7bc"));
     return { ok: false, deduped: false, path: "", site_template: DEFAULT_CLIP_TEMPLATE_ID, code: "CLIP-BAD-URI" };
   }
   runtime.clipboardText = text;
   const parsed = parseClipboardText(text);
   if (!parsed.ok) {
     runtime.lastError = parsed.code;
-    new Notice("Sunlight: 剪贴板首行不是 http(s) URL");
+    new Notice(t("features.webclip.2161a2ab"));
     return { ok: false, deduped: false, path: "", site_template: DEFAULT_CLIP_TEMPLATE_ID, code: "CLIP-BAD-URI" };
   }
   const result = await runFallback(plugin, "clipboard", parsed.url, parsed.text);
   runtime.lastClipboard = result;
   runtime.lastError = result.ok ? null : (result.code ?? null);
   if (result.ok) {
-    new Notice(result.deduped ? `Sunlight: 已存在 ${result.path}` : `Sunlight: 已剪藏 ${result.path}`);
+    new Notice(result.deduped ? t("features.webclip.88b6e810", { v0: result.path }) : t("features.webclip.eed995f8", { v0: result.path }));
   }
   return result;
 }

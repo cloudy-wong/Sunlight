@@ -44,6 +44,7 @@ import {
   type ClipRuntime,
 } from "./mobile-import";
 import { compareClipsByClippedAt, renderClipFrontmatter } from "./schema";
+import { t } from "../../core/i18n/index";
 
 export const WEB_CLIP_VIEW_TYPE = "sunlight-webclip";
 export const WEB_CLIP_OPEN_COMMAND_ID = "open-webclip";
@@ -235,7 +236,7 @@ export class WebclipView extends ItemView {
     header.style.boxSizing = "border-box";
     header.style.padding = "8px 0";
 
-    const label = header.createEl("label", { cls: "sl-clip-template-label", text: "站点模板" });
+    const label = header.createEl("label", { cls: "sl-clip-template-label", text: t("features.webclip.256724a9") });
     label.style.display = "flex";
     label.style.alignItems = "center";
     label.style.gap = "6px";
@@ -246,7 +247,7 @@ export class WebclipView extends ItemView {
       attr: {
         "data-clip-template-select": "1",
         "aria-label": "站点模板",
-        title: "选择站点模板",
+        title: t("features.webclip.830aa8c3"),
       },
     });
     for (const id of CLIP_TEMPLATE_IDS) {
@@ -270,8 +271,8 @@ export class WebclipView extends ItemView {
 
     const capture = header.createEl("button", {
       cls: "sl-clip-capture",
-      text: "剪藏此页",
-      attr: { "data-clip-capture": "1", "aria-label": "剪藏此页" },
+      text: t("features.webclip.669d0d26"),
+      attr: { "data-clip-capture": "1", "aria-label": t("features.webclip.669d0d26") },
     });
     capture.style.height = `${CLIP_TOUCH_TARGET_PX}px`;
     capture.style.minHeight = `${CLIP_TOUCH_TARGET_PX}px`;
@@ -301,7 +302,7 @@ export class WebclipView extends ItemView {
     }
 
     if (this.rows.length === 0) {
-      list.createEl("p", { cls: "sl-clip-empty", text: "暂无剪藏。在浏览器复制页面 URL 后执行「Sunlight: 剪藏剪贴板」。" });
+      list.createEl("p", { cls: "sl-clip-empty", text: t("features.webclip.f89d7f0e") });
       return;
     }
     for (const row of this.rows) {

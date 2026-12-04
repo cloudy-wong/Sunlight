@@ -2,6 +2,7 @@
 import { ItemView, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "../settings/schema";
 import { renderSafe } from "../../error-boundary";
+import { t } from "../i18n/index";
 
 export const WORKBENCH_VIEW_TYPE = "sunlight-workbench";
 
@@ -190,7 +191,7 @@ export class WorkbenchView extends ItemView {
     }
     const body = this.bodyEl;
     const header = body.createDiv({ cls: "sl-workbench-header" });
-    header.createEl("h2", { text: "Sunlight 工作台" });
+    header.createEl("h2", { text: t("core.view-kit.eb514657") });
     header.createEl("span", {
       cls: "sl-workbench-flag",
       text: this.state.flag === null ? "总览" : `域：${this.state.flag}`,
@@ -199,7 +200,7 @@ export class WorkbenchView extends ItemView {
     if (this.state.flag !== null && !this.host.settings.flags[this.state.flag]) {
       body.createEl("p", {
         cls: "sl-workbench-empty",
-        text: `功能「${this.state.flag}」已关闭（flags.${this.state.flag}=false），该 leaf 暂无可显示内容。`,
+        text: t("core.view-kit.153e8423", { v0: this.state.flag, v1: this.state.flag }),
       });
       return;
     }
@@ -212,9 +213,9 @@ export class WorkbenchView extends ItemView {
       const card = grid.createDiv({ cls: "sl-workbench-card" });
       card.dataset.flag = flag;
       card.createDiv({ cls: "sl-workbench-card-title", text: flag });
-      card.createDiv({ cls: "sl-workbench-card-desc", text: "骨架已就绪，业务在后续卡片接入。" });
+      card.createDiv({ cls: "sl-workbench-card-desc", text: t("core.view-kit.dad5c38a") });
     }
-    body.createEl("p", { cls: "sl-workbench-hint", text: "命令面板：Sunlight: 打开工作台" });
+    body.createEl("p", { cls: "sl-workbench-hint", text: t("core.view-kit.d95f31d6") });
   }
 }
 

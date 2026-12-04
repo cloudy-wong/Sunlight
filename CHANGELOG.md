@@ -2,6 +2,13 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.3 · 2026-12-04 · i18n 运行时与移动端页边注修复
+
+- **运行时 i18n**：新增 `t()` 与 `zh-CN` 语言包（146 键），迁移 154 处用户可见文案；更多语言包计划在 v1.1。
+- **移动端页边注**：修复冷启动首屏空白——首屏直接看到第一条批注（真机确认 Samsung SM-N975U / Android 12 / Obsidian 1.15.1）。
+- **工程/测试**：开发仓 CI 三个 job（build / test / verify）全绿；修掉 Windows runner 上「fixture 被检出成 CRLF」与「本机 5 万篇 dev-vault 语料缺失」造成的假红；性能套件的锚点 id 采样预热 1→2 轮（阈值 50ms 与样本数不变）。
+- **不变**：仍为离线优先、默认不联网；最低 Obsidian 1.10.2；库文件与 PDF 本体的处理口径与 0.9.2 一致。
+
 ## 0.9.2 · 2026-12-04 · 移除直接文件系统访问
 
 - 插件运行包不再包含 Node `fs`：社区扫描的 “Direct Filesystem Access” 警告应消失。

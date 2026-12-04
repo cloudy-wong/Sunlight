@@ -24,6 +24,7 @@ import {
   type AnnotationFm,
   type Rect,
 } from "./anchor";
+import { t } from "../../core/i18n/index";
 
 export {
   ANNOTATION_SCHEMA_VERSION,
@@ -396,8 +397,8 @@ export function renderPdfAnnotSettings(
   if (!pdfAnnotEnabled(settings)) {
     return { rendered: false, rows: 0 };
   }
-  parent.createEl("h3", { text: "PDF 批注" });
-  parent.createEl("p", { text: "页边注视图、颜色筛选与库内锚点存储。" });
+  parent.createEl("h3", { text: t("features.pdf-annot.6e5bd707") });
+  parent.createEl("p", { text: t("features.pdf-annot.c0661daa") });
   return { rendered: true, rows: 2 };
 }
 

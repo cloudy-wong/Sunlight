@@ -20,6 +20,7 @@
 import { Notice, normalizePath } from "obsidian";
 import { nextMutationId } from "../../core/mutation/mutation-id";
 import { writeFrontMatter, type FrontmatterCacheLike, type MutationFileManager, type MutationVault } from "../../core/mutation/process";
+import { t } from "../../core/i18n/index";
 
 /** 反链字段名（卡面原文 `related`）。 */
 export const RELATED_FIELD = "related" as const;
@@ -224,9 +225,9 @@ export async function openCanvasFileNode(
 /** 反链写完后的提示（成功才提示，失败/去重保持安静，避免打断阅读）。 */
 function notifyResult(result: OpenCanvasNodeResult): void {
   if (result.ok && result.related?.added === true) {
-    new Notice(`已写反链 ${result.related.value}`);
+    new Notice(t("features.canvas-room.c3e1f285", { v0: result.related.value }));
   } else if (result.code === "E-NODE-MISSING") {
-    new Notice("节点目标不存在，未打开");
+    new Notice(t("features.canvas-room.26c2c763"));
   }
 }
 

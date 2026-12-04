@@ -1,5 +1,6 @@
 // Sunlight · 状态栏项（A6：禁用插件后 .sl-status 必须为 0）
 import type { Plugin } from "obsidian";
+import { t } from "../i18n/index";
 
 export interface StatusBarHost {
   settings: { flags: Record<string, boolean> };
@@ -16,7 +17,7 @@ export function createStatusBar(plugin: Plugin, host: StatusBarHost): HTMLElemen
 
 export function updateStatusBar(el: HTMLElement, host: StatusBarHost): void {
   const enabled = Object.values(host.settings.flags).filter(Boolean).length;
-  el.setText(`Sunlight · ${enabled} 域`);
+  el.setText(t("core.view-kit.9e06ce4d", { v0: enabled }));
 }
 
 /**

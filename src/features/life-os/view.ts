@@ -22,6 +22,7 @@ import { buildChart, type ChartModel, type TrendSeries } from "./chart";
 import { renderEntryForm, saveJournalEntry, type LifeOsEntryPatch, type LifeOsSaveResult } from "./entry";
 import { attachOuraRuntime, OURA_IMPORT_COMMAND_ID, type OuraImportRuntime } from "./product";
 import { trend, type TrendMetric, type TrendRecord } from "./trend";
+import { t } from "../../core/i18n/index";
 
 export const LIFEOS_VIEW_TYPE = "sunlight-lifeos";
 /** 命令面板里显示为「Sunlight: 打开 Life OS」。 */
@@ -248,17 +249,17 @@ export class LifeOsView extends ItemView {
       return;
     }
     const header = root.createDiv({ cls: "sl-lifeos-header" });
-    header.createEl("h2", { cls: "sl-lifeos-title", text: "Life OS · 健康与财务" });
+    header.createEl("h2", { cls: "sl-lifeos-title", text: t("features.life-os.f86cb168") });
 
     const controls = header.createDiv({ cls: "sl-lifeos-controls" });
     const windowWrap = controls.createDiv({ cls: "sl-lifeos-control" });
-    windowWrap.createEl("label", { cls: "sl-lifeos-label", text: "窗口", attr: { for: "sl-lifeos-window" } });
+    windowWrap.createEl("label", { cls: "sl-lifeos-label", text: t("features.life-os.a70a1513"), attr: { for: "sl-lifeos-window" } });
     this.windowSelect = windowWrap.createEl("select", {
       cls: "sl-lifeos-select",
       attr: { id: "sl-lifeos-window", "data-control": "windowDays" },
     });
     for (const value of WINDOW_VALUES) {
-      this.windowSelect.createEl("option", { text: `${value} 天`, attr: { value: String(value) } });
+      this.windowSelect.createEl("option", { text: t("features.life-os.1f3dd1d9", { v0: value }), attr: { value: String(value) } });
     }
     this.windowSelect.value = String(this.state.windowDays);
     this.windowSelect.addEventListener("change", () => {
@@ -266,7 +267,7 @@ export class LifeOsView extends ItemView {
     });
 
     const metricWrap = controls.createDiv({ cls: "sl-lifeos-control" });
-    metricWrap.createEl("label", { cls: "sl-lifeos-label", text: "排序字段", attr: { for: "sl-lifeos-metric" } });
+    metricWrap.createEl("label", { cls: "sl-lifeos-label", text: t("features.life-os.52aff3c1"), attr: { for: "sl-lifeos-metric" } });
     this.metricSelect = metricWrap.createEl("select", {
       cls: "sl-lifeos-select",
       attr: { id: "sl-lifeos-metric", "data-control": "metric" },
@@ -280,13 +281,13 @@ export class LifeOsView extends ItemView {
     });
 
     const sortWrap = controls.createDiv({ cls: "sl-lifeos-control" });
-    sortWrap.createEl("label", { cls: "sl-lifeos-label", text: "排序", attr: { for: "sl-lifeos-sort" } });
+    sortWrap.createEl("label", { cls: "sl-lifeos-label", text: t("features.life-os.dc35af8d"), attr: { for: "sl-lifeos-sort" } });
     this.sortSelect = sortWrap.createEl("select", {
       cls: "sl-lifeos-select",
       attr: { id: "sl-lifeos-sort", "data-control": "sort" },
     });
     for (const value of SORT_VALUES) {
-      this.sortSelect.createEl("option", { text: value === "desc" ? "降序" : "升序", attr: { value } });
+      this.sortSelect.createEl("option", { text: value === "desc" ? t("features.life-os.a4c38f3c") : t("features.life-os.c0276ec9"), attr: { value } });
     }
     this.sortSelect.value = this.state.sort;
     this.sortSelect.addEventListener("change", () => {
@@ -301,7 +302,7 @@ export class LifeOsView extends ItemView {
     this.chartEl.addEventListener("mouseleave", this.onLeave);
     this.tableEl = root.createDiv({ cls: "sl-lifeos-table-wrap" });
     const formHost = root.createDiv({ cls: "sl-lifeos-form-wrap" });
-    formHost.createEl("h3", { cls: "sl-lifeos-subtitle", text: "快速录入" });
+    formHost.createEl("h3", { cls: "sl-lifeos-subtitle", text: t("features.life-os.642d8ef6") });
     renderEntryForm(formHost, {
       today: todayLocal(new Date()),
       save: (date: string, patch: LifeOsEntryPatch) => this.saveEntry(date, patch),
@@ -484,7 +485,7 @@ export class LifeOsView extends ItemView {
     const tableEl = table.createEl("table", { cls: "sl-lifeos-table" });
     const head = tableEl.createEl("thead");
     const headRow = head.createEl("tr", { cls: "sl-lifeos-table-head" });
-    for (const label of ["日期", "睡眠", "运动", "支出", "情绪", "天气"]) {
+    for (const label of [t("features.life-os.b6fed9af"), t("features.life-os.ca5f735b"), t("features.life-os.9d99dac5"), t("features.life-os.eb515982"), t("features.life-os.6e8e0c3e"), t("features.life-os.6055fe4b")]) {
       headRow.createEl("th", { text: label });
     }
     const body = tableEl.createEl("tbody");

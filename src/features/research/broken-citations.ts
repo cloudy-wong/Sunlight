@@ -21,6 +21,7 @@
 import type { App, EventRef, Plugin } from "obsidian";
 import { scanCitations, type CitationRef } from "./cite-resolve";
 import { normalizeCitekey, type SourceCitekeyEntry } from "./write-guard";
+import { t } from "../../core/i18n/index";
 
 /** 断链行内标记的 CSS 类与属性（A1 的 `[data-broken]` 节点数断言）。 */
 export const BROKEN_CITE_CLASS = "sl-broken-cite";
@@ -405,7 +406,7 @@ export function attachBrokenCitations(
 
   const el = plugin.addStatusBarItem();
   el.addClass(BROKEN_STATUS_CLASS);
-  el.setAttr("aria-label", "Sunlight 断链");
+  el.setAttr("aria-label", t("features.research.6ce45b80"));
   el.setText(brokenStatusText(0, 0));
 
   let currentPath = "";

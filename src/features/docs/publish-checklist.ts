@@ -11,6 +11,7 @@
  *  - 第 9 项文案含价格与手动发布三步，状态恒 `blocked-paid`（未订阅时）。
  */
 import { Modal, type App, type TFile } from "obsidian";
+import { t } from "../../core/i18n/index";
 
 export type CheckStatus = "pass" | "fail" | "blocked-paid";
 export type CheckTarget =
@@ -121,67 +122,67 @@ function itemTemplates(version: string, qaBase: string = QA_EVIDENCE_DIR): Array
     },
     {
       id: "docs-pagination",
-      label: "分页：独立行 --- 切出 100 页",
+      label: t("features.docs.aedefcfe"),
       evidencePath: "QA/P-48/dom.json",
       target: { type: "file", path: "Docs/lecture-100.md" },
     },
     {
       id: "slides-window",
-      label: "虚拟挂载：同时只挂 current-1..current+1（≤3 页）",
+      label: t("features.docs.a6959a21"),
       evidencePath: "QA/P-48/dom.json",
       target: { type: "file", path: "Docs/lecture-100.md" },
     },
     {
       id: "first-paint",
-      label: "首屏 p95 ≤2000ms（5 次冷启动采样）",
+      label: t("features.docs.7f9e8866"),
       evidencePath: "QA/P-48/perf.json",
       target: { type: "url", href: `${base}perf.json` },
     },
     {
       id: "dom-budget",
-      label: "DOM 预算：全 deck ≤600 节点、页码 50 / 100",
+      label: t("features.docs.b48393ab"),
       evidencePath: "QA/P-48/dom.json",
       target: { type: "url", href: `${base}dom.json` },
     },
     {
       id: "mobile-375",
-      label: "375px：无横向滚动、翻页按钮 ≥44×44px",
+      label: t("features.docs.163991a3"),
       evidencePath: "QA/P-48/m1.txt",
       target: { type: "url", href: `${base}m1.txt` },
     },
     {
       id: "static-export",
-      label: "本地静态导出：index.html + assets/（只相对路径）",
+      label: t("features.docs.ae8f7d18"),
       evidencePath: "QA/P-48/export/manifest.json",
       target: { type: "url", href: `${base}export/index.html` },
     },
     {
       id: "export-manifest",
-      label: "导出清单：100 个 section、0 个 404",
+      label: t("features.docs.da0032a4"),
       evidencePath: "QA/P-48/export/manifest.json",
       target: { type: "url", href: `${base}export/manifest.json` },
     },
     {
       id: PUBLISH_ITEM_ID,
-      label: "Publish 站点订阅（需 Publish 订阅，blocked-paid）",
+      label: t("features.docs.9c70640f"),
       evidencePath: "QA/P-48/checklist.json",
       target: { type: "setting", tab: "publish" },
     },
     {
       id: "viewstate",
-      label: "视图状态：关闭后恢复第 57 页（±1、≤300ms）",
+      label: t("features.docs.7ca3ce5c"),
       evidencePath: "QA/P-48/viewstate.json",
       target: { type: "url", href: `${base}viewstate.json` },
     },
     {
       id: "plugin-version",
-      label: `插件版本：${version}（社区插件页核对）`,
+      label: t("features.docs.402f6c71", { v0: version }),
       evidencePath: "manifest.json",
       target: { type: "setting", tab: "community-plugins" },
     },
     {
       id: "publish-guide",
-      label: "Publish 手动发布流程（官方文档，外部链接）",
+      label: t("features.docs.cc5d4098"),
       evidencePath: "https://help.obsidian.md/publish",
       target: { type: "url", href: "https://help.obsidian.md/publish" },
     },
@@ -278,8 +279,8 @@ export function renderChecklist(container: HTMLElement, items: readonly Checklis
     row.createSpan({ cls: "sl-checklist-evidence", text: item.evidencePath });
     if (item.id === PUBLISH_ITEM_ID) {
       const note = row.createDiv({ cls: "sl-checklist-note" });
-      note.createEl("strong", { text: "需 Publish 订阅（blocked-paid）" });
-      note.createEl("div", { cls: "sl-checklist-price", text: `价格：${PUBLISH_PRICE_TEXT}（以 ${PUBLISH_PRICE_SOURCE} 为准）` });
+      note.createEl("strong", { text: t("features.docs.19d209fd") });
+      note.createEl("div", { cls: "sl-checklist-price", text: t("features.docs.1e5b1ae3", { v0: PUBLISH_PRICE_TEXT, v1: PUBLISH_PRICE_SOURCE }) });
       const steps = note.createEl("ol", { cls: "sl-checklist-steps" });
       for (const step of PUBLISH_MANUAL_STEPS) {
         steps.createEl("li", { text: step });
@@ -307,7 +308,7 @@ export class PublishChecklistModal extends Modal {
   }
 
   override onOpen(): void {
-    this.titleEl.setText("发布清单（12 项）");
+    this.titleEl.setText(t("features.docs.7892317e"));
     const items = buildChecklist({
       files: this.options.files,
       version: this.options.version,

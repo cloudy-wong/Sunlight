@@ -19,6 +19,7 @@ import type { QueryError } from "../../core/query/errors";
 import { makeMutationId } from "../../core/index/vault-index";
 import { writeFrontMatter, type MutationHost } from "../../core/mutation/process";
 import { parseQuery, type ParseOptions } from "../../core/query/parser";
+import { t } from "../../core/i18n/index";
 
 export const QUERY_EMPTY_TEXT = "没有匹配笔记";
 export const QUERY_READONLY_CODE = "QUERY-READONLY";
@@ -100,7 +101,7 @@ export function renderQueryBlock(container: HTMLElement, model: QueryBlockModel)
     const panel = container.createDiv({ cls: QUERY_ERROR_CLASS });
     panel.setAttr("role", "alert");
     const error = model.error as QueryError;
-    panel.createDiv({ cls: "sl-query-error-code", text: `${error.code} 第${error.line}行第${error.col}列` });
+    panel.createDiv({ cls: "sl-query-error-code", text: t("features.bases-query.f1d702aa", { v0: error.code, v1: error.line, v2: error.col }) });
     panel.createDiv({ cls: "sl-query-error-message", text: error.message });
     if (model.sourceLine !== undefined) {
       panel.createEl("pre", { cls: QUERY_SOURCE_CLASS, text: model.sourceLine });

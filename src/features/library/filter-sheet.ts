@@ -11,6 +11,7 @@
  * DOM 构造接受宿主元素（Obsidian 的 `createDiv/createEl` 扩展在 HTMLElement 上），单测用 FakeEl 替身。
  */
 import { matchesFilter, type LibraryFilter, type LibraryRow } from "./sort-filter";
+import { t } from "../../core/i18n/index";
 
 /** C-02 §3 `filters` 的三种键（`rating_min` 与卡面深附录逐字一致）。 */
 export interface FilterState {
@@ -202,8 +203,8 @@ export function buildFilterSheet(initial: FilterState, options: FilterSheetOptio
   root.style.zIndex = "30";
 
   const header = root.createDiv({ cls: "sl-filter-header" });
-  header.createDiv({ cls: "sl-filter-title", text: "筛选" });
-  const closeButton = header.createEl("button", { cls: "sl-filter-close touch-target", text: "关闭" });
+  header.createDiv({ cls: "sl-filter-title", text: t("features.library.dcce9a14") });
+  const closeButton = header.createEl("button", { cls: "sl-filter-close touch-target", text: t("features.library.6c14bd7f") });
   closeButton.setAttribute("data-action", "filter-close");
   closeButton.setAttribute("aria-label", "关闭筛选面板");
   closeButton.addEventListener("click", () => {
@@ -213,10 +214,10 @@ export function buildFilterSheet(initial: FilterState, options: FilterSheetOptio
   const body = root.createDiv({ cls: "sl-filter-body" });
 
   const kindSection = body.createDiv({ cls: "sl-filter-section" });
-  kindSection.createDiv({ cls: "sl-filter-label", text: "类型" });
+  kindSection.createDiv({ cls: "sl-filter-label", text: t("features.library.e4e46c72") });
   const kindRow = kindSection.createDiv({ cls: "sl-filter-options" });
   const kindButtons: HTMLElement[] = [];
-  const allKinds = kindRow.createEl("button", { cls: "sl-filter-option touch-target", text: "全部" });
+  const allKinds = kindRow.createEl("button", { cls: "sl-filter-option touch-target", text: t("features.library.778fc8f9") });
   allKinds.setAttribute("data-filter-kind", "all");
   kindButtons.push(allKinds);
   for (const kind of MEDIA_KIND_OPTIONS) {
@@ -240,10 +241,10 @@ export function buildFilterSheet(initial: FilterState, options: FilterSheetOptio
   }
 
   const statusSection = body.createDiv({ cls: "sl-filter-section" });
-  statusSection.createDiv({ cls: "sl-filter-label", text: "状态" });
+  statusSection.createDiv({ cls: "sl-filter-label", text: t("features.library.62e951a6") });
   const statusRow = statusSection.createDiv({ cls: "sl-filter-options" });
   const statusButtons: HTMLElement[] = [];
-  const allStatus = statusRow.createEl("button", { cls: "sl-filter-option touch-target", text: "全部" });
+  const allStatus = statusRow.createEl("button", { cls: "sl-filter-option touch-target", text: t("features.library.778fc8f9") });
   allStatus.setAttribute("data-filter-status", "all");
   statusButtons.push(allStatus);
   for (const status of STATUS_OPTIONS) {
@@ -267,10 +268,10 @@ export function buildFilterSheet(initial: FilterState, options: FilterSheetOptio
   }
 
   const ratingSection = body.createDiv({ cls: "sl-filter-section" });
-  ratingSection.createDiv({ cls: "sl-filter-label", text: "评分" });
+  ratingSection.createDiv({ cls: "sl-filter-label", text: t("features.library.2f58566c") });
   const ratingRow = ratingSection.createDiv({ cls: "sl-filter-options" });
   const ratingButtons: HTMLElement[] = [];
-  const allRatings = ratingRow.createEl("button", { cls: "sl-filter-option touch-target", text: "全部" });
+  const allRatings = ratingRow.createEl("button", { cls: "sl-filter-option touch-target", text: t("features.library.778fc8f9") });
   allRatings.setAttribute("data-filter-rating", "all");
   ratingButtons.push(allRatings);
   for (const rating of RATING_MIN_OPTIONS) {

@@ -60,6 +60,27 @@ export function isValidIsoDate(value: unknown): value is IsoDate {
   return typeof value === "string" && parseIsoDate(value) !== null;
 }
 
+/**
+ * 严格本地日 `YYYY-MM-DD`：在 `isValidIsoDate` 之上再要求 C-01 §2 的年份下界 `0001`。
+ *
+ * 为什么 core 保留两档而不是只留一个（P-73b）：
+ *  - `parseIsoDate` / `isValidIsoDate` 是 core 的**通用** ISO 日期解析，`0000` 年不拦；
+ *    `src/features/projects/schema.ts` 的 `isStrictLocalDate` 正是在它之上补年份下界，
+ *    `tests/unit/projects-schema.spec.ts:104` 把「core 收 0000」钉成契约（`isValidIsoDate("0000-01-01") === true`），
+ *    因此不能把通用解析改成严格版，否则项目域与既有断言同破。
+ *  - 日记/账本的 `date` 字段（`C-01` §2）合法域是 `0001-01-01…9999-12-31`，
+ *    P-39 原本在 `features/journal/date.ts` 自带 `year < 1` 拒绝；P-73b 把它挪到这里，
+ *    journal 与 life-os 都只依赖本函数，不再各自实现日期算法（跨域 import 也随之消失）。
+ *
+ * 与 `journal/date.ts` 旧实现对拍（261 条语料，见 `QA/P-73b/semantics-before.txt`）：
+ * 差异**只有**年份 `0000` 的 13 条，其余（含 `2026-02-30`、`2027-02-29`、写法变体、非字符串）逐条一致；
+ * 旧实现走 `new Date(...T00:00:00)` 回读，在跳过本地零点的时区（如 Pacific/Apia 2011-12-30）
+ * 会误杀真实日历日；本实现是纯整数日历判断，无此时区伪影。
+ */
+export function isValidStrictIsoDate(value: unknown): value is IsoDate {
+  return isValidIsoDate(value) && Number(value.slice(0, 4)) >= 1;
+}
+
 /** `Ymd` 或合法 `IsoDate` → 规范 `YYYY-MM-DD`；非法抛错（T-01 由调用方决定是否吞）。 */
 export function formatIsoDate(value: IsoDate | Ymd): IsoDate {
   const ymd = typeof value === "string" ? parseIsoDate(value) : value;
@@ -69,6 +90,23 @@ export function formatIsoDate(value: IsoDate | Ymd): IsoDate {
   const year = String(ymd.year).padStart(4, "0");
   const month = String(ymd.month).padStart(2, "0");
   const day = String(ymd.day).padStart(2, "0");
+  return `${year}-${month}-${day}`;
+}
+
+/**
+ * `Date` → 本地日历日 `YYYY-MM-DD`（P-73b 由 `features/journal/date.ts` 原样迁入）。
+ *
+ * 只读本地三段 `getFullYear/getMonth/getDate`，绝不做 UTC 换算，也**禁止** `toISOString().slice(0, 10)`：
+ * UTC 与本地差 8 小时，上海 00:00–08:00 会写成前一天（失败模式①：同一时刻两台机器必须得到各自的「本地日」）。
+ * 纯函数、零 I/O，时钟由调用方注入。
+ */
+export function localDate(d: Date): IsoDate {
+  if (Number.isNaN(d.getTime())) {
+    throw new RangeError("localDate: 非法 Date");
+  }
+  const year = String(d.getFullYear()).padStart(4, "0");
+  const month = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
   return `${year}-${month}-${day}`;
 }
 

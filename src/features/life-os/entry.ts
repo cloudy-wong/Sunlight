@@ -12,6 +12,7 @@
  * 表单 DOM 与写入分离：`renderEntryForm()` 只建 DOM，`saveJournalEntry()` 是纯写入入口（单测直接调它）。
  */
 import { roundHalfUp, validateJournal, validateLedger } from "./schema";
+import { t } from "../../core/i18n/index";
 
 /** 手改标记（卡片 A5：`source: user`）；`merge.ts` 与本文件共用同一个字面量。 */
 export const USER_SOURCE_TAG = "user" as const;
@@ -311,7 +312,7 @@ function makeNumberInput(container: HTMLElement, field: string, label: string, s
 export function renderEntryForm(container: HTMLElement, host: EntryFormHost): EntryFormControls {
   const root = container.createDiv({ cls: "sl-lifeos-form" });
   const dateWrap = root.createDiv({ cls: "sl-lifeos-field" });
-  dateWrap.createEl("label", { cls: "sl-lifeos-label", text: "日期", attr: { for: "sl-lifeos-date" } });
+  dateWrap.createEl("label", { cls: "sl-lifeos-label", text: t("features.life-os.b6fed9af"), attr: { for: "sl-lifeos-date" } });
   const dateInput = dateWrap.createEl("input", {
     cls: "sl-lifeos-input",
     attr: { id: "sl-lifeos-date", type: "date", "data-field": "date" },
@@ -322,7 +323,7 @@ export function renderEntryForm(container: HTMLElement, host: EntryFormHost): En
     exercise_min: makeNumberInput(root, "exercise_min", "运动（分钟）", "1"),
     amount: makeNumberInput(root, "amount", "支出（元）", "0.01"),
   };
-  const saveButton = root.createEl("button", { cls: "sl-lifeos-save", text: "保存" });
+  const saveButton = root.createEl("button", { cls: "sl-lifeos-save", text: t("features.life-os.fadf24db") });
   const statusEl = root.createDiv({ cls: "sl-lifeos-status" });
   statusEl.setAttr("role", "status");
 
@@ -341,12 +342,12 @@ export function renderEntryForm(container: HTMLElement, host: EntryFormHost): En
       patch.amount = Number(amount);
     }
     if (Object.keys(patch).length === 0) {
-      statusEl.setText("没有可保存的值");
+      statusEl.setText(t("features.life-os.9b670ec8"));
       return;
     }
     void host.save(dateInput.value, patch).then((result) => {
       if (result.ok) {
-        statusEl.setText(`已保存：${result.changedKeys.join("、") || "无变化"}`);
+        statusEl.setText(`已保存：${result.changedKeys.join("、") || t("features.life-os.208a9a7e")}`);
         statusEl.removeClass("sl-lifeos-error");
         for (const input of Object.values(inputs)) {
           input.value = "";

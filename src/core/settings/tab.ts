@@ -14,6 +14,7 @@ import {
   type OuraDirectResult,
 } from "../../features/life-os/oauth";
 import type { NetworkGuard } from "../../features/life-os/network-guard";
+import { t } from "../i18n/index";
 
 export interface SunlightSettingsHost extends Plugin {
   settings: SunlightSettings;
@@ -105,12 +106,12 @@ export class SunlightSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("sunlight-settings");
-    containerEl.createEl("h2", { text: "Sunlight 设置" });
+    containerEl.createEl("h2", { text: t("core.settings.f3e4f52f") });
 
     if (this.host.readOnly) {
       const notice = containerEl.createDiv({ cls: "sl-settings-notice" });
       notice.createEl("strong", { text: "SL-SET-002" });
-      notice.createSpan({ text: " data.json 的 schemaVersion 高于当前插件，已只读运行，写设置操作被禁用。" });
+      notice.createSpan({ text: t("core.settings.880883a7") });
     }
 
     for (const key of ["flags", "capture", "tasks", "automation", "privacy", "docs"] as SectionKey[]) {
@@ -249,11 +250,11 @@ export class SunlightSettingTab extends PluginSettingTab {
   }
 
   private renderAutomation(group: HTMLElement): void {
-    const setting = new Setting(group).setName("文件夹模板").setDesc("键 = 以 / 结尾的文件夹；值 = 模板笔记路径（本卡只读）");
+    const setting = new Setting(group).setName(t("core.settings.26e72372")).setDesc(t("core.settings.5a66732a"));
     setting.settingEl.dataset.setting = "automation.folderTemplates";
     setting.settingEl.createSpan({
       cls: "sl-settings-value",
-      text: `${Object.keys(this.host.settings.automation.folderTemplates).length} 项`,
+      text: t("core.settings.cfe5d3f7", { v0: Object.keys(this.host.settings.automation.folderTemplates).length }),
     });
     this.addToggle(group, "automation.formatOnSave", "保存时格式化", "检测到 Linter 时默认关闭");
     this.addToggle(group, "automation.updateLastModified", "更新最后修改时间", "写入 frontmatter");
@@ -271,8 +272,8 @@ export class SunlightSettingTab extends PluginSettingTab {
    */
   private addOuraToggle(group: HTMLElement): void {
     const setting = new Setting(group)
-      .setName("Oura 健康数据")
-      .setDesc("默认关（DEFERRED-07）；开启需二次确认，并写 DECISIONS.md 的 ADR-17");
+      .setName(t("core.settings.c6c41d5b"))
+      .setDesc(t("core.settings.db4cf460"));
     setting.settingEl.dataset.setting = "privacy.ouraEnabled";
     setting.addToggle((toggle) => {
       toggle.setValue(this.host.settings.privacy.ouraEnabled === true);
@@ -285,7 +286,7 @@ export class SunlightSettingTab extends PluginSettingTab {
         const guard = this.host.ouraGuard;
         if (guard === undefined) {
           toggle.setValue(false);
-          new Notice("Sunlight: Oura 直连未装配（ouraGuard 缺失），开关保持关闭");
+          new Notice(t("core.settings.dcd2919c"));
           return;
         }
         if (!value) {
@@ -345,15 +346,15 @@ export class SunlightSettingTab extends PluginSettingTab {
       };
       const modal = new Modal(this.app);
       modal.onOpen = () => {
-        modal.titleEl.setText("开启 Oura 直连？");
+        modal.titleEl.setText(t("core.settings.4fc7d2f6"));
         modal.contentEl.createEl("p", { text: OURA_CONFIRM_TEXT });
         const row = modal.contentEl.createDiv({ cls: "modal-button-container" });
-        const cancel = row.createEl("button", { text: "取消" });
+        const cancel = row.createEl("button", { text: t("core.settings.4d0b4688") });
         cancel.addEventListener("click", () => {
           done(false);
           modal.close();
         });
-        const confirm = row.createEl("button", { text: "确认开启", cls: "mod-warning" });
+        const confirm = row.createEl("button", { text: t("core.settings.263d4ff4"), cls: "mod-warning" });
         confirm.setAttr("data-role", "oura-confirm");
         confirm.addEventListener("click", () => {
           done(true);

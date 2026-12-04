@@ -47,6 +47,7 @@ import {
 } from "./columns";
 import type { SameSourceRow } from "../../../core/view-kit/row-snapshot";
 import { exportSnapshot } from "./export-snapshot";
+import { t } from "../../../core/i18n/index";
 
 export const BOARD_VIEW_TYPE = "sunlight-task-board";
 export const BOARD_COMMAND_ID = "open-task-board";
@@ -563,8 +564,8 @@ export class BoardView extends ItemView {
     this.contentEl.empty();
     this.shellEl = this.contentEl.createDiv({ cls: "sl-task-board" });
     const header = this.shellEl.createDiv({ cls: "sl-task-board-header" });
-    header.createEl("h2", { text: "任务看板" });
-    header.createEl("span", { cls: "sl-board-groupby", text: `分组：${this.session.groupBy}` });
+    header.createEl("h2", { text: t("features.projects.7d2aacfb") });
+    header.createEl("span", { cls: "sl-board-groupby", text: t("features.projects.52186b6e", { v0: this.session.groupBy }) });
     this.bannerEl = header.createDiv({ cls: "sl-board-banner" });
     this.boardEl = this.shellEl.createDiv({ cls: "sl-task-board-columns" });
     for (const column of this.session.model.columns) {

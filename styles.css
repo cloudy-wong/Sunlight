@@ -967,6 +967,8 @@ body.theme-dark {
 
 .sl-margin[data-layout="stacked"] .sl-margin-body {
   order: 1;
+  /* P-71b：单列没有 PDF 正文平面可显示，JS 已把高度归 0；去掉边框避免残留 2px 空白线。 */
+  border-width: 0;
 }
 
 .sl-margin[data-layout="stacked"] .sl-margin-rail[data-side="left"] {

@@ -23,6 +23,7 @@ import {
   type QueryBlockModel,
   type QueryWriteBackResult,
 } from "./query-block";
+import { t } from "../../core/i18n/index";
 
 export const QUERY_BLOCK_LANGUAGE = "sunlight-query";
 export const QUERY_LIVE_CLASS = "sl-query-live";
@@ -158,7 +159,7 @@ function renderRowsTable(container: HTMLElement, rows: readonly { path: string; 
       cell.style.setProperty("display", "inline-block");
       if (column === "status") {
         const label = cellText(row, column);
-        const button = cell.createEl("button", { cls: "sl-query-write", text: "改 status" });
+        const button = cell.createEl("button", { cls: "sl-query-write", text: t("features.bases-query.c3a3e23f") });
         button.dataset.action = "write-status";
         button.dataset.path = row.path;
         const current = QUERY_STATUS_VALUES.indexOf(label as (typeof QUERY_STATUS_VALUES)[number]);
@@ -172,7 +173,7 @@ function renderRowsTable(container: HTMLElement, rows: readonly { path: string; 
           button.dataset.code = recorded.code;
           button.dataset.mtimeBefore = String(recorded.before);
           button.dataset.mtimeAfter = String(recorded.after);
-          button.setText(recorded.code === "WRITTEN" ? "已改" : recorded.code);
+          button.setText(recorded.code === "WRITTEN" ? t("features.bases-query.c08bc042") : recorded.code);
         }
         continue;
       }
@@ -197,7 +198,7 @@ async function runWriteStatus(host: QueryBlockPluginHost, path: string, status: 
   button.dataset.code = code;
   button.dataset.mtimeBefore = String(result.beforeMtimeMs ?? beforeMtime ?? "");
   button.dataset.mtimeAfter = String(result.afterMtimeMs ?? "");
-  button.setText(result.ok ? `已改 → ${status}` : code);
+  button.setText(result.ok ? t("features.bases-query.3ed4ef5d", { v0: status }) : code);
   const block = button.closest<HTMLElement>(`.${QUERY_LIVE_CLASS}`);
   block?.setAttr("data-query-write-code", code);
   block?.setAttr("data-query-write-mtime-before", String(result.beforeMtimeMs ?? beforeMtime ?? ""));

@@ -12,13 +12,13 @@
 <p align="center">
   <code>Obsidian 1.10.2+</code> ·
   <code>MIT</code> ·
-  <code>v0.9.2 alpha</code> ·
+  <code>v0.9.3 alpha</code> ·
   <code>Desktop + Mobile</code>
 </p>
 
 ---
 
-> **Alpha · 0.9.2** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
+> **Alpha · 0.9.3** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
 
 ## Screenshots
 
@@ -63,17 +63,17 @@ Requires **Obsidian 1.10.2 or later**. Desktop and mobile are both supported (`i
 
 ### Community plugins
 
-`0.9.2` is not yet listed in the Obsidian community plugin directory. Once the review is complete, search for **Sunlight** under **Settings → Community plugins → Browse**.
+Sunlight is listed in the Obsidian community plugin directory (**0.9.2** reviewed). Search for **Sunlight** under **Settings → Community plugins → Browse**; the directory offers **0.9.3** once it passes review — until then use BRAT or a manual install.
 
 ### BRAT (recommended for the alpha)
 
 1. Install and enable [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 2. Add `cloudy-wong/Sunlight` as a beta plugin.
-3. Select version `0.9.2`, install, and enable it.
+3. Select version `0.9.3`, install, and enable it.
 
 ### Manual installation
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.2 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.2).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.3 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.3).
 2. Put them in `<your-vault>/.obsidian/plugins/sunlight/`.
 3. Restart Obsidian and enable **Sunlight** under **Settings → Community plugins**.
 
@@ -91,15 +91,15 @@ Back up your vault before upgrading. Sunlight only writes vault files and its ow
 
 See [`docs/privacy.md`](docs/privacy.md) for the full policy.
 
-## Known limitations (0.9.2 alpha)
+## Known limitations (0.9.3 alpha)
 
 - The API, settings keys, and view names may change in minor releases. Back up first.
-- The UI copy is currently Chinese; runtime i18n (`t()` + locale packs) is planned for v1.1.
+- Runtime i18n (`t()` + the `zh-CN` pack) landed in 0.9.3; additional locale packs are planned for v1.1.
 - Oura direct sync is experimental and off by default; file import (JSON/CSV) is the recommended path.
 - Obsidian Publish has no public deployment API. Sunlight provides a publish checklist and local static export, not automatic deployment.
-- PDF margin notes do not modify the PDF file. The mobile margin view has a known first-paint gap, planned for v1.1.
-- Weather fields are not wired in 0.9.2 (they make no requests); the privacy policy will be updated when they are.
-- Not yet in the community plugin directory.
+- PDF margin notes do not modify the PDF file. The mobile margin view's first-paint gap was fixed in 0.9.3: the first annotation is visible on the first screen.
+- Weather fields are not wired in 0.9.3 (they make no requests); the privacy policy will be updated when they are.
+- `0.9.3` is pending community review; `0.9.2` is already listed.
 
 ## Development
 
