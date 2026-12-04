@@ -20,6 +20,16 @@
 
 > **Alpha · 0.9.0** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
 
+## Screenshots
+
+| Task table | Filter by status |
+|---|---|
+| <img src="docs/assets/table.png" width="560" alt="Sunlight task table"> | <img src="docs/assets/filter.png" width="560" alt="Filter tasks by status"> |
+
+![Task table demo: filtering by status](docs/assets/demo.gif)
+
+*Alpha UI: the task table reads ordinary notes and properties, filters by status, and supports in-place editing. The GIF cycles through all / to-do / doing / done.*
+
 Sunlight brings **14 feature domains** into one Obsidian workspace: tasks, database-style queries, daily notes, projects, research, PDF annotations, Canvas, and more. It is **offline-first**: networking is off by default, there is no telemetry, and your vault content stays on your device unless you explicitly enable a network feature.
 
 ## Why Sunlight
