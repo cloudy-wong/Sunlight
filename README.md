@@ -1,73 +1,111 @@
-# Sunlight
+<p align="center">
+  <a href="README.md"><b>English</b></a> ·
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-Sunlight 是一个 Obsidian 工作台插件：把任务、查询、日记、项目、研究与知识采集收进同一个工作台。
+<h1 align="center">Sunlight</h1>
 
-`0.9.0` 是首个公开 alpha：核心流程可用，但设置键、命令与视图仍可能在小版本内调整。
+<p align="center">
+  <em>An Obsidian workbench for tasks, queries, journals, projects, and knowledge capture.</em>
+</p>
 
-## English
+<p align="center">
+  <code>Obsidian 1.10.2+</code> ·
+  <code>MIT</code> ·
+  <code>v0.9.0 alpha</code> ·
+  <code>Desktop + Mobile</code>
+</p>
 
-Sunlight is an Obsidian workbench plugin that brings tasks, queries, journals, projects and knowledge capture into one workspace across 14 feature domains. It is offline-first: networking is disabled by default and the plugin collects no telemetry, so vault content never leaves your device unless you explicitly turn networking on. Network access is opt-in and restricted to a small, documented allowlist (see [`docs/privacy.md`](docs/privacy.md)). The plugin is MIT-licensed and runs on Obsidian 1.10.2 or later on desktop and mobile.
+---
 
-## 功能
+> **Alpha · 0.9.0** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
 
-插件按 14 个域组织，其中 7 个默认开启、7 个默认关闭（在设置里逐个打开）：
+Sunlight brings **14 feature domains** into one Obsidian workspace: tasks, database-style queries, daily notes, projects, research, PDF annotations, Canvas, and more. It is **offline-first**: networking is off by default, there is no telemetry, and your vault content stays on your device unless you explicitly enable a network feature.
 
-| 默认开启 | 默认关闭（实验/延后） |
+## Why Sunlight
+
+Most Obsidian setups grow into a pile of plugins, each with its own view and data model. Sunlight keeps the data as ordinary notes and properties, then adds the views and automation on top:
+
+- **Notes stay notes.** Tasks, sources, clients, and media are regular Markdown notes with frontmatter, backlinks, and graph visibility.
+- **One workbench, many domains.** A task table, a project board, a Gantt timeline, a query view, and domain panels share the same index.
+- **Quiet by default.** No account, no cloud, no analytics. Network access is opt-in and limited to a documented allowlist.
+- **Desktop and mobile.** The same plugin runs on both, with narrow-screen layouts for the main views.
+
+## Features
+
+Sunlight is organized into 14 domains. Seven are enabled by default; the rest are opt-in while they stabilize.
+
+| Enabled by default | Opt-in / experimental |
 |---|---|
-| 任务（表格 / 看板 / 甘特 / 依赖 / 提醒） | 学术研究与写作（引用解析 / 大纲 / 幻灯片 / 静态导出） |
-| 数据库式查询（`.base` 上的查询块与查询视图） | 文档撰写与发布（发布清单 / 静态导出） |
-| 知识采集（URI / 剪贴板 / 网页捕捉） | Life OS（睡眠 / 运动 / 财务 / 趋势看板） |
-| 日常记录（日记模板 / 天气 / 周期笔记） | 个人 CRM（上次联系 / 「该联系谁」） |
-| 轻量项目管理（项目面板 / 模板套用） | PDF 页边注（只读 PDF / 页锚点批注） |
-| 媒体与收藏库 | Canvas 创意空间 |
-| 自动化（保存钩子 / 格式化 / 规则） | — |
+| **Tasks** — table, board, Gantt, dependencies, recurring rules | **Academic writing** — citations, outline, slides, static export |
+| **Queries** — query blocks and views on top of `.base` | **Documents & publishing** — publish checklist, static export |
+| **Capture** — URI, clipboard, web clips | **Life OS** — sleep, activity, finance, trend dashboards |
+| **Journal** — daily-note templates, weather fields, periodic notes | **Personal CRM** — last contact, “who to reach out to” |
+| **Projects** — project panel, templates, aggregate views | **PDF margin notes** — read-only PDFs, page-anchored annotations |
+| **Library** — media and collection schemas, sort/filter | **Canvas** — writing control room, idea collision board |
+| **Automation** — save hooks, formatting rules, last-updated | — |
 
-主要入口：命令面板里的 `Sunlight: 打开工作台`，以及右侧/主区域的 Sunlight 视图；具体命令以命令面板中 `Sunlight` 分组为准。
+The main entry point is the **Sunlight** command group in the command palette (the current UI copy is Chinese: `Sunlight: 打开工作台`). Views can also be opened from the ribbon or the file menu, depending on the domain.
 
-## 安装
+## Installation
 
-要求 Obsidian **1.10.2 或更高**（`minAppVersion`），桌面端与移动端均支持（`isDesktopOnly: false`）。
+Requires **Obsidian 1.10.2 or later**. Desktop and mobile are both supported (`isDesktopOnly: false`).
 
-### 社区插件市场
+### Community plugins
 
-`0.9.0` 尚未收录到 Obsidian 社区插件市场；审核通过后可直接在「设置 → 第三方插件 → 浏览」里搜索 `Sunlight`。
+`0.9.0` is not yet listed in the Obsidian community plugin directory. Once the review is complete, search for **Sunlight** under **Settings → Community plugins → Browse**.
 
-### BRAT（推荐用于 alpha）
+### BRAT (recommended for the alpha)
 
-1. 安装并启用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)；
-2. 在 BRAT 里添加 `cloudy-wong/Sunlight`；
-3. 选择 `0.9.0` 版本安装并启用。
+1. Install and enable [BRAT](https://github.com/TfTHacker/obsidian42-brat).
+2. Add `cloudy-wong/Sunlight` as a beta plugin.
+3. Select version `0.9.0`, install, and enable it.
 
-### 手动安装
+### Manual installation
 
-1. 从 [Release 0.9.0](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.0) 下载 `main.js`、`manifest.json`、`styles.css`；
-2. 放进 `<你的库>/.obsidian/plugins/sunlight/`；
-3. 重启 Obsidian，在「设置 → 第三方插件」里启用 **Sunlight**。
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.0 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.0).
+2. Put them in `<your-vault>/.obsidian/plugins/sunlight/`.
+3. Restart Obsidian and enable **Sunlight** under **Settings → Community plugins**.
 
-升级前建议备份库；插件只写库内文件与插件自己的 `data.json`。
+Back up your vault before upgrading. Sunlight only writes vault files and its own `data.json`.
 
-## 隐私与联网
+## Privacy & network
 
-- **默认零出网**：`privacy.networkEnabled` 默认为 `false`，首次安装不会发出任何网络请求。
-- 打开总开关后，插件只有以下联网路径（详见 [`docs/privacy.md`](docs/privacy.md)）：
-  - `api.ouraring.com`（HTTPS）：Oura 直连，需再打开 `privacy.ouraEnabled`；本版本默认只支持导出文件导入；
-  - 用户主动发起的网页剪藏：按你提供的 `http`/`https` URL 抓取该页（仅在你确认剪藏时发生）；
-  - 用户自定义主机（仅 HTTPS，默认空列表）：为 Life OS 配置的自建代理/中转。
-- **零遥测**：不收集分析、崩溃或使用数据，没有 Sentry/GA 之类的上报，不把库内容发往任何服务器。
-- **关闭方法**：设置 → Sunlight → 隐私，关闭「允许联网」；关闭后所有出网路径立即归零，无需重启。
+- **Zero network by default.** `privacy.networkEnabled` is `false`; a fresh install makes no network requests.
+- **Zero telemetry.** No analytics, crash reporting, or usage data. No Sentry, GA, or equivalent. Vault content is never uploaded.
+- **Opt-in allowlist.** After enabling the master switch, the only network paths are:
+  - `api.ouraring.com` (HTTPS) for Oura, which also requires `privacy.ouraEnabled`; this release defaults to file import;
+  - user-initiated web clips, fetching only the `http`/`https` URL you confirm;
+  - user-defined HTTPS hosts (empty by default) for a self-hosted Life OS proxy.
+- **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. All network paths stop immediately; no restart required.
 
-## 已知限制（0.9.0 alpha）
+See [`docs/privacy.md`](docs/privacy.md) for the full policy.
 
-- 首个 alpha：API、设置键与视图名可能在小版本内调整；建议先备份库再升级。
-- 文案目前为中文，i18n 运行时（`t()` + 语言包）留待 v1.1。
-- Oura 直连为实验能力且默认关闭；推荐用导出文件（JSON/CSV）导入。
-- Obsidian Publish 没有公开部署 API：插件只提供发布清单与本地静态导出，不自动部署。
-- PDF 页边注不改写 PDF 本体；移动端页边注视图存在已知的首屏空白问题（v1.1 修复）。
-- 天气能力在 0.9.0 中尚未接线（不会发出请求），接入后会同步更新隐私口径。
-- 社区插件市场尚未收录。
+## Known limitations (0.9.0 alpha)
 
-## 许可
+- The API, settings keys, and view names may change in minor releases. Back up first.
+- The UI copy is currently Chinese; runtime i18n (`t()` + locale packs) is planned for v1.1.
+- Oura direct sync is experimental and off by default; file import (JSON/CSV) is the recommended path.
+- Obsidian Publish has no public deployment API. Sunlight provides a publish checklist and local static export, not automatic deployment.
+- PDF margin notes do not modify the PDF file. The mobile margin view has a known first-paint gap, planned for v1.1.
+- Weather fields are not wired in 0.9.0 (they make no requests); the privacy policy will be updated when they are.
+- Not yet in the community plugin directory.
 
-MIT，见 [`LICENSE`](LICENSE)。作者：Sunlight Contributors。
+## Development
 
-隐私口径：[`docs/privacy.md`](docs/privacy.md)
+```bash
+git clone https://github.com/cloudy-wong/Sunlight.git
+cd Sunlight
+pnpm install
+pnpm build        # produces main.js and styles.css
+pnpm test
+pnpm lint
+```
+
+Tested with Node.js 24 and pnpm 12. The plugin targets Obsidian `1.10.2+` and builds with esbuild.
+
+## License
+
+MIT — see [`LICENSE`](LICENSE). Author: Sunlight Contributors.
+
+[Privacy policy](docs/privacy.md) · [中文说明](README.zh-CN.md)
