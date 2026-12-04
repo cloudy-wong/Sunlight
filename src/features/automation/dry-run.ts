@@ -7,6 +7,8 @@
 //   记录 AU04 未识别占位（8 个契约键保持原样）。
 //
 // 模块只读入参、不读库；写盘失败不抛错（证据能力，不影响插件）。
+// 插件不直接 import Node `fs`；QA harness 通过 `installQaWriter` 注入写盘函数。
+import { qaWriter } from "./qa-writer";
 import type {
   ApplyOutcome,
   AutomationClock,
@@ -75,33 +77,6 @@ export function reportFromApplied(row: AppliedRowLike, warnings: string[] = []):
   };
 }
 
-export interface NodeFsWriteLike {
-  writeFileSync(path: string, data: string, encoding?: string): void;
-}
-
-function nodeFs(): NodeFsWriteLike | null {
-  const globals = globalThis as unknown as {
-    require?: (id: string) => unknown;
-    process?: { getBuiltinModule?: (id: string) => unknown };
-  };
-  const getBuiltin = globals.process?.getBuiltinModule;
-  if (typeof getBuiltin === "function") {
-    try {
-      return getBuiltin("fs") as NodeFsWriteLike;
-    } catch {
-      return null;
-    }
-  }
-  if (typeof globals.require === "function") {
-    try {
-      return globals.require("fs") as NodeFsWriteLike;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
 /** 报告落盘路径：优先 `SUNLIGHT_DRY_RUN_OUT`，否则不写。 */
 export function dryRunReportPath(): string | null {
   if (typeof process === "undefined" || process.env === undefined) {
@@ -116,12 +91,12 @@ export function writeDryRunReport(report: DryRunEvidence, outPath: string | null
   if (outPath === null) {
     return null;
   }
-  const fs = nodeFs();
-  if (fs === null) {
+  const writer = qaWriter();
+  if (writer === null) {
     return null;
   }
   try {
-    fs.writeFileSync(outPath, `${JSON.stringify(report, null, 2)}\n`, "utf8");
+    writer(outPath, `${JSON.stringify(report, null, 2)}\n`);
     return outPath;
   } catch {
     return null;

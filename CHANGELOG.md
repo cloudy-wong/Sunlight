@@ -2,6 +2,15 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.2 · 2026-12-04 · 移除直接文件系统访问
+
+- 插件运行包不再包含 Node `fs`：社区扫描的 “Direct Filesystem Access” 警告应消失。
+- QA 日志（事件/错误码/dry-run）改为由 QA harness 通过 `installQaWriter` 注入写盘函数；生产环境只保留内存缓冲。
+- `.base` 的读取、mtime 与写回改走 `app.vault.adapter`（异步）；`.base` 并发合并逻辑不变。
+- `readTask` 改为强制注入 `TaskReadIo`，不再在插件里懒加载 `node:fs`。
+- 只读库不再在渲染前用 `fs.access` 预探测；点击“改 status”时由 mutation 层捕获 EACCES 并返回 `QUERY-READONLY`，文件与 mtime 不变。
+- 验证：`tsc --noEmit`、`eslint .`、`esbuild production` 通过；`main.js` 中 `require("fs")` / `node:fs` 命中数为 0。
+
 ## 0.9.1 · 2026-12-04 · 社区审核修复
 
 - `manifest.json` / `package.json` 的 description 改为英文、不含 “Obsidian”、不以插件名开头、以句号结尾，修复社区扫描的 1 条 Error 与 2 条 Warning。

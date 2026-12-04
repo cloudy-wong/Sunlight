@@ -95,13 +95,13 @@ export class SunlightBasesView extends BasesView {
     button.addEventListener("click", () => {
       const file = currentBaseFile(this.controllerRef);
       if (file !== null) {
-        this.changeSort(file);
+        void this.changeSort(file);
       }
     });
   }
 
   /** 把本视图的排序方向翻转后写回 `.base`；结果落 `__SL_BASE_REBASE__` 供证据读取。 */
-  changeSort(file: TFile): void {
+  async changeSort(file: TFile): Promise<void> {
     const name = this.config?.name ?? "";
     const current = typeof this.config?.getSort === "function" ? this.config.getSort() : [];
     const head = current[0];
@@ -111,7 +111,7 @@ export class SunlightBasesView extends BasesView {
         : [{ property: head.property, direction: head.direction === "DESC" ? "ASC" : "DESC" }];
     const queue = ((globalThis as Record<string, unknown>).__SL_BASE_REBASE__ ?? []) as Array<Record<string, unknown>>;
     try {
-      const result = rebaseBaseWrite(vaultBaseStore(this.app, file.path), file.path, [{ name, sort: next }]);
+      const result = await rebaseBaseWrite(vaultBaseStore(this.app, file.path), file.path, [{ name, sort: next }]);
       queue.push({ at: Date.now(), path: file.path, name, next, ...result });
       (globalThis as Record<string, unknown>).__SL_BASE_REBASE__ = queue;
       const bar = this.containerEl.querySelector(".sl-bases-toolbar");

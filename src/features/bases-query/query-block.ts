@@ -150,7 +150,7 @@ export interface QueryWriteBackResult {
 
 export interface QueryWriteBackStore {
   /** 只读探测：Windows `attrib +R` 的文件 stat 仍可读，写入才抛 EACCES。 */
-  mtimeMs?(path: string): number;
+  mtimeMs?(path: string): MaybePromise<number>;
 }
 
 /**
@@ -165,9 +165,9 @@ export async function writeStatusBack(
   options: QueryWriteBackOptions = {},
 ): Promise<QueryWriteBackResult> {
   const mutationId = options.mutationId ?? makeMutationId();
-  const beforeMtimeMs = store.mtimeMs?.(path);
+  const beforeMtimeMs = store.mtimeMs === undefined ? undefined : await store.mtimeMs(path);
   const result = await writeFrontMatter(host, path, { status }, mutationId, options.now === undefined ? {} : { now: options.now });
-  const afterMtimeMs = store.mtimeMs?.(path);
+  const afterMtimeMs = store.mtimeMs === undefined ? undefined : await store.mtimeMs(path);
   if (result.ok) {
     return { ok: true, code: "", reason: "", written: result.written, mutationId, beforeMtimeMs, afterMtimeMs };
   }
@@ -200,10 +200,13 @@ export interface BaseViewSpec {
   limit: number;
 }
 
+/** 同步（单测替身）或异步（Obsidian `vault.adapter`）都接受。 */
+export type MaybePromise<T> = T | Promise<T>;
+
 export interface BaseStore {
-  mtimeMs(path: string): number;
-  read(path: string): string;
-  write(path: string, text: string): void;
+  mtimeMs(path: string): MaybePromise<number>;
+  read(path: string): MaybePromise<string>;
+  write(path: string, text: string): MaybePromise<void>;
 }
 
 export interface BaseRebasePatch {
@@ -382,22 +385,22 @@ export function mergeBaseViews(text: string, patches: readonly BaseRebasePatch[]
  * 写 `.base`：`stat` → 读 → 合并 → 再 `stat`；mtime 变了先重读最新文本再只合并本次键，
  * 避免「两 leaf 各改一次丢 1 个视图配置」。返回 `lost` 供 A6 计数。
  */
-export function rebaseBaseWrite(
+export async function rebaseBaseWrite(
   store: BaseStore,
   path: string,
   patches: readonly BaseRebasePatch[],
   options: { beforeWrite?: () => void } = {},
-): BaseRebaseResult {
-  const first = store.mtimeMs(path);
-  let text = mergeBaseViews(store.read(path), patches);
+): Promise<BaseRebaseResult> {
+  const first = await store.mtimeMs(path);
+  let text = mergeBaseViews(await store.read(path), patches);
   let rebased = false;
   options.beforeWrite?.();
-  if (store.mtimeMs(path) !== first) {
-    text = mergeBaseViews(store.read(path), patches);
+  if ((await store.mtimeMs(path)) !== first) {
+    text = mergeBaseViews(await store.read(path), patches);
     rebased = true;
   }
-  store.write(path, text);
-  const views = parseBaseViews(store.read(path)).map((view) => view.name);
+  await store.write(path, text);
+  const views = parseBaseViews(await store.read(path)).map((view) => view.name);
   const lost = patches.filter((patch) => !views.includes(patch.name)).length;
   return { ok: lost === 0, rebased, lost, views, text };
 }

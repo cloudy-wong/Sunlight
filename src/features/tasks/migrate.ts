@@ -302,32 +302,12 @@ export interface TaskReadResult {
   sha256: string;
 }
 
-interface NodeRequireLike {
-  (id: string): unknown;
-}
-
 /**
- * `readTask(path)` → `{frontmatter, body, sha256}`。
- * 默认 IO 走懒加载的 Node 模块（避免把 node:fs 静态打进 Obsidian 浏览器 bundle）；
- * 无 require 的宿主必须注入 `TaskReadIo`。
+ * `readTask(path, io)` → `{frontmatter, body, sha256}`。
+ * IO 必须由宿主注入（Obsidian 用 vault API，单测用 node:fs）；插件不直接 import `fs`。
  */
-export function readTask(path: string, io: TaskReadIo = createNodeReadIo()): TaskReadResult {
+export function readTask(path: string, io: TaskReadIo): TaskReadResult {
   const text = io.readText(path);
   const parsed = parseFrontmatterText(text);
   return { frontmatter: parsed.frontmatter, body: parsed.body, sha256: io.sha256(parsed.body) };
-}
-
-function createNodeReadIo(): TaskReadIo {
-  const globalRequire = (globalThis as { require?: NodeRequireLike }).require;
-  if (typeof globalRequire !== "function") {
-    throw new Error("readTask: 当前宿主没有 require，请注入 TaskReadIo（非 Node 宿主）");
-  }
-  const fs = globalRequire("node:fs") as { readFileSync(path: string, encoding: string): string };
-  const crypto = globalRequire("node:crypto") as {
-    createHash(algorithm: string): { update(data: string): { digest(encoding: string): string } };
-  };
-  return {
-    readText: (path) => fs.readFileSync(path, "utf8"),
-    sha256: (text) => crypto.createHash("sha256").update(text).digest("hex"),
-  };
 }

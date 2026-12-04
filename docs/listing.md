@@ -2,7 +2,7 @@
 
 > Copy for the Obsidian community plugin directory. All text is English-only.
 > Character limits: short description 200, long description 1000, categories 3.
-> Drafted for `0.9.1`; keep in sync with `manifest.json`.
+> Drafted for `0.9.2`; keep in sync with `manifest.json`.
 
 ## Short description
 
@@ -54,8 +54,8 @@ Current repository assets: `docs/assets/table.png` and `docs/assets/filter.png` 
 - **Telemetry**: none. No analytics, crash reporting, or usage data.
 - **Vault enumeration**: the workbench builds an in-memory index from vault files so tables, queries, and boards can render. Nothing leaves the vault.
 - **Clipboard**: read only when the user runs a capture command; no background polling.
-- **Node `fs`**: used only for (a) QA-only JSONL event logs gated behind `SUNLIGHT_EVENT_LOG` / `SUNLIGHT_CODE_LOG` / `SUNLIGHT_DRY_RUN_OUT`, and (b) atomic read/merge/write of `.base` files inside the vault (mtime check before write). No path outside the vault is read or written by normal plugin use.
-- **Release assets**: `main.js`, `manifest.json`, `styles.css`; from `0.9.1` the release workflow generates GitHub artifact attestations for all three.
+- **Node `fs`**: none. Release `main.js` contains no `fs` import. QA harness logs are written through an injected writer, and `.base` reads/writes go through `vault.adapter`; normal plugin use stays inside the vault API.
+- **Release assets**: `main.js`, `manifest.json`, `styles.css`; from `0.9.2` the release workflow generates GitHub artifact attestations for all three.
 
 ## Submission checklist
 
@@ -65,4 +65,4 @@ Current repository assets: `docs/assets/table.png` and `docs/assets/filter.png` 
 - [ ] Release workflow has `id-token: write` + `attestations: write` and `actions/attest-build-provenance@v2`.
 - [ ] Screenshots are 1200×800 (desktop) and 900×1600 (mobile), PNG/JPEG, under 5 MB.
 - [ ] Listing uses the copy above; categories: Tasks, Project management, Research; payment: Free.
-- [ ] Re-run “Check for new releases” after publishing the `0.9.1` release.
+- [ ] Re-run “Check for new releases” after publishing the `0.9.2` release.

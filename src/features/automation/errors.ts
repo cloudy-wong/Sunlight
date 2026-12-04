@@ -5,7 +5,9 @@
 //
 // 日志行固定 `{ts, code, path, template, detail}`（卡片「接口契约」），既写状态栏
 // （`AutomationStats.lastStatusLine`，见 folder-templates.ts），也写 `QA/P-37/*.log`：
-// 进程里没有 Node `fs`（移动端）时不写盘、不报错，仍保留内存环形缓冲（供 CDP 探针读取）。
+// 插件不直接 import Node `fs`；QA harness 通过 `installQaWriter` 注入写盘函数，生产只留内存缓冲。
+import { qaWriter } from "./qa-writer";
+
 export type AutomationCode = "AU01" | "AU02" | "AU03" | "AU04" | "AU05" | "AU06";
 
 /** 附录算法给出的优先级；AU06 是保存钩子的独立分支，不参与本次排序。 */
@@ -126,13 +128,9 @@ export interface AutomationLogLine {
 
 export const CODE_LOG_LIMIT = 2000;
 
-export interface NodeFsLike {
-  appendFileSync(path: string, data: string, encoding?: string): void;
-}
-
 const memory: AutomationLogLine[] = [];
 let overridePath: string | null = null;
-let warnedFsFailure = false;
+let warnedWriteFailure = false;
 
 function envLogPath(): string | null {
   if (typeof process === "undefined" || process.env === undefined) {
@@ -151,29 +149,6 @@ export function codeLogPath(): string | null {
   return overridePath ?? envLogPath();
 }
 
-function nodeFs(): NodeFsLike | null {
-  const globals = globalThis as unknown as {
-    require?: (id: string) => unknown;
-    process?: { getBuiltinModule?: (id: string) => unknown };
-  };
-  const getBuiltin = globals.process?.getBuiltinModule;
-  if (typeof getBuiltin === "function") {
-    try {
-      return getBuiltin("fs") as NodeFsLike;
-    } catch {
-      return null;
-    }
-  }
-  if (typeof globals.require === "function") {
-    try {
-      return globals.require("fs") as NodeFsLike;
-    } catch {
-      return null;
-    }
-  }
-  return null;
-}
-
 /** 追加一行错误码日志；返回是否落盘（内存缓冲总是追加）。 */
 export function appendCodeLog(line: AutomationLogLine): boolean {
   memory.push(line);
@@ -181,16 +156,16 @@ export function appendCodeLog(line: AutomationLogLine): boolean {
     memory.splice(0, memory.length - CODE_LOG_LIMIT);
   }
   const path = codeLogPath();
-  const fs = nodeFs();
-  if (path === null || fs === null) {
+  const writer = qaWriter();
+  if (path === null || writer === null) {
     return false;
   }
   try {
-    fs.appendFileSync(path, `${JSON.stringify(line)}\n`, "utf8");
+    writer(path, `${JSON.stringify(line)}\n`);
     return true;
   } catch (error) {
-    if (!warnedFsFailure) {
-      warnedFsFailure = true;
+    if (!warnedWriteFailure) {
+      warnedWriteFailure = true;
       console.warn(`[sunlight] 错误码日志写入失败（继续运行）：${String(error)}`);
     }
     return false;

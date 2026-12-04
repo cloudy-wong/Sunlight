@@ -5,7 +5,7 @@
  *   `parseQuery(src, blockStartLine)` → `VaultIndex`（`from` 作 pathPrefix，等价 C-05 §5 的 folder 过滤）
  *   → `evaluate` → `describeQueryBlock` / `renderQueryBlock`。
  * 结果表每行带「改 status」按钮，写回走 `writeStatusBack`：只读库（`attrib +R`）返回 `QUERY-READONLY`，
- * 不改文件、mtime 不变；只读探测用 Node `fs` 的 `W_OK`（Windows 上恰好检查 DOS 只读属性）。
+ * 不改文件、mtime 不变；只读由 mutation 层的写入失败捕获，不再用 Node `fs` 预探测（社区扫描要求）。
  *
  * 本文件只做装配与 DOM，解析/求值/错误码全在 `core/query`，渲染模型全在 `query-block.ts`。
  */
@@ -91,60 +91,31 @@ export function buildQueryIndex(app: App, from: string): VaultIndex {
   return index;
 }
 
-interface NodeFsLike {
-  accessSync(path: string, mode: number): void;
-  statSync(path: string): { mtimeMs: number };
-  readFileSync(path: string, encoding: "utf8"): string;
-  writeFileSync(path: string, text: string, encoding: "utf8"): void;
-  constants: { W_OK: number };
+interface BaseStoreLike {
+  mtimeMs(path: string): Promise<number>;
+  read(path: string): Promise<string>;
+  write(path: string, text: string): Promise<void>;
 }
 
-function nodeFs(): NodeFsLike | null {
-  const scope = globalThis as unknown as { require?: (id: string) => unknown };
-  const req = scope.require;
-  if (typeof req !== "function") {
-    return null;
-  }
+/** 写前/写后 mtime：走 Obsidian `adapter.stat`，不再使用 Node `fs`。 */
+export async function fileMtimeMs(app: App, path: string): Promise<number | undefined> {
   try {
-    return req("fs") as NodeFsLike;
-  } catch {
-    return null;
-  }
-}
-
-function fullPathOf(app: App, path: string): string | null {
-  const adapter = app.vault.adapter as unknown as { getFullPath?: (vaultPath: string) => string };
-  const full = adapter.getFullPath?.(path);
-  return full === undefined ? null : full;
-}
-
-/** 只读探测：`fs.accessSync(W_OK)`。Windows 上 Node 用 DOS 只读属性判 W_OK（`attrib +R` → EACCES）。 */
-export function isReadOnlyPath(app: App, path: string): boolean {
-  const fs = nodeFs();
-  const full = fullPathOf(app, path);
-  if (fs === null || full === null) {
-    return false;
-  }
-  try {
-    fs.accessSync(full, fs.constants.W_OK);
-    return false;
-  } catch {
-    return true;
-  }
-}
-
-/** 写前/写后 mtime 读取（`writeStatusBack` 的 store 注入点；`adapter.stat` 是异步的，这里用 fs 同步口径）。 */
-export function fileMtimeMs(app: App, path: string): number | undefined {
-  const fs = nodeFs();
-  const full = fullPathOf(app, path);
-  if (fs === null || full === null) {
-    return undefined;
-  }
-  try {
-    return fs.statSync(full).mtimeMs;
+    const stat = await app.vault.adapter.stat(path);
+    return stat?.mtime ?? undefined;
   } catch {
     return undefined;
   }
+}
+
+/** `.base` 的异步 store（`rebaseBaseWrite` 会 await 每一步）。 */
+export function vaultBaseStore(app: App, path: string): BaseStore {
+  const adapter = app.vault.adapter;
+  const store: BaseStoreLike = {
+    mtimeMs: async () => (await adapter.stat(path))?.mtime ?? 0,
+    read: () => adapter.read(path),
+    write: (_path: string, text: string) => adapter.write(path, text),
+  };
+  return store;
 }
 
 function cellText(row: { path: string; frontmatter: Record<string, unknown> | null }, column: string): string {
@@ -160,20 +131,6 @@ function cellText(row: { path: string; frontmatter: Record<string, unknown> | nu
     return "";
   }
   return Array.isArray(value) ? value.join(", ") : String(value);
-}
-
-/** `.base` 的同步文件 store（`rebaseBaseWrite` 的 stat→读→合并→stat→写 都是同步口径）。 */
-export function vaultBaseStore(app: App, path: string): BaseStore {
-  const fs = nodeFs();
-  const full = fullPathOf(app, path);
-  if (fs === null || full === null) {
-    throw new Error("QUERY-BASE-STORE-UNAVAILABLE");
-  }
-  return {
-    mtimeMs: () => fs.statSync(full).mtimeMs,
-    read: () => fs.readFileSync(full, "utf8"),
-    write: (_path: string, text: string) => fs.writeFileSync(full, text, "utf8"),
-  };
 }
 
 /** 结果表：6 列固定宽（总宽 > 375px），容器 `overflow-x:auto` → A5 可在容器内滚到第 6 列。 */
@@ -225,10 +182,10 @@ function renderRowsTable(container: HTMLElement, rows: readonly { path: string; 
 }
 
 async function runWriteStatus(host: QueryBlockPluginHost, path: string, status: string, button: HTMLButtonElement): Promise<void> {
-  const beforeMtime = fileMtimeMs(host.app, path);
+  const beforeMtime = await fileMtimeMs(host.app, path);
   const result = await writeStatusBack(
     host.app as unknown as MutationHost,
-    { mtimeMs: (target) => fileMtimeMs(host.app, target) ?? 0 },
+    { mtimeMs: async (target) => (await fileMtimeMs(host.app, target)) ?? 0 },
     path,
     status,
   );
@@ -306,7 +263,8 @@ export async function processQueryBlock(
   }
   const index = buildQueryIndex(host.app, parsed.ast.from);
   const result = evaluate(parsed.ast, index);
-  const readOnly = result.rows.length > 0 && result.rows.every((row) => isReadOnlyPath(host.app, row.path));
+  // 只读库不再用 Node `fs.access` 预探测；首次写回由 mutation 层捕获 EACCES 并返回 QUERY-READONLY。
+  const readOnly = false;
   const model = describeQueryBlock({ src: source, rows: result.rows, readOnly, blockStartLine });
   mount(panel, model, result.rows, host);
   publish({

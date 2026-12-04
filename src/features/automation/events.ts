@@ -8,6 +8,10 @@
 // 日志文件是 QA 证据，不是插件状态：进程里没有 Node `fs`（移动端）时不写盘、不报错，
 // 仍保留内存环形缓冲（`eventsSnapshot()`），插件功能不受影响。
 
+// 日志文件是 QA 证据，不是插件状态：插件不直接 import Node `fs`（社区扫描要求移除直接文件访问）；
+// QA harness 通过 `installQaWriter` 注入写盘函数，生产环境只保留内存环形缓冲。
+import { qaWriter } from "./qa-writer";
+
 export const EVENT_LOG_LIMIT = 2000;
 
 export interface AutomationEventLine {
@@ -26,13 +30,9 @@ export interface AutomationEventLine {
   detail?: string;
 }
 
-export interface NodeFsLike {
-  appendFileSync(path: string, data: string, encoding?: string): void;
-}
-
 const memory: AutomationEventLine[] = [];
 let overridePath: string | null = null;
-let warnedFsFailure = false;
+let warnedWriteFailure = false;
 
 function envLogPath(): string | null {
   if (typeof process === "undefined" || process.env === undefined) {
@@ -47,32 +47,9 @@ export function setEventLogPath(path: string | null): void {
   overridePath = path;
 }
 
-/** 当前生效的日志路径；无 Node `fs` 时仍返回路径（由写盘处自行降级）。 */
+/** 当前生效的日志路径；无 QA writer 时仍返回路径（由写盘处自行降级）。 */
 export function eventLogPath(): string | null {
   return overridePath ?? envLogPath();
-}
-
-function nodeFs(): NodeFsLike | null {
-  const globals = globalThis as unknown as {
-    require?: (id: string) => unknown;
-    process?: { getBuiltinModule?: (id: string) => unknown };
-  };
-  const getBuiltin = globals.process?.getBuiltinModule;
-  if (typeof getBuiltin === "function") {
-    try {
-      return getBuiltin("fs") as NodeFsLike;
-    } catch {
-      return null;
-    }
-  }
-  if (typeof globals.require === "function") {
-    try {
-      return globals.require("fs") as NodeFsLike;
-    } catch {
-      return null;
-    }
-  }
-  return null;
 }
 
 /** 追加一行事件；返回是否成功落盘（内存缓冲总是追加）。 */
@@ -82,16 +59,16 @@ export function appendEvent(line: AutomationEventLine): boolean {
     memory.splice(0, memory.length - EVENT_LOG_LIMIT);
   }
   const path = eventLogPath();
-  const fs = nodeFs();
-  if (path === null || fs === null) {
+  const writer = qaWriter();
+  if (path === null || writer === null) {
     return false;
   }
   try {
-    fs.appendFileSync(path, `${JSON.stringify(line)}\n`, "utf8");
+    writer(path, `${JSON.stringify(line)}\n`);
     return true;
   } catch (error) {
-    if (!warnedFsFailure) {
-      warnedFsFailure = true;
+    if (!warnedWriteFailure) {
+      warnedWriteFailure = true;
       console.warn(`[sunlight] 事件日志写入失败（继续运行）：${String(error)}`);
     }
     return false;
