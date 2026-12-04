@@ -25,6 +25,7 @@ Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 
 
 - `main.js`（esbuild production 构建）、`manifest.json`、`styles.css`。
 - 版本 `0.9.0` · `minAppVersion` `1.10.2` · tag `0.9.0`。
+- `manifest.json` 的 `description` 已按社区面板扫描规则改写（不含 "Obsidian"、不以插件名开头、以句号结尾）；README 增补英文简介。同版本替换发布，未升版。
 
 ### 已知限制
 

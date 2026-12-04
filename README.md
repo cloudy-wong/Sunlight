@@ -4,6 +4,10 @@ Sunlight 是一个 Obsidian 工作台插件：把任务、查询、日记、项�
 
 `0.9.0` 是首个公开 alpha：核心流程可用，但设置键、命令与视图仍可能在小版本内调整。
 
+## English
+
+Sunlight is an Obsidian workbench plugin that brings tasks, queries, journals, projects and knowledge capture into one workspace across 14 feature domains. It is offline-first: networking is disabled by default and the plugin collects no telemetry, so vault content never leaves your device unless you explicitly turn networking on. Network access is opt-in and restricted to a small, documented allowlist (see [`docs/privacy.md`](docs/privacy.md)). The plugin is MIT-licensed and runs on Obsidian 1.10.2 or later on desktop and mobile.
+
 ## 功能
 
 插件按 14 个域组织，其中 7 个默认开启、7 个默认关闭（在设置里逐个打开）：
