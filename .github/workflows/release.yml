@@ -1,0 +1,52 @@
+name: Release
+
+# The public release repository ships the built assets committed by the dev repo.
+# This workflow attests those exact files and publishes them as a GitHub Release.
+on:
+  push:
+    tags:
+      - "*"
+
+permissions:
+  contents: write
+  id-token: write
+  attestations: write
+
+jobs:
+  release:
+    name: release
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Verify tag and assets
+        shell: bash
+        run: |
+          set -euo pipefail
+          tag="${GITHUB_REF_NAME}"
+          version="$(node -p "require('./manifest.json').version")"
+          if [[ "${tag}" == v* ]]; then echo "tag must not start with v: ${tag}"; exit 1; fi
+          if [[ "${tag}" != "${version}" ]]; then echo "tag ${tag} != manifest ${version}"; exit 1; fi
+          for f in main.js manifest.json styles.css; do
+            test -s "${f}" || { echo "missing asset: ${f}"; exit 1; }
+          done
+          echo "assets ok: ${version}"
+
+      - name: Attest build provenance
+        uses: actions/attest-build-provenance@v2
+        with:
+          subject-path: |
+            main.js
+            manifest.json
+            styles.css
+
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_name }}
+          name: ${{ github.ref_name }}
+          generate_release_notes: true
+          files: |
+            main.js
+            manifest.json
+            styles.css

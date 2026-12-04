@@ -12,13 +12,13 @@
 <p align="center">
   <code>Obsidian 1.10.2+</code> ·
   <code>MIT</code> ·
-  <code>v0.9.0 alpha</code> ·
+  <code>v0.9.1 alpha</code> ·
   <code>桌面端 + 移动端</code>
 </p>
 
 ---
 
-> **Alpha · 0.9.0** —— 核心流程可用，但设置键、命令与视图名仍可能在小版本内调整。升级前请先备份库。
+> **Alpha · 0.9.1** —— 核心流程可用，但设置键、命令与视图名仍可能在小版本内调整。升级前请先备份库。
 
 ## 界面
 
@@ -65,17 +65,17 @@ Sunlight 按 14 个域组织。其中 7 个默认开启，其余在稳定前需�
 
 ### 社区插件市场
 
-`0.9.0` 尚未收录到 Obsidian 社区插件市场。审核通过后，可在 **设置 → 第三方插件 → 浏览** 里搜索 **Sunlight**。
+`0.9.1` 尚未收录到 Obsidian 社区插件市场。审核通过后，可在 **设置 → 第三方插件 → 浏览** 里搜索 **Sunlight**。
 
 ### BRAT（alpha 阶段推荐）
 
 1. 安装并启用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)；
 2. 在 BRAT 里添加 `cloudy-wong/Sunlight`；
-3. 选择 `0.9.0` 版本，安装并启用。
+3. 选择 `0.9.1` 版本，安装并启用。
 
 ### 手动安装
 
-1. 从 [0.9.0 Release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.0) 下载 `main.js`、`manifest.json`、`styles.css`；
+1. 从 [0.9.1 Release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.1) 下载 `main.js`、`manifest.json`、`styles.css`；
 2. 放进 `<你的库>/.obsidian/plugins/sunlight/`；
 3. 重启 Obsidian，在 **设置 → 第三方插件** 里启用 **Sunlight**。
 
@@ -93,14 +93,14 @@ Sunlight 按 14 个域组织。其中 7 个默认开启，其余在稳定前需�
 
 完整口径见 [`docs/privacy.md`](docs/privacy.md)。
 
-## 已知限制（0.9.0 alpha）
+## 已知限制（0.9.1 alpha）
 
 - 首个 alpha：API、设置键与视图名可能在小版本内调整；建议先备份库再升级。
 - 界面文案目前为中文；运行时 i18n（`t()` + 语言包）计划在 v1.1 提供。
 - Oura 直连为实验能力且默认关闭；推荐用导出文件（JSON/CSV）导入。
 - Obsidian Publish 没有公开部署 API；插件只提供发布清单与本地静态导出，不自动部署。
 - PDF 页边注不改写 PDF 本体；移动端页边注视图有已知的首屏空白问题，计划在 v1.1 修复。
-- 天气字段在 0.9.0 中尚未接线（不会发出请求）；接入后会同步更新隐私口径。
+- 天气字段在 0.9.1 中尚未接线（不会发出请求）；接入后会同步更新隐私口径。
 - 社区插件市场尚未收录。
 
 ## 开发

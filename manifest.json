@@ -1,9 +1,9 @@
 {
   "id": "sunlight",
   "name": "Sunlight",
-  "version": "0.9.0",
+  "version": "0.9.1",
   "minAppVersion": "1.10.2",
-  "description": "把任务、查询、日记、项目与知识采集收进同一个工作台：14 个功能域、离线优先、默认零出网。",
+  "description": "An offline-first workbench for tasks, queries, journals, projects, research, and capture, with 14 modular domains and networking off by default.",
   "author": "Sunlight Contributors",
   "isDesktopOnly": false
 }

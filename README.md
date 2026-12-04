@@ -1,6 +1,6 @@
 <p align="center">
   <a href="README.md"><b>English</b></a> ·
-  <a href="README.zh-CN.md">简体中文</a>
+  <a href="README.zh-CN.md">Chinese</a>
 </p>
 
 <h1 align="center">Sunlight</h1>
@@ -12,13 +12,13 @@
 <p align="center">
   <code>Obsidian 1.10.2+</code> ·
   <code>MIT</code> ·
-  <code>v0.9.0 alpha</code> ·
+  <code>v0.9.1 alpha</code> ·
   <code>Desktop + Mobile</code>
 </p>
 
 ---
 
-> **Alpha · 0.9.0** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
+> **Alpha · 0.9.1** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
 
 ## Screenshots
 
@@ -55,7 +55,7 @@ Sunlight is organized into 14 domains. Seven are enabled by default; the rest ar
 | **Library** — media and collection schemas, sort/filter | **Canvas** — writing control room, idea collision board |
 | **Automation** — save hooks, formatting rules, last-updated | — |
 
-The main entry point is the **Sunlight** command group in the command palette (the current UI copy is Chinese: `Sunlight: 打开工作台`). Views can also be opened from the ribbon or the file menu, depending on the domain.
+The main entry point is the **Sunlight** command group in the command palette (the current UI copy is Chinese, so the workbench command appears under that group). Views can also be opened from the ribbon or the file menu, depending on the domain.
 
 ## Installation
 
@@ -63,17 +63,17 @@ Requires **Obsidian 1.10.2 or later**. Desktop and mobile are both supported (`i
 
 ### Community plugins
 
-`0.9.0` is not yet listed in the Obsidian community plugin directory. Once the review is complete, search for **Sunlight** under **Settings → Community plugins → Browse**.
+`0.9.1` is not yet listed in the Obsidian community plugin directory. Once the review is complete, search for **Sunlight** under **Settings → Community plugins → Browse**.
 
 ### BRAT (recommended for the alpha)
 
 1. Install and enable [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 2. Add `cloudy-wong/Sunlight` as a beta plugin.
-3. Select version `0.9.0`, install, and enable it.
+3. Select version `0.9.1`, install, and enable it.
 
 ### Manual installation
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.0 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.0).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.1 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.1).
 2. Put them in `<your-vault>/.obsidian/plugins/sunlight/`.
 3. Restart Obsidian and enable **Sunlight** under **Settings → Community plugins**.
 
@@ -91,14 +91,14 @@ Back up your vault before upgrading. Sunlight only writes vault files and its ow
 
 See [`docs/privacy.md`](docs/privacy.md) for the full policy.
 
-## Known limitations (0.9.0 alpha)
+## Known limitations (0.9.1 alpha)
 
 - The API, settings keys, and view names may change in minor releases. Back up first.
 - The UI copy is currently Chinese; runtime i18n (`t()` + locale packs) is planned for v1.1.
 - Oura direct sync is experimental and off by default; file import (JSON/CSV) is the recommended path.
 - Obsidian Publish has no public deployment API. Sunlight provides a publish checklist and local static export, not automatic deployment.
 - PDF margin notes do not modify the PDF file. The mobile margin view has a known first-paint gap, planned for v1.1.
-- Weather fields are not wired in 0.9.0 (they make no requests); the privacy policy will be updated when they are.
+- Weather fields are not wired in 0.9.1 (they make no requests); the privacy policy will be updated when they are.
 - Not yet in the community plugin directory.
 
 ## Development
@@ -118,4 +118,4 @@ Tested with Node.js 24 and pnpm 12. The plugin targets Obsidian `1.10.2+` and bu
 
 MIT — see [`LICENSE`](LICENSE). Author: Sunlight Contributors.
 
-[Privacy policy](docs/privacy.md) · [中文说明](README.zh-CN.md)
+[Privacy policy](docs/privacy.md) · [Chinese README](README.zh-CN.md)

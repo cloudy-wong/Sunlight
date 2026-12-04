@@ -645,8 +645,7 @@ body.theme-dark {
 /* P-45 · 断链行内标红（[data-broken]）与状态栏计数 */
 .sl-broken-cite {
   color: var(--text-error);
-  text-decoration: underline wavy var(--text-error);
-  text-underline-offset: 2px;
+  border-bottom: 1px dashed var(--text-error);
 }
 
 .sl-broken-status {
@@ -888,8 +887,7 @@ body.theme-dark {
 .sl-margin-grid {
   display: grid;
   grid-template-columns: var(--sl-gutter) minmax(0, 1fr) var(--sl-gutter);
-  column-gap: var(--sl-gap);
-  row-gap: var(--sl-gap);
+  gap: var(--sl-gap);
   align-items: stretch;
 }
 
@@ -1238,8 +1236,7 @@ body.theme-dark {
    `:focus-visible`（实测 `matches(':focus-visible')===false`），只写 `:focus-visible` 会漏。 */
 .workspace-leaf-content[data-type^="sunlight-"] :is(button, input, select, textarea, a[href], [tabindex]):focus,
 .workspace-leaf-content[data-type^="sunlight-"] :is(button, input, select, textarea, a[href], [tabindex]):focus-visible {
-  /* !important：Obsidian 核心对 input[type=date] 等原生控件有一条更高优先级的 outline:none，
-     不加压不住（实测该 input 的 computed outline-style 仍是 none）。 */
-  outline: 2px solid var(--sl-color-text) !important;
-  outline-offset: 2px;
+  /* Obsidian 核心对 input[type=date] 等原生控件有 outline:none；用 box-shadow 画焦点环，
+     不依赖 !important，也不会被 outline 覆盖。 */
+  box-shadow: 0 0 0 2px var(--sl-color-text);
 }

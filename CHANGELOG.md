@@ -2,6 +2,15 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.1 · 2026-12-04 · 社区审核修复
+
+- `manifest.json` / `package.json` 的 description 改为英文、不含 “Obsidian”、不以插件名开头、以句号结尾，修复社区扫描的 1 条 Error 与 2 条 Warning。
+- 根 `README.md` 改为纯英文（中文说明在 `README.zh-CN.md`），修复 “README does not appear to contain English text” Warning。
+- `styles.css` 清理 CSS lint：去掉 `text-decoration`/`multicolumn` 的告警写法，移除 `!important` 焦点描边，改用 `box-shadow` 焦点环。
+- Release workflow 增加 `actions/attest-build-provenance@v2`，为 `main.js`、`manifest.json`、`styles.css` 生成 GitHub artifact attestations，消除 “Missing GitHub artifact attestations”。
+- 新增 `docs/listing.md`：社区上架文案（短/长描述、分类、截图表、审核备注、提交清单）。
+- 行为说明：Vault Enumeration 与 Clipboard 是工作台索引和用户主动采集的设计行为；Node `fs` 仅用于 QA 日志与库内 `.base` 的原子读写，正常运行不访问库外路径。
+
 ## 0.9.0 · 2026-12-04 · 首个公开 alpha
 
 首个可试用的 alpha。覆盖任务、查询、采集、日记、项目、研究、文档、Life OS、CRM、网页捕捉、PDF 批注、Canvas、媒体库与自动化共 14 个域；桌面端与移动端可用，最低 Obsidian 1.10.2。
