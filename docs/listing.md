@@ -15,14 +15,14 @@ Characters: 160 / 200.
 ## Long description
 
 ```text
-Sunlight turns a vault into one calm workbench. Tasks are ordinary notes, so the table, board, and Gantt timeline always read the same source. Query notes with a small SQL-like syntax on top of Bases, keep daily notes and projects in view, and bring research, PDF margin notes, media, clients, and health logs into one place — without turning the vault into a database you cannot read.
+A local-first workbench for tasks, queries, journals, projects, and capture in one calm workspace. Tasks are ordinary notes, so the table, board, and Gantt timeline always read the same source. Query notes with a small SQL-like syntax on top of Bases, keep daily notes and projects in view, and bring research, PDF margin notes, media, clients, and health logs into one place — without turning the vault into a database you cannot read.
 
 Fourteen modular domains share one index: tasks, queries, capture, journal, projects, library, automation, academic writing, documents, PDF annotations, Canvas, web clips, Life OS, and a personal CRM. Enable only what you need.
 
 Sunlight is local-first: no account, no telemetry, no cloud, and networking stays off until you enable it. Desktop and mobile share one plugin, with narrow-screen layouts for the main views. 0.9.x is an alpha — back up your vault; settings and view names may still change.
 ```
 
-Characters: 888 / 1000.
+Characters: 939 / 1000.
 
 ## Categories
 
