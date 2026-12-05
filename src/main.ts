@@ -1,7 +1,10 @@
-import { Plugin, requestUrl } from "obsidian";
-import { DOMAIN_FLAGS, createDefaultSettings, type SunlightSettings } from "./core/settings/schema";
+import { Plugin, Notice, requestUrl } from "obsidian";
+import { DOMAIN_FLAGS, createDefaultSettings, type DomainFlag, type SunlightSettings } from "./core/settings/schema";
 import { loadSettings, migrateSettings } from "./core/settings/migrate";
+import { planForSettings, reloadRequiredFlags, type RegistrationPlan } from "./core/settings/gating";
+import { EventBus } from "./core/event-bus/bus";
 import { SunlightSettingTab } from "./core/settings/tab";
+import { t } from "./core/i18n/index";
 import { createStatusBar, updateStatusBar } from "./core/view-kit/status-bar";
 import { detachViews, openWorkbench, viewRegistrations } from "./core/view-kit/registry";
 import { detachBasesLeaves, registerSunlightBasesView } from "./features/bases-query/view";
@@ -17,7 +20,9 @@ import { attachJournalMode, openTodayJournal, registerWritebackJournalCommand } 
 import { attachJournalMobileCss } from "./features/journal/mobile-css";
 import { attachFollowup, detachFollowup } from "./features/crm/followup-view";
 import { JOURNAL_COMMAND_NAMES } from "./features/journal/journal-ops";
-import { attachBrokenCitations, researchEnabled, type BrokenCitationsAttachment } from "./features/research/broken-citations";
+import { attachBrokenCitations, type BrokenCitationsAttachment } from "./features/research/broken-citations";
+import { registerOutlineCommand } from "./features/research/outline-command";
+import { registerNewProjectCommand } from "./features/projects/command";
 import { attachPdfAnnotView, type MarginAttachment } from "./features/pdf-annot/margin-view";
 import { registerControlRoomCommand } from "./features/canvas-room/templates";
 import { attachCanvasNodeOpen } from "./features/canvas-room/open-node";
@@ -54,6 +59,8 @@ export default class SunlightPlugin extends Plugin {
   private canvasQuarantine: CanvasQuarantineAttachment | null = null;
   private webclip: WebclipAttachment | null = null;
   private lifeOs: LifeOsAttachment | null = null;
+  /** 上一次装配时的 flag 快照：设置页改动后用它算出「需要重载」的域。 */
+  private lastFlags: Record<DomainFlag, boolean> | null = null;
 
   override async onload(): Promise<void> {
     await this.applyLoadedSettings();
@@ -62,50 +69,91 @@ export default class SunlightPlugin extends Plugin {
       getSettings: () => this.settings.privacy,
       transport: (request) => this.ouraTransport(request),
     });
+    // C-03 §4.4：命令/视图/钩子只按本次 flag 计算一次；未开启的域在 onload 里根本不注册。
+    const plan: RegistrationPlan = planForSettings(this.settings);
+    this.lastFlags = { ...this.settings.flags };
     for (const view of viewRegistrations(this)) {
       this.registerView(view.type, view.create);
     }
     this.addCommand({ id: "open-workbench", name: "打开工作台", callback: () => void openWorkbench(this) });
-    registerSunlightBasesView(this);
-    attachBaseMigration(this); attachQueryBlocks(this); attachLibraryView(this);
-    this.addCommand({ id: "run-query", name: "运行查询", callback: () => void runQueryFromActiveFile(this) });
+    if (plan.basesQuery) {
+      registerSunlightBasesView(this);
+      attachBaseMigration(this); attachQueryBlocks(this);
+      this.addCommand({ id: "run-query", name: "运行查询", callback: () => void runQueryFromActiveFile(this) });
+    }
+    if (plan.library) {
+      attachLibraryView(this);
+    }
     // P-15 装配：任务表格视图 + `open-task-table` 命令 + 事件总线/撤销栈（业务全在 features/tasks/table）。
-    this.taskTable = attachTaskTable(this); attachFolderTemplates(this);
-    // P-36 装配：保存钩子（格式化 + last-updated + 自写回声守卫），业务全在 features/automation。
-    attachSaveHook(this);
-    registerCaptureCommands(this, this.taskTable.bus);
+    if (plan.tasks) {
+      this.taskTable = attachTaskTable(this);
+    } else {
+      // 审计 p0b F2：tasks 关闭时不注册表格，也不能把上一次运行的 `__SL_TASK_TABLE__` 留给
+      // 其他域（capture/lifeOs 读的是本进程内存总线）。
+      delete (globalThis as Record<string, unknown>).__SL_TASK_TABLE__;
+    }
+    // 无任务表格时仍给 capture/lifeOs 一条总线，避免下游拿到 null。
+    const bus = this.taskTable?.bus ?? new EventBus();
+    // P-36 装配：文件夹模板 + 保存钩子（业务全在 features/automation）。
+    if (plan.automation) {
+      attachFolderTemplates(this);
+      attachSaveHook(this);
+    }
+    if (plan.capture) {
+      registerCaptureCommands(this, bus, {
+        // P1a：`requestUrl` 仍在装配层注入（全仓出网白名单只认 main.ts），capture 内核只收函数。
+        request: async (url) => {
+          const response = await requestUrl({ url, throw: false });
+          return { status: response.status, text: response.text };
+        },
+      });
+    }
     this.tab = new SunlightSettingTab(this); this.addSettingTab(this.tab);
     this.statusEl = createStatusBar(this, this);
     // P-40 装配：今天日记的打开命令只在这里注册一次（业务在 features/journal/open.ts）；写回命令沿用 P-39。
-    this.addCommand({ id: "open-journal", name: JOURNAL_COMMAND_NAMES.openToday, callback: () => void openTodayJournal(this, this.statusEl) });
-    registerWritebackJournalCommand(this, this.statusEl);
-    // P-41 装配：onLayoutReady 判 PN 模式（handoff 时命令名加「（只读）」）＋ 窄屏日记正文行高/溢出守卫。
-    attachJournalMode(this);
-    attachJournalMobileCss(this);
+    if (plan.journal) {
+      this.addCommand({ id: "open-journal", name: t(JOURNAL_COMMAND_NAMES.openToday), callback: () => void openTodayJournal(this, this.statusEl) });
+      registerWritebackJournalCommand(this, this.statusEl);
+      // P-41 装配：onLayoutReady 判 PN 模式（handoff 时命令名加「（只读）」）＋ 窄屏日记正文行高/溢出守卫。
+      attachJournalMode(this);
+      attachJournalMobileCss(this);
+    }
     // P-45 装配：断链行内标记 + 状态栏计数（业务在 features/research/broken-citations）。
-    if (researchEnabled(this)) {
+    if (plan.research) {
       this.brokenCitations = attachBrokenCitations(this);
+      // P1e：研究大纲入口（把 outline-panel 的解析接到命令面板）。
+      registerOutlineCommand(this);
+    }
+    if (plan.projects) {
+      // P1e：项目模板创建入口（把 project-template 的 newProject 接到命令面板）。
+      registerNewProjectCommand(this);
     }
     // P-52 装配：`flags.pdfAnnot=true` 才注册 `sunlight-pdf-margin` 视图 + `open-pdf-annotations` 命令
     // （门控仍走 P-51 的 `attachPdfAnnot()`：视图/命令/设置段三处同一入口，C-03 §4.4）。
-    this.pdfAnnot = attachPdfAnnotView(this);
+    if (plan.pdfAnnot) {
+      this.pdfAnnot = attachPdfAnnotView(this);
+    }
     // P-56 装配：命令「新建文章控制室」+ 画布 `file` 节点双击（开笔记 + 写反链）+ 触控命中区/手势分离
     // （业务全在 features/canvas-room，装配层只登记一次）。
-    registerControlRoomCommand(this);
-    attachCanvasNodeOpen(this);
-    this.canvasTouch = attachCanvasTouch(this);
-    // P-57 装配：坏画布隔离（坏 JSON 画布打不开、file-open 不触发，检测点在 vault modify/create
-    // → `.bad` + `.err.json` → 错误码/「恢复自 .bad」错误面）；
-    // 写盘冲突判定不在这里做（guard 只在写入瞬间做，见 features/canvas-room/write-canvas.ts）。
-    this.canvasQuarantine = attachCanvasQuarantine(this);
+    if (plan.canvasRoom) {
+      registerControlRoomCommand(this);
+      attachCanvasNodeOpen(this);
+      this.canvasTouch = attachCanvasTouch(this);
+      // P-57 装配：坏画布隔离（坏 JSON 画布打不开、file-open 不触发，检测点在 vault modify/create
+      // → `.bad` + `.err.json` → 错误码/「恢复自 .bad」错误面）；
+      // 写盘冲突判定不在这里做（guard 只在写入瞬间做，见 features/canvas-room/write-canvas.ts）。
+      this.canvasQuarantine = attachCanvasQuarantine(this);
+    }
     // P-60 装配：`flags.webclip=true` 才注册 `sunlight-webclip` 视图、`open-webclip`/`clip-clipboard`
     // 命令与 `obsidian://sunlight` 协议入口（三处同一门控，C-03 §4.4）。
     this.webclip = attachWebclip(this);
     // P-64 装配：`flags.lifeOs=true` 才注册 `sunlight-lifeos` 视图 + 「打开 Life OS」「记录睡眠」两条命令
     // （三处同一门控，C-03 §4.4；业务全在 features/life-os）。P-65 同门控再注册「导入 Oura 导出」。
-    this.lifeOs = attachLifeOs(this, this.taskTable.bus);
+    this.lifeOs = attachLifeOs(this, bus);
     // P-68 装配：注册 `sunlight-followup` 视图 + `open-followup` 命令（「该联系谁」CRM 提醒与纠错）。
-    attachFollowup(this);
+    if (plan.crm) {
+      attachFollowup(this);
+    }
   }
 
   override onunload(): void {
@@ -217,10 +265,20 @@ export default class SunlightPlugin extends Plugin {
     if (this.statusEl) {
       updateStatusBar(this.statusEl, this);
     }
+    const previous = this.lastFlags;
+    this.lastFlags = { ...this.settings.flags };
+    // C-03 §4.4：命令/视图已按 flag 物理注册，运行期无法反注册 → 提示重载（重载后按新 plan 装配）。
+    if (previous !== null) {
+      const changed = reloadRequiredFlags(previous, this.settings.flags);
+      if (changed.length > 0) {
+        new Notice(t("core.settings.b983b86d", { v0: changed.join("、") }));
+      }
+    }
     // 命令/视图/设置页读同一份 settings.flags：这里只做一致性日志，不做副本。
     (globalThis as Record<string, unknown>).__SL_FLAG_SNAPSHOT__ = {
       domainFlags: DOMAIN_FLAGS.length,
       enabled: DOMAIN_FLAGS.filter((flag) => this.settings.flags[flag]).length,
+      pendingReload: previous === null ? [] : reloadRequiredFlags(previous, this.settings.flags),
     };
   }
 }

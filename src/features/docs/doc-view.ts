@@ -10,7 +10,7 @@ import { ItemView, type App, type WorkspaceLeaf } from "obsidian";
 import { DOC_VIEW_TYPE, parseDocStructure, type ChapterNode } from "./doc-schema";
 import { t } from "../../core/i18n/index";
 
-export const DOC_EMPTY_TEXT = "未打开 Markdown 笔记";
+export const DOC_EMPTY_TEXT = t("features.docs.d5d6c3d2");
 export const DOC_ITEM_CLASS = "sunlight-doc-item";
 
 export class DocOutlineView extends ItemView {

@@ -15,10 +15,12 @@
 import { Notice, Platform, type App, type Command, type TFile } from "obsidian";
 import { EventBus, toIsoTimestamp } from "../../core/event-bus/bus";
 import type { SunlightSettings } from "../../core/settings/schema";
-import { captureFromClipboard, type CaptureWriteEvent } from "./capture";
-import { captureVaultOf, IMPORT_CHUNK_SIZE, importBatch, writeParsedClipboard } from "./import-batch";
+import { captureFromClipboard, captureFromUri, type CaptureDeps, type CaptureRequest, type CaptureWriteEvent } from "./capture";
+import { captureVaultOf, IMPORT_CHUNK_SIZE, importBatch } from "./import-batch";
+import { captureDedupeWindowDays, captureFolderOf } from "./settings";
 import { registerMobileEntry } from "./mobile-entry";
 import { parseClipboard } from "./parse-clipboard";
+import { t } from "../../core/i18n/index";
 
 export const CAPTURE_COMMAND_IDS = {
   uri: "capture-uri",
@@ -187,6 +189,14 @@ interface RunCaptureOptions {
   file?: TFile | { path: string } | null;
   /** 信封出口（命令装配传 EventBus；单测/证据传 spy）。 */
   emit?: (event: CaptureWriteEvent) => void;
+  /** 采集落点（C-03 `capture.defaultFolder`）；缺省 `inbox`。 */
+  folder?: string;
+  /** 去重窗口（C-03 `capture.dedupeWindowDays`）；缺省 0 = 不过滤。 */
+  dedupeWindowDays?: number;
+  /** 出网开关（C-03 `privacy.networkEnabled`）；缺省 false = 只写 URL。 */
+  networkEnabled?: boolean;
+  /** 出网实现由装配层注入（main.ts 是 `requestUrl` 的唯一注入点，见 repo-network-allowlist）。 */
+  request?: CaptureRequest;
 }
 
 function emitViaBus(bus: EventBus | undefined): ((event: CaptureWriteEvent) => void) | undefined {
@@ -214,34 +224,66 @@ export async function runCaptureCommand(
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     return Math.round((now - startedAt) * 1000) / 1000;
   };
-  const folder = CAPTURE_FOLDER;
+  const folder = options.folder ?? CAPTURE_FOLDER;
+  const dedupeWindowDays = options.dedupeWindowDays ?? 0;
+  const networkEnabled = options.networkEnabled === true && options.request !== undefined;
+  const request: CaptureRequest = options.request ?? (async () => ({ status: 0, text: "" }));
+  const captureDeps = (): CaptureDeps => ({
+    vault: captureVaultOf(app),
+    request,
+    networkEnabled,
+    folder,
+    dedupeWindowDays,
+    ...(options.emit === undefined ? {} : { emit: options.emit }),
+  });
 
   if (kind === "uri") {
     const text = await readClipboardText();
     const parsed = parseClipboard(text);
     if (parsed.total === 0) {
-      const message = notice("剪贴板为空");
+      const message = notice(t("features.capture.c915f28d"));
       return publish({ kind, ok: false, code: "CAP-EMPTY", paths: [], elapsedMs: elapsed(), notice: message });
     }
-    const result = await writeParsedClipboard(captureVaultOf(app), parsed, {
-      folder,
-      chunk: IMPORT_CHUNK_SIZE,
-      captureStatus: "failed",
-      emit: options.emit,
-    });
-    const suffix = result.skipped.length > 0 ? `，跳过 ${result.skipped.length} 条` : "";
+    // P1a：不再只写 URL —— 走 captureFromUri（networkEnabled=false 时它按失败笔记写原始 URL，
+    // 语义与旧版一致；开启网络时抓页并落正文）。
+    const deps = captureDeps();
+    const paths: string[] = [];
+    let newlyWritten = 0;
+    let deduped = 0;
+    // 解析阶段就被判坏的行也要计数（审计 F1：重写 uri 分支时丢了 parsed.skipped）。
+    let skipped = parsed.skipped.length;
+    for (const entry of parsed.entries) {
+      const result = await captureFromUri(entry.url, deps);
+      if (!result.ok) {
+        skipped += 1;
+        continue;
+      }
+      if (result.path !== undefined) {
+        paths.push(result.path);
+      }
+      if (result.deduped) {
+        deduped += 1;
+      } else {
+        newlyWritten += 1;
+      }
+    }
+    const suffix = skipped > 0 ? t("features.capture.36b72be6", { v0: skipped }) : "";
     const message =
-      result.newlyWritten > 0 ? notice(`已采集${suffix}`) : result.deduped > 0 ? notice("已存在") : notice(`URL 不合法${suffix}`);
+      newlyWritten > 0
+        ? notice(t("features.capture.f87ffa5b", { v0: suffix }))
+        : deduped > 0
+          ? notice(t("features.capture.a867d42d"))
+          : notice(t("features.capture.44a8476b", { v0: suffix }));
     return publish({
       kind,
-      ok: result.newlyWritten > 0 || result.deduped > 0,
-      code: result.newlyWritten > 0 ? "CAP-OK" : result.deduped > 0 ? "CAP-DUPLICATE" : "CAP-BAD-URL",
-      paths: result.paths,
-      imported: result.imported,
-      newlyWritten: result.newlyWritten,
-      deduped: result.deduped,
-      skipped: result.skipped.length,
-      envelopes: result.envelopes,
+      ok: newlyWritten > 0 || deduped > 0,
+      code: newlyWritten > 0 ? "CAP-OK" : deduped > 0 ? "CAP-DUPLICATE" : "CAP-BAD-URL",
+      paths,
+      imported: parsed.total,
+      newlyWritten,
+      deduped,
+      skipped,
+      envelopes: newlyWritten,
       elapsedMs: elapsed(),
       notice: message,
     });
@@ -254,22 +296,16 @@ export async function runCaptureCommand(
       const reason = clipboardErrorOf();
       const message = notice(
         reason === null
-          ? "剪贴板为空"
-          : `读不到剪贴板（${reason}）：请改用分享/URI 导入，或先粘贴到笔记再采集`,
+          ? t("features.capture.c915f28d")
+          : t("features.capture.eafbba75", { v0: reason }),
       );
       return publish({ kind, ok: false, code: "CAP-EMPTY", paths: [], elapsedMs: elapsed(), notice: message });
     }
     const result = await captureFromClipboard(
       { text },
-      {
-        vault: captureVaultOf(app),
-        request: async () => ({ status: 0, text: "" }),
-        networkEnabled: false,
-        folder,
-        emit: options.emit,
-      },
+      captureDeps(),
     );
-    const message = result.ok === true && result.deduped === true ? notice("已存在") : notice("已采集");
+    const message = result.ok === true && result.deduped === true ? notice(t("features.capture.a867d42d")) : notice(t("features.capture.2e780190"));
     return publish({
       kind,
       ok: result.ok === true,
@@ -287,13 +323,17 @@ export async function runCaptureCommand(
 
   const file = resolveImportFile(app, options.file);
   if (file === null) {
-    const message = notice("请先打开 URL 列表文件");
+    const message = notice(t("features.capture.b03f1145"));
     return publish({ kind, ok: false, code: "CAP-NO-FILE", paths: [], elapsedMs: elapsed(), notice: message });
   }
   const result = await importBatch({ vault: captureVaultOf(app) }, { path: file.path }, {
     folder,
     chunk: IMPORT_CHUNK_SIZE,
     emit: options.emit,
+    urlCapture: async (url: string) => {
+      const captured = await captureFromUri(url, captureDeps());
+      return { ok: captured.ok, path: captured.path, deduped: captured.deduped };
+    },
   });
   const message = notice(`imported=${result.imported} skipped=${result.skipped.length}`);
   return publish({
@@ -331,7 +371,11 @@ function resolveImportFile(
  * 装配入口（main.ts 只加一行）：三条命令 + 移动端采集入口。
  * 只在 `flags.capture` 为真时注册（失败模式②）；`bus` 给定时命令写库也照发 C-04 信封。
  */
-export function registerCaptureCommands(host: CapturePluginHost, bus?: EventBus): void {
+export function registerCaptureCommands(
+  host: CapturePluginHost,
+  bus?: EventBus,
+  bridge: { request?: CaptureRequest } = {},
+): void {
   const commands = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
     | { commandIds: string[]; last: CaptureCommandResult | null; bus: EventBus | null }
     | undefined;
@@ -343,11 +387,20 @@ export function registerCaptureCommands(host: CapturePluginHost, bus?: EventBus)
   }
   const emit = emitViaBus(bus);
   const app = host.app;
+  // P1a：设置项在装配时读一次，命令执行时带上（folder / dedupeWindowDays / networkEnabled）。
+  const folder = captureFolderOf(host.settings);
+  const shared: RunCaptureOptions = {
+    folder,
+    dedupeWindowDays: captureDedupeWindowDays(host.settings),
+    networkEnabled: (host.settings.privacy as { networkEnabled?: boolean } | undefined)?.networkEnabled === true,
+    ...(bridge.request === undefined ? {} : { request: bridge.request }),
+    ...(emit === undefined ? {} : { emit }),
+  };
   // 移动端同步探针读不到剪贴板（无 Electron），但命令必须可执行后才好给出真实原因，
   // 所以移动端一律视为「可能可用」，由 runCaptureCommand 真正读取后再报 CAP-EMPTY / 原因。
   const canReadClipboard = (): boolean => Platform.isMobile || readClipboardSync().trim().length > 0;
   const execute = (kind: CaptureCommandKind): (() => void) => () => {
-    void runCaptureCommand(app, kind, { emit });
+    void runCaptureCommand(app, kind, shared);
   };
 
   host.addCommand({
@@ -358,7 +411,7 @@ export function registerCaptureCommands(host: CapturePluginHost, bus?: EventBus)
       if (checking) {
         return available;
       }
-      void runCaptureCommand(app, "uri", { emit });
+      void runCaptureCommand(app, "uri", shared);
       return true;
     },
   });
@@ -370,7 +423,7 @@ export function registerCaptureCommands(host: CapturePluginHost, bus?: EventBus)
       if (checking) {
         return available;
       }
-      void runCaptureCommand(app, "clipboard", { emit });
+      void runCaptureCommand(app, "clipboard", shared);
       return true;
     },
   });
@@ -420,9 +473,9 @@ export function registerCaptureCommands(host: CapturePluginHost, bus?: EventBus)
         const path = `QA/clipboard-diagnose-${Date.now()}.json`;
         try {
           await app.vault.adapter.write(path, JSON.stringify(report, null, 2));
-          notice(`诊断已写入 ${path}`);
+          notice(t("features.capture.af72d225", { v0: path }));
         } catch (error) {
-          notice(`诊断写入失败：${error instanceof Error ? error.message : String(error)}`);
+          notice(t("features.capture.6731e906", { v0: error instanceof Error ? error.message : String(error) }));
         }
       })();
     },
@@ -436,10 +489,10 @@ export function registerCaptureCommands(host: CapturePluginHost, bus?: EventBus)
     ],
     last: null,
     bus: bus ?? null,
-    folder: CAPTURE_FOLDER,
+    folder,
     chunk: IMPORT_CHUNK_SIZE,
     envelopeTs: toIsoTimestamp(),
   };
 
-  registerMobileEntry(app, (kind) => void runCaptureCommand(app, kind, { emit }));
+  registerMobileEntry(app, (kind) => void runCaptureCommand(app, kind, shared));
 }

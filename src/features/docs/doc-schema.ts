@@ -59,7 +59,7 @@ export type DocParseResult =
 export const DOC_EXPORT_FORMAT = 1 as const;
 export const DOC_VIEW_TYPE = "sunlight-doc";
 export const DOC_COMMAND_ID = "open-doc";
-export const DOC_COMMAND_NAME = "打开文档大纲";
+export const DOC_COMMAND_NAME = t("features.docs.1dcecf98");
 /** 文档结构异常（一级标题数 ≠ 1，或标题跳级）。 */
 export const DOC_CODE_STRUCTURE = "D001" as const;
 /** `export_format` 只接受 1。 */

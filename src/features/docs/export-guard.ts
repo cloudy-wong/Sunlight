@@ -23,6 +23,7 @@
  * 本文件不 import `obsidian` 的运行时能力，只 import 纯函数 `normalizePath`（测试别名走 mock）。
  */
 import { normalizePath } from "obsidian";
+import { t } from "../../core/i18n/index";
 import {
   EXPORT_ASSET_DIR,
   EXPORT_CSS_NAME,
@@ -288,8 +289,8 @@ function resolveDeps(options: ExportDeckOptions): ExportGuardDeps {
 /* 未订阅降级（A5）                                                           */
 /* ------------------------------------------------------------------------- */
 
-export const EXPORT_BUTTON_LOCAL = "本地导出";
-export const EXPORT_BUTTON_PUBLISH = "发布到 Publish";
+export const EXPORT_BUTTON_LOCAL = t("features.docs.168a8af0");
+export const EXPORT_BUTTON_PUBLISH = t("features.docs.49ac5f3f");
 export const EXPORT_BUSY_TEXT = "导出进行中";
 
 /** 订阅态 → 按钮文案；`false` 恒「本地导出」，不探测站点。 */
@@ -510,7 +511,7 @@ async function probeWritable(adapter: ExportAdapter, targetDir: string, counters
   }
   const stat = await adapter.stat(targetDir);
   if (stat.type !== "folder") {
-    const error = new Error(`目标不是目录：${targetDir}`) as Error & { code?: string };
+    const error = new Error(t("features.docs.ff2e7893", { v0: targetDir })) as Error & { code?: string };
     error.code = "ENOTDIR";
     throw error;
   }

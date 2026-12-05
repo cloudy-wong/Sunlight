@@ -30,20 +30,20 @@ export interface SunlightSettingsHost extends Plugin {
 }
 
 const FLAG_LABELS: Record<DomainFlag, string> = {
-  tasks: "任务",
-  basesQuery: "Bases 查询",
-  capture: "知识采集",
-  journal: "日记",
-  projects: "项目",
-  automation: "自动化",
-  library: "资料库",
-  research: "研究",
-  docs: "文档",
-  lifeOs: "生活 OS",
-  crm: "CRM",
-  webclip: "网页剪藏",
-  pdfAnnot: "PDF 批注",
-  canvasRoom: "Canvas 房间",
+  tasks: "core.settings.3172b317",
+  basesQuery: "core.settings.08836609",
+  capture: "core.settings.74a2bb72",
+  journal: "core.settings.bf50d671",
+  projects: "core.settings.22336e6b",
+  automation: "core.settings.90e4e9bd",
+  library: "core.settings.68e16b6c",
+  research: "core.settings.b31c66f6",
+  docs: "core.settings.10691272",
+  lifeOs: "core.settings.8691e14b",
+  crm: "core.settings.2a13d05e",
+  webclip: "core.settings.a6d663a3",
+  pdfAnnot: "core.settings.6e5bd707",
+  canvasRoom: "core.settings.a87b0e28",
 };
 
 /** 只有这四段有可编辑设置项；其余 flag 只呈现开关行（docs 段由 renderDocsSettings 渲染）。 */
@@ -63,12 +63,12 @@ interface TrackedControl {
 }
 
 const SECTION_TITLES: Record<SectionKey, string> = {
-  flags: "功能开关",
-  capture: "知识采集",
-  tasks: "任务",
-  automation: "自动化",
-  privacy: "隐私",
-  docs: "文档",
+  flags: "core.settings.728ecc14",
+  capture: "core.settings.74a2bb72",
+  tasks: "core.settings.3172b317",
+  automation: "core.settings.90e4e9bd",
+  privacy: "core.settings.4334e71f",
+  docs: "core.settings.10691272",
 };
 
 /** `ToggleComponent.toggleEl` 是 `<label class="checkbox-container">`，真正的状态在内部 `<input>` 上。 */
@@ -189,7 +189,7 @@ export class SunlightSettingTab extends PluginSettingTab {
   }
 
   private renderSection(key: SectionKey, group: HTMLElement): void {
-    group.createEl("h3", { text: SECTION_TITLES[key] });
+    group.createEl("h3", { text: t(SECTION_TITLES[key]) });
     if (key === "flags") {
       this.renderFlags(group);
     } else if (key === "capture") {
@@ -208,7 +208,7 @@ export class SunlightSettingTab extends PluginSettingTab {
   private renderFlags(group: HTMLElement): void {
     for (const flag of DOMAIN_FLAGS) {
       const enabled = this.host.settings.flags[flag] === true;
-      const setting = new Setting(group).setName(FLAG_LABELS[flag]).setClass("sl-flag-row");
+      const setting = new Setting(group).setName(t(FLAG_LABELS[flag])).setClass("sl-flag-row");
       // A3：false 行仍保留开关（可点开），但不写 data-flag，改写到 data-flag-off。
       // 故 [data-flag="tasks"]=0 与「每 flag 一行」同时成立；[data-flag] 计数=开启数。
       if (enabled) {

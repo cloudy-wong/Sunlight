@@ -560,7 +560,7 @@ export class TaskTableView extends ItemView {
   private async runBatchStatus(status: string): Promise<void> {
     const selection = this.state.selection;
     if (selection.length === 0) {
-      this.setBanner("先 Ctrl/⌘ 点选行，再批量改状态");
+      this.setBanner(t("features.tasks.36b34650"));
       return;
     }
     const indexes = new Map(this.rowsCache.map((row) => [row.path, row]));
@@ -654,7 +654,7 @@ export class TaskTableView extends ItemView {
     }
     this.rowErrors.delete(path);
     this.lastEdit = { path, field: "repeat", ok: true, value: result.nextDue ?? "", code: null };
-    this.setBanner(`已生成下一次实例：${result.copyPath ?? ""}（due=${result.nextDue ?? ""}）`);
+    this.setBanner(t("features.tasks.343754db", { v0: result.copyPath ?? "", v1: result.nextDue ?? "" }));
     this.reloadRows();
     this.renderRows();
   }

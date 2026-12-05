@@ -266,7 +266,7 @@ export async function processQueryBlock(
   const result = evaluate(parsed.ast, index);
   // 只读库不再用 Node `fs.access` 预探测；首次写回由 mutation 层捕获 EACCES 并返回 QUERY-READONLY。
   const readOnly = false;
-  const model = describeQueryBlock({ src: source, rows: result.rows, readOnly, blockStartLine });
+  const model = describeQueryBlock({ src: source, rows: result.rows, readOnly, blockStartLine, sums: result.sums });
   mount(panel, model, result.rows, host);
   publish({
     at: startedAt,

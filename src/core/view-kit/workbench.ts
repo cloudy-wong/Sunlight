@@ -2,6 +2,7 @@
 import { ItemView, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "../settings/schema";
 import { renderSafe } from "../../error-boundary";
+import { runDomainAction } from "./domain-actions";
 import { t } from "../i18n/index";
 
 export const WORKBENCH_VIEW_TYPE = "sunlight-workbench";
@@ -212,6 +213,20 @@ export class WorkbenchView extends ItemView {
       }
       const card = grid.createDiv({ cls: "sl-workbench-card" });
       card.dataset.flag = flag;
+      // P0c：卡片可点击（键盘 Enter/Space 同触发）；动作映射见 core/view-kit/domain-actions。
+      card.setAttr("role", "button");
+      card.setAttr("tabindex", "0");
+      card.setAttr("aria-label", t("core.view-kit.46c19989", { v0: flag }));
+      const open = (): void => {
+        void runDomainAction(this.app, flag);
+      };
+      card.addEventListener("click", open);
+      card.addEventListener("keydown", (event: KeyboardEvent) => {
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          open();
+        }
+      });
       card.createDiv({ cls: "sl-workbench-card-title", text: flag });
       card.createDiv({ cls: "sl-workbench-card-desc", text: t("core.view-kit.dad5c38a") });
     }

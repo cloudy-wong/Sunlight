@@ -54,6 +54,32 @@ function hostOf(pageUrl: string): string {
  * 最后一级 title 元素未命中时由调用方按 host 级记录，避免 `fieldMiss` 多出一项
  * （卡面边界表「fieldMiss 记满 4 项」= 模板 title + 前三项回退来源）。
  */
+/**
+ * P1b · 通用正文回退：模板没写 body/excerpt 选择器时按语义容器取正文。
+ * 顺序即优先级；`body` 放最后（会把导航/页脚也算进来，但没有更好选择时至少不为空）。
+ */
+export const GENERIC_BODY_SELECTORS: readonly string[] = [
+  "article",
+  "main",
+  "[role=\"main\"]",
+  ".article-content",
+  ".post-content",
+  ".markdown-body",
+  "#content",
+  "body",
+];
+
+/** 通用正文：按 `GENERIC_BODY_SELECTORS` 取第一个非空容器文本（已做空白归一）。 */
+export function resolveBodyFallback(doc: ClipDomDocument): string {
+  for (const selector of GENERIC_BODY_SELECTORS) {
+    const text = textOf(doc, selector);
+    if (text.length > 0) {
+      return text;
+    }
+  }
+  return "";
+}
+
 export function resolveTitleFallback(doc: ClipDomDocument, pageUrl: string): TitleFallback {
   const missed: string[] = [];
 

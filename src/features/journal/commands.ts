@@ -360,7 +360,7 @@ export function registerWritebackJournalCommand(
   const now = options.now ?? (() => new Date());
   plugin.addCommand({
     id: JOURNAL_COMMAND_IDS.writeback,
-    name: JOURNAL_COMMAND_NAMES.writeback,
+    name: t(JOURNAL_COMMAND_NAMES.writeback),
     callback: async () => {
       try {
         await writebackJournal(createObsidianJournalHost(plugin, statusEl, now));
@@ -386,7 +386,7 @@ export function registerJournalCommands(
   const now = options.now ?? (() => new Date());
   plugin.addCommand({
     id: JOURNAL_COMMAND_IDS.openToday,
-    name: JOURNAL_COMMAND_NAMES.openToday,
+    name: t(JOURNAL_COMMAND_NAMES.openToday),
     callback: async () => {
       try {
         await openJournalViaOps(createObsidianJournalHost(plugin, statusEl, now));

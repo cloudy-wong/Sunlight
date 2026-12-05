@@ -398,8 +398,8 @@ export function isDistinctMutationId(left: string, right: string): boolean {
 
 /** 冲突选择的中文文案（弹窗与 Notice 共用，避免两处不一致）。 */
 export const CHOICE_LABELS: Record<CanvasConflictChoice, string> = {
-  mine: "用我的",
-  disk: "用磁盘",
-  "save-as": "另存",
-  cancel: "取消",
+  mine: "features.canvas-room.c5bbb3cf",
+  disk: "features.canvas-room.6f66b408",
+  "save-as": "features.canvas-room.5b7ae2c0",
+  cancel: "features.canvas-room.4d0b4688",
 };

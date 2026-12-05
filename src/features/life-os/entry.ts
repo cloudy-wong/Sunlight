@@ -347,7 +347,7 @@ export function renderEntryForm(container: HTMLElement, host: EntryFormHost): En
     }
     void host.save(dateInput.value, patch).then((result) => {
       if (result.ok) {
-        statusEl.setText(`已保存：${result.changedKeys.join("、") || t("features.life-os.208a9a7e")}`);
+        statusEl.setText(t("features.life-os.744d26b9", { v0: result.changedKeys.join("、") || t("features.life-os.208a9a7e") }));
         statusEl.removeClass("sl-lifeos-error");
         for (const input of Object.values(inputs)) {
           input.value = "";

@@ -17,6 +17,7 @@
  */
 
 import { isValidIsoDate, localDate, type IsoDate } from "./date";
+import { t } from "../../core/i18n/index";
 import { ensureJournal, type EnsureJournalResult, type JournalFileSystem } from "./create";
 import { applyJournalPatch } from "./fields";
 import { fillJournalTemplate } from "./fill";
@@ -221,7 +222,7 @@ async function runOpenJournal(
     // P-41 / C-01 §6 N-01：`schemaVersion > 2` = 未来版本 → 只读打开、文件零改动。
     const version = schemaVersionOf(splitJournalNote(text).frontmatter);
     if (version > NOTE_SCHEMA_VERSION) {
-      deps.fs.status(`schemaVersion=${version} > ${NOTE_SCHEMA_VERSION}（N-01）：只读打开，未写入`);
+      deps.fs.status(t("features.journal.4c9a2d3d", { v0: version, v1: NOTE_SCHEMA_VERSION }));
       await deps.open(path);
       return makeOutcome({
         path,
@@ -238,7 +239,7 @@ async function runOpenJournal(
 
     // P-41 / 边界表第 3 行：`takeover` 且 PN 已启用、本插件写前 1 秒内被 PN 改过 → 跳过本次写。
     if (deps.pn?.enabled === true && shouldSuppressConflict(deps.pn.mtimeMs, nowMs)) {
-      deps.fs.status("Periodic Notes 1 秒内写过：跳过本次写入（suppressed_conflict）");
+      deps.fs.status(t("features.journal.8f8f4017"));
       await deps.open(path);
       return makeOutcome({
         path,

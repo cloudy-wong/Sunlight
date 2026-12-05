@@ -16,12 +16,13 @@
  */
 import { normalizeColor, normalizeVaultPath, type AnnotationFm } from "./anchor";
 import { parseAnnotation, type ParseErr } from "./annotation-schema";
+import { t } from "../../core/i18n/index";
 
 /** 卡面：分页固定 50/页（「分页 50/页」与边界表「同页同色 200 条 → 4 页」）。 */
 export const SEARCH_PAGE_SIZE = 50 as const;
 
 /** A1 ② / A2 的空态文案（查询 0 命中时原样返回给调用方渲染）。 */
-export const EMPTY_RESULT_TEXT = "无匹配批注" as const;
+export const EMPTY_RESULT_TEXT = t("features.pdf-annot.127342c9");
 
 /** 卡面错误码：命名色等非法颜色值。 */
 export const SEARCH_ERROR_COLOR = "E-ANN-COLOR" as const;

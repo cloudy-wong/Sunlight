@@ -14,6 +14,7 @@
  */
 import type { App, EventRef } from "obsidian";
 import { toIsoTimestamp } from "../../core/event-bus/bus";
+import { t } from "../../core/i18n/index";
 import { appendEvent, type AutomationEventLine } from "./events";
 import {
   LAST_UPDATED_KEY,
@@ -245,7 +246,7 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
     } catch (error) {
       stats.errors += 1;
       record("AU02");
-      status(`AU02 读取失败：${String(error)}`);
+      status(t("features.automation.1adf2e58", { v0: String(error) }));
       return finish(skipResult(path, "AU02"), startedAt);
     }
 
@@ -270,12 +271,12 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
         skippedBudget = true;
         stats.skippedBudget += 1;
         record("skipped_budget");
-        status(`skipped_budget 预估 ${estimate.estimate_ms}ms（${estimate.lines} 行）`);
+        status(t("features.automation.09cef17e", { v0: estimate.estimate_ms, v1: estimate.lines }));
       } else {
         formatted = formatNote(before);
         if (formatted.skipped_fence > 0) {
           stats.skippedFence += 1;
-          status("skipped_fence 围栏未闭合，其后内容跳过");
+          status(t("features.automation.cf7917f5"));
         }
       }
     }
@@ -302,7 +303,7 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
         const code = classifyWriteError(error);
         stats.errors += 1;
         record(code);
-        status(`${code} 写库失败：${String(error)}`);
+        status(t("features.automation.ca893d05", { v0: code, v1: String(error) }));
         return finish(skipResult(path, code), startedAt);
       }
       if (!wrote) {
@@ -353,7 +354,7 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
         if (deps.fileManager === undefined) {
           stats.errors += 1;
           record("AU06");
-          status("AU06 无 processFrontMatter，跳过 last-updated");
+          status(t("features.automation.554c9086"));
         } else {
           const id = guard.beginWrite(path, nowMs);
           try {
@@ -380,7 +381,7 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
             stats.errors += 1;
             const code = classifyWriteError(error);
             record(code);
-            status(`${code} last-updated 写失败：${String(error)}`);
+            status(t("features.automation.e322d48b", { v0: code, v1: String(error) }));
           }
         }
       }

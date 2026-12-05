@@ -21,6 +21,7 @@ import { createMetadataCacheSource, VaultIndex } from "../../core/index/vault-in
 import type { MutationHost } from "../../core/mutation/process";
 import { toSameSourceRow, type SameSourceRow } from "../../core/view-kit/row-snapshot";
 import { loadDeferredLeaf } from "../../core/view-kit/workbench";
+import { t } from "../../core/i18n/index";
 import {
   PROJECT_PRIORITY_VALUES,
   isStrictLocalDate,
@@ -33,7 +34,7 @@ import { buildPanelDom, bodyOverflowPx, isMobilePanel, measurePanelLayout, measu
 export const PROJECT_PANEL_VIEW_TYPE = "sunlight-project-panel";
 export const PROJECT_PANEL_COMMAND_ID = "open-project-panel";
 /** A6 空态文案（逐字；CDP 证据按它比对）。 */
-export const PROJECT_PANEL_EMPTY_TEXT = "这个项目还没有任务";
+export const PROJECT_PANEL_EMPTY_TEXT = t("features.projects.4dd92c49");
 /** A1 阈值（1k 语料、groupBy=priority、20 次采样取 p95）。 */
 export const PROJECT_PANEL_P95_BUDGET_MS = 500;
 /** A6 阈值（0 任务项目单次聚合）。 */
@@ -73,6 +74,30 @@ export interface ProjectPanelCode {
   raw: unknown;
 }
 
+/** P2：项目进度/健康度（纯函数，不读时钟；`today` 缺省则不算逾期）。 */
+export interface ProjectHealth {
+  total: number;
+  open: number;
+  done: number;
+  overdue: number;
+  /** 0…100（四舍五入）；0 任务 = 0。 */
+  progress: number;
+  status: "empty" | "done" | "at-risk" | "on-track";
+}
+
+export function projectHealth(rows: readonly ProjectPanelRow[], today = ""): ProjectHealth {
+  const total = rows.length;
+  const done = rows.filter((row) => CLOSED_STATUS.has(row.status)).length;
+  const open = total - done;
+  const overdue = today.length === 0
+    ? 0
+    : rows.filter((row) => !CLOSED_STATUS.has(row.status) && row.dueValid && row.due.length > 0 && row.due < today).length;
+  const progress = total === 0 ? 0 : Math.round((done / total) * 100);
+  const status: ProjectHealth["status"] =
+    total === 0 ? "empty" : done === total ? "done" : overdue > 0 ? "at-risk" : "on-track";
+  return { total, open, done, overdue, progress, status };
+}
+
 export interface ProjectPanelModel {
   project: string;
   projectPath: string | null;
@@ -87,6 +112,8 @@ export interface ProjectPanelModel {
   rows: ProjectPanelRow[];
   codes: ProjectPanelCode[];
   invalidCount: number;
+  /** P2：项目进度/健康度（含已关闭任务）。 */
+  health: ProjectHealth;
   /** 0 行（0 任务或全部已关闭）。 */
   empty: boolean;
   emptyText: string;
@@ -109,6 +136,8 @@ export interface ProjectPanelOptions {
   project: string;
   groupBy?: ProjectPanelGroupBy;
   limit?: number;
+  /** P2：`YYYY-MM-DD`，用于逾期计数；缺省不算逾期（聚合可缓存）。 */
+  today?: string;
 }
 
 /** 索引 epoch：重建/增量事件/文件数任一变化即失效（`sunlight:index-updated` 的等价纯函数）。 */
@@ -266,6 +295,8 @@ export function aggregateProjectPanel(index: VaultIndex, options: ProjectPanelOp
   const records = projectRecords(index);
   const record = records.get(projectKey(project));
   const allRows = record === undefined ? [] : projectTaskRows(index, record.name, false);
+  const everything = record === undefined ? [] : projectTaskRows(index, record.name, true);
+  const health = projectHealth(everything, options.today ?? "");
   const returnedRows = allRows.slice(0, limit);
   const groups = groupCounts(returnedRows);
   const codes: ProjectPanelCode[] = [];
@@ -288,6 +319,7 @@ export function aggregateProjectPanel(index: VaultIndex, options: ProjectPanelOp
     rows: returnedRows,
     codes,
     invalidCount: allRows.filter((row) => row.invalid).length,
+    health,
     empty: returnedRows.length === 0,
     emptyText: emptyTextFor(record?.name ?? project, record !== undefined),
     ms: Date.now() - startedAt,
@@ -308,7 +340,8 @@ export class ProjectPanelAggregator {
   aggregate(index: VaultIndex, options: ProjectPanelOptions): ProjectPanelModel {
     const startedAt = Date.now();
     const groupBy = options.groupBy ?? PROJECT_PANEL_GROUP_BY;
-    const key = `${indexEpoch(index)}|${groupBy}`;
+    // 审计 p2 low：健康度含 `today`（逾期计数），缓存键必须带上它，跨天不能命中昨天的结果。
+    const key = `${indexEpoch(index)}|${groupBy}|${options.today ?? ""}`;
     let byProject = this.cache.get(key);
     if (byProject === undefined) {
       byProject = new Map<string, ProjectPanelModel>();
@@ -410,6 +443,13 @@ function viewportOf(): { width: number; height: number } {
     return { width: window.innerWidth, height: window.innerHeight };
   }
   return { width: 0, height: 0 };
+}
+
+/** 本地日期 `YYYY-MM-DD`（健康度的逾期计数口径；只在视图聚合时读一次）。 */
+function todayIso(): string {
+  const now = new Date();
+  const pad = (value: number): string => String(value).padStart(2, "0");
+  return `${now.getFullYear()}-${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
 }
 
 export class ProjectPanelView extends ItemView {
@@ -564,7 +604,7 @@ export class ProjectPanelView extends ItemView {
     // 复用同一个索引实例：每次 rebuild() 都会让 rebuildCount/events 变化 → epoch 递增，
     // 既有记忆化不会把「写后的旧快照」留在面板上。
     this.index.rebuild();
-    this.model = this.aggregator.aggregate(this.index, { project: project.name });
+    this.model = this.aggregator.aggregate(this.index, { project: project.name, today: todayIso() });
     this.renderCurrent();
   }
 

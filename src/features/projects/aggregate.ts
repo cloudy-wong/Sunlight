@@ -12,6 +12,7 @@
  * 复杂度 O(|S| + k log k)；项目反查表按索引签名缓存，避免每次调用重建（D8-07 的修法）。
  */
 import type { VaultIndex } from "../../core/index/vault-index";
+import { t } from "../../core/i18n/index";
 import {
   PROJECT_PRIORITY_VALUES,
   PROJECT_REQUIRED_FIELD_COUNT,
@@ -208,7 +209,7 @@ function buildGroups(rows: TodoRow[], groupBy: TodoGroupBy): TodoGroup[] {
     if (row.invalid) {
       continue;
     }
-    const key = row.due === "" ? "（无截止）" : row.due;
+    const key = row.due === "" ? t("features.projects.32bafaab") : row.due;
     counts.set(key, (counts.get(key) ?? 0) + 1);
   }
   return [...counts.entries()]

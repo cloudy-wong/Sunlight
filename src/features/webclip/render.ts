@@ -17,7 +17,7 @@
  */
 
 import { toIsoTimestamp } from "../../core/event-bus/bus";
-import { resolveTitleFallback } from "./generic-selectors";
+import { resolveBodyFallback, resolveTitleFallback } from "./generic-selectors";
 import {
   buildClipFrontmatter,
   isHttpUrl,
@@ -177,11 +177,15 @@ export function resolveSelector(doc: ClipDomDocument, expression: string, pageUr
 }
 
 function fallbackBody(doc: ClipDomDocument, excerptSelector: string): string {
-  if (excerptSelector.length === 0) {
-    return "";
+  if (excerptSelector.length > 0) {
+    const node = doc.querySelector(excerptSelector);
+    const text = node === null ? "" : normalizeClipText(node.textContent ?? "");
+    if (text.length > 0) {
+      return text;
+    }
   }
-  const node = doc.querySelector(excerptSelector);
-  return node === null ? "" : normalizeClipText(node.textContent ?? "");
+  // P1b：通用模板没有 body/excerpt 选择器时不能返回空正文 —— 走语义容器回退。
+  return resolveBodyFallback(doc);
 }
 
 /**
@@ -327,11 +331,11 @@ export interface ClipRenderHost {
 }
 
 const SECTION_LABELS: Record<ClipSection, string> = {
-  title: t("features.webclip.748d7dc7"),
-  byline: t("features.webclip.f0e243fa"),
-  excerpt: "摘要",
-  body: "正文",
-  source: "来源",
+  title: "features.webclip.748d7dc7",
+  byline: "features.webclip.f0e243fa",
+  excerpt: "features.webclip.46d4c1b4",
+  body: "features.webclip.a0d95bc3",
+  source: "features.webclip.c63f79e6",
 };
 
 /**
@@ -348,7 +352,7 @@ export function renderClipView(model: ClipParseResult, host: ClipRenderHost): Cl
       cls: `sl-clip-block sl-clip-block-${block.section}`,
       attr: { "data-clip-block": block.section },
     });
-    blockEl.createEl("div", { cls: "sl-clip-block-label", text: SECTION_LABELS[block.section] });
+    blockEl.createEl("div", { cls: "sl-clip-block-label", text: t(SECTION_LABELS[block.section]) });
     if (block.section === "excerpt") {
       blockEl.createEl("blockquote", { cls: "sl-clip-quote", text: block.text });
       continue;

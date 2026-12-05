@@ -22,6 +22,7 @@
  *    `UNTIL` 到点返回 `null`（C-07 `T-05`）。
  */
 import { addDays, formatIsoDate, parseIsoDate, weekdayOf, type IsoDate } from "./dates";
+import { t } from "../i18n/index";
 
 export type RruleFreq = "DAILY" | "WEEKLY" | "MONTHLY" | "YEARLY";
 
@@ -71,16 +72,17 @@ const BYDAY_RE = /^(1|2|3|4|5|-1)?(MO|TU|WE|TH|FR|SA|SU)$/;
 const INTEGER_RE = /^[+-]?\d+$/;
 
 export const RR_MESSAGES: Record<RruleErrorCode, string> = {
-  RR001: "未知 FREQ 或未知 RRULE 部件",
-  RR002: "INTERVAL/COUNT 必须为正整数",
-  RR003: "RRULE 值非法",
-  RR004: "BYDAY 非法",
-  RR005: "推进候选超过 1000 次",
-  RR006: "repeat 为空（不重复）",
+  RR001: "core.time.57cd5660",
+  RR002: "core.time.8ed96350",
+  RR003: "core.time.71bb58bb",
+  RR004: "core.time.13366435",
+  RR005: "core.time.f7ebf001",
+  RR006: "core.time.51eefdfe",
 };
 
 function fail(code: RruleErrorCode, detail?: string): ParseRepeatResult {
-  return { ok: false, code, message: detail === undefined ? RR_MESSAGES[code] : `${RR_MESSAGES[code]}: ${detail}` };
+  const message = t(RR_MESSAGES[code]);
+  return { ok: false, code, message: detail === undefined ? message : `${message}: ${detail}` };
 }
 
 function parseInteger(raw: string): number | null {

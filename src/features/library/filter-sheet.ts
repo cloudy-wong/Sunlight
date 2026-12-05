@@ -22,18 +22,18 @@ export interface FilterState {
 
 export const MEDIA_KIND_OPTIONS = ["book", "film", "game", "paper", "report"] as const;
 export const MEDIA_KIND_LABELS: Readonly<Record<string, string>> = Object.freeze({
-  book: "图书",
-  film: "影视",
-  game: "游戏",
-  paper: "论文",
-  report: "报告",
+  book: "features.library.8a88070c",
+  film: "features.library.4c83e11c",
+  game: "features.library.2305ee3c",
+  paper: "features.library.236c3bdf",
+  report: "features.library.93e6f95f",
 });
 export const STATUS_OPTIONS = ["backlog", "reading", "done", "dropped"] as const;
 export const STATUS_LABELS: Readonly<Record<string, string>> = Object.freeze({
-  backlog: "待读",
-  reading: "在读",
-  done: "已读",
-  dropped: "搁置",
+  backlog: "features.library.4748fc39",
+  reading: "features.library.4359051d",
+  done: "features.library.642ec8b5",
+  dropped: "features.library.f5f7939e",
 });
 export const RATING_MIN_OPTIONS = [6, 8] as const;
 /** 卡面：面板高度 ≤400px（视口 60%）。`min()` 取两者较小值，避免 667×60%=400.2 越界。 */
@@ -54,7 +54,8 @@ export function mediaKindLabel(kind: string | undefined): string {
   if (kind === undefined || kind === "") {
     return "全部";
   }
-  return MEDIA_KIND_LABELS[kind] ?? kind;
+  const label = MEDIA_KIND_LABELS[kind];
+  return label === undefined ? kind : t(label);
 }
 
 /** 筛选 chip 文案：只显示已选条件，`media_kind=paper` → 「论文」。 */
@@ -64,7 +65,8 @@ export function filterChipLabel(state: FilterState): string {
     parts.push(mediaKindLabel(state.media_kind));
   }
   if (state.status !== undefined && state.status !== "") {
-    parts.push(STATUS_LABELS[state.status] ?? state.status);
+    const label = STATUS_LABELS[state.status];
+    parts.push(label === undefined ? state.status : t(label));
   }
   if (typeof state.rating_min === "number" && Number.isFinite(state.rating_min)) {
     parts.push(`≥${state.rating_min}`);
@@ -248,7 +250,8 @@ export function buildFilterSheet(initial: FilterState, options: FilterSheetOptio
   allStatus.setAttribute("data-filter-status", "all");
   statusButtons.push(allStatus);
   for (const status of STATUS_OPTIONS) {
-    const button = statusRow.createEl("button", { cls: "sl-filter-option touch-target", text: STATUS_LABELS[status] ?? status });
+    const label = STATUS_LABELS[status];
+    const button = statusRow.createEl("button", { cls: "sl-filter-option touch-target", text: label === undefined ? status : t(label) });
     button.setAttribute("data-filter-status", status);
     statusButtons.push(button);
   }

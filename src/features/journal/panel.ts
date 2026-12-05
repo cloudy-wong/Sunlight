@@ -9,6 +9,7 @@
  */
 
 import type { JournalFieldKey } from "./fields";
+import { t } from "../../core/i18n/index";
 
 /** Obsidian 对 `HTMLElement` 的 DOM 增强子集；真实 `HTMLElement` 结构上可直接传入。 */
 export interface PanelElement {
@@ -36,13 +37,13 @@ export interface JournalRow {
 
 /** `C-01` §2 七个字段的中文行名（顺序与 `JOURNAL_REQUIRED_FIELDS` 一致）。 */
 export const JOURNAL_FIELD_LABELS: Record<JournalFieldKey, string> = {
-  type: "类型",
-  date: "日期",
-  weather: "天气",
-  sleep_hours: "睡眠（小时）",
-  exercise_min: "运动（分钟）",
-  mood: "心情（1–5）",
-  schemaVersion: "字段版本",
+  type: "features.journal.e4e46c72",
+  date: "features.journal.b6fed9af",
+  weather: "features.journal.6055fe4b",
+  sleep_hours: "features.journal.e6e01d20",
+  exercise_min: "features.journal.36382bbf",
+  mood: "features.journal.195d04a4",
+  schemaVersion: "features.journal.38c94cb2",
 };
 
 /** 值的展示口径：缺失 `—`、空串 `（空）`、数组 `N 项`（与 C-01 §1.4 三种空态一致）。 */
@@ -67,7 +68,7 @@ export function buildJournalRows(
   const invalid = new Set(dataInvalid);
   return (Object.keys(JOURNAL_FIELD_LABELS) as JournalFieldKey[]).map((key) => ({
     key,
-    label: JOURNAL_FIELD_LABELS[key],
+    label: t(JOURNAL_FIELD_LABELS[key]),
     value: formatJournalValue(fields[key]),
     invalid: invalid.has(key),
   }));

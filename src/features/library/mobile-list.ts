@@ -19,8 +19,11 @@ import { nextMutationId } from "../../core/mutation/mutation-id";
 import { formatRating, issueBadges, mediaKindGroup } from "./schema";
 import type { LibraryRow } from "./sort-filter";
 import { matchesFilterState, type FilterState } from "./filter-sheet";
+import { t } from "../../core/i18n/index";
 
 export const MOBILE_ROW_HEIGHT = 56;
+/** P1d：10k 全量 DOM 的修复 —— 超过该行数只挂窗口（±10 行缓冲 + 上下 spacer）。 */
+export const MOBILE_WINDOW_LIMIT = 120;
 export const TOUCH_TARGET_SIZE = 44;
 export const MOBILE_BREAKPOINT = 600;
 export const MOBILE_TITLE_CLAMP = 2;
@@ -29,7 +32,7 @@ export const RATING_STEP = 2;
 export const RATING_MAX = 10;
 export const COVER_CACHE_PREFIX = "library-cover:";
 export const COVER_OFFLINE_CODE = "E_COVER_OFFLINE";
-export const MOBILE_EMPTY_TEXT = "没有匹配的收藏";
+export const MOBILE_EMPTY_TEXT = t("features.library.7bee27f2");
 export const MOBILE_EMPTY_CODE = "FILTER_EMPTY";
 
 /** 本地封面缓存（`window.localStorage` 满足该形状；单测传 Map 替身）。 */
@@ -71,6 +74,11 @@ export function clampRating(value: number): number {
 /** 星标点击后的下一个评分：4 → 6（A5 的 4→6 口径），已到 10 则保持 10。 */
 export function nextRating(rating: number): number {
   return Math.min(RATING_MAX, clampRating(rating) + RATING_STEP);
+}
+
+/** P1d：反向步进（右键/减分）—— 4 → 2，已到 0 保持 0。 */
+export function previousRating(rating: number): number {
+  return Math.max(0, clampRating(rating) - RATING_STEP);
 }
 
 /** 封面缓存键（卡面逐字：`library-cover:` 前缀）。 */
@@ -241,6 +249,10 @@ export interface MobileListState {
   readonly networkEnabled?: boolean;
   readonly coverStore?: CoverStore | null;
   readonly onRate?: (path: string, next: number) => void;
+  /** P1d：移动端虚拟窗口输入（视口高 / 滚动位置）；缺省按 600px 视口全量判定。 */
+  readonly viewportH?: number;
+  readonly scrollTop?: number;
+  readonly windowLimit?: number;
 }
 
 export interface MobileListStats {
@@ -248,6 +260,24 @@ export interface MobileListStats {
   covers: CoverStats;
   rateButtons: number;
   empty: boolean;
+  /** P1d：窗口化后的总数与窗口边界（证据用）。 */
+  total?: number;
+  windowStart?: number;
+  windowEnd?: number;
+}
+
+/** 审计 p1d F2：移动端统计必须用真实 total/window 边界，不能把窗口行数当总数。 */
+export function mobileWindowBounds(
+  stats: MobileListStats | null,
+  fallbackTotal: number,
+): { total: number; windowStart: number; windowEnd: number; totalHeight: number } {
+  const total = stats?.total ?? fallbackTotal;
+  return {
+    total,
+    windowStart: stats?.windowStart ?? 0,
+    windowEnd: stats?.windowEnd ?? total,
+    totalHeight: total * MOBILE_ROW_HEIGHT,
+  };
 }
 
 function createRoot(): HTMLElement {
@@ -290,10 +320,29 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     empty.setAttribute("data-empty", MOBILE_EMPTY_CODE);
     empty.style.padding = "16px 8px";
     empty.style.textAlign = "center";
-    return { rows: 0, covers: coverLoader.stats(), rateButtons: 0, empty: true };
+    return { rows: 0, covers: coverLoader.stats(), rateButtons: 0, empty: true, total: 0, windowStart: 0, windowEnd: 0 };
   }
 
-  for (const model of models) {
+  // P1d：>120 行只渲染窗口；spacer 撑出总高度，滚动时由视图重渲染窗口。
+  const total = models.length;
+  const limit = state.windowLimit ?? MOBILE_WINDOW_LIMIT;
+  let windowStart = 0;
+  let windowEnd = total;
+  if (total > limit) {
+    const viewport = state.viewportH ?? 600;
+    const scroll = Math.max(0, state.scrollTop ?? 0);
+    const visible = Math.ceil(viewport / MOBILE_ROW_HEIGHT);
+    const windowSize = Math.min(total, Math.max(visible + 40, limit));
+    windowStart = Math.min(Math.max(0, Math.floor(scroll / MOBILE_ROW_HEIGHT) - 10), Math.max(0, total - windowSize));
+    windowEnd = Math.min(total, windowStart + windowSize);
+    if (windowStart > 0) {
+      const spacerTop = root.createDiv({ cls: "sl-library-spacer sl-library-spacer-top" });
+      spacerTop.style.height = `${windowStart * MOBILE_ROW_HEIGHT}px`;
+      spacerTop.style.flex = "0 0 auto";
+    }
+  }
+
+  for (const model of models.slice(windowStart, windowEnd)) {
     const rowEl = root.createDiv({ cls: "sl-library-row" });
     rowEl.setAttribute("data-row", String(model.dataRow));
     rowEl.setAttribute("data-path", model.path);
@@ -362,8 +411,27 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     star.addEventListener("click", () => {
       state.onRate?.(model.path, model.nextRatingValue);
     });
+    // P1d：右键/长按等价操作 = −2（不再只能 +2）。
+    star.addEventListener("contextmenu", (event: Event) => {
+      event.preventDefault();
+      state.onRate?.(model.path, previousRating(model.rating));
+    });
     rateButtons += 1;
   }
 
-  return { rows: models.length, covers: coverLoader.stats(), rateButtons, empty: false };
+  if (windowEnd < total) {
+    const spacerBottom = root.createDiv({ cls: "sl-library-spacer sl-library-spacer-bottom" });
+    spacerBottom.style.height = `${(total - windowEnd) * MOBILE_ROW_HEIGHT}px`;
+    spacerBottom.style.flex = "0 0 auto";
+  }
+
+  return {
+    rows: windowEnd - windowStart,
+    covers: coverLoader.stats(),
+    rateButtons,
+    empty: false,
+    total,
+    windowStart,
+    windowEnd,
+  };
 }

@@ -21,8 +21,7 @@ import { t } from "../../core/i18n/index";
 /** 卡片与 `ADR-05` 的延后编号：直连本体延后，开关可见但默认关。 */
 export const OURA_OAUTH_DEFERRED = "DEFERRED-07" as const;
 /** 二次确认文案（证据逐字引用）。 */
-export const OURA_CONFIRM_TEXT =
-  "开启 Oura 直连会把健康数据发往 api.ouraring.com；需要二次确认，并写入 DECISIONS.md 留痕。";
+export const OURA_CONFIRM_TEXT = t("features.life-os.84d0fe95");
 
 export type OuraDirectCode =
   | "OURA-NET-OFF"

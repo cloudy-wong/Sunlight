@@ -25,7 +25,7 @@ import { t } from "../../core/i18n/index";
 
 export const SLIDES_VIEW_TYPE = "sunlight-slides";
 export const SLIDES_COMMAND_ID = "open-slides";
-export const SLIDES_COMMAND_NAME = "打开幻灯片";
+export const SLIDES_COMMAND_NAME = t("features.docs.e1325b8b");
 /** 同时挂载的页数上界（卡面 A2：`[data-slide]` ≤3）。 */
 export const SLIDES_MAX_MOUNTED = 3 as const;
 /** 触控轻扫判据：位移 ≥44px、时长 <300ms（长按不翻页）。 */
@@ -35,7 +35,7 @@ export const SLIDES_LONG_PRESS_MS = 300 as const;
 export const SLIDE_PARAGRAPH_LIMIT = 40 as const;
 /** 空闲预热单帧预算（8ms）。 */
 export const SLIDE_IDLE_BUDGET_MS = 8 as const;
-export const SLIDES_EMPTY_TEXT = "0 页";
+export const SLIDES_EMPTY_TEXT = t("features.docs.007ace05");
 
 /* ------------------------------------------------------------------------- */
 /* 视图状态（纯函数）                                                         */

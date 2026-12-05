@@ -11,11 +11,12 @@
  * 纯函数、零 I/O、零 `obsidian` import：日记链接数由视图从 `resolvedLinks` 统计后传入。
  */
 import { CRM_DEFAULT_CADENCE_DAYS, clampCadenceDays } from "./client-schema";
+import { t } from "../../core/i18n/index";
 
 /** 状态码（证据字段；不是错误码——无链接不是错误）。 */
 export const MISSING_LINK_STATE = "never-contacted" as const;
 /** 列表文案（卡面逐字）。 */
-export const MISSING_LINK_LABEL = "从未联系";
+export const MISSING_LINK_LABEL = t("features.crm.d28f1c3b");
 /** 结构性保证：缺失链接**永不触发写回**。 */
 export const MISSING_LINK_WRITE_BACK = false;
 

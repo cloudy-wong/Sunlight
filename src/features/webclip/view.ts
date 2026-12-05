@@ -48,7 +48,7 @@ import { t } from "../../core/i18n/index";
 
 export const WEB_CLIP_VIEW_TYPE = "sunlight-webclip";
 export const WEB_CLIP_OPEN_COMMAND_ID = "open-webclip";
-export const WEB_CLIP_OPEN_COMMAND_NAME = "打开剪藏";
+export const WEB_CLIP_OPEN_COMMAND_NAME = t("features.webclip.da22ccb6");
 export const WEB_CLIP_ICON = "scissors";
 export const CLIP_TOUCH_TARGET_PX = 44;
 

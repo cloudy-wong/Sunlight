@@ -71,7 +71,7 @@ import { t } from "../../core/i18n/index";
 
 export const FOLLOWUP_VIEW_TYPE = "sunlight-followup";
 export const FOLLOWUP_COMMAND_ID = "open-followup";
-export const FOLLOWUP_COMMAND_NAME = "该联系谁";
+export const FOLLOWUP_COMMAND_NAME = t("features.crm.291714b2");
 /** C-02 §3：视图状态版本（唯一合法值）。 */
 export const FOLLOWUP_VIEW_SCHEMA_VERSION = 1 as const;
 
@@ -636,7 +636,7 @@ export class FollowupView extends ItemView {
     });
     if (this.summaryEl !== null) {
       const list = this.list;
-      const suffix = mode === "mobile" ? " · 单列" : "";
+      const suffix = mode === "mobile" ? t("features.crm.6fead5fb") : "";
       this.summaryEl.setText(
         t("features.crm.df27820d", { v0: FOLLOWUP_COMMAND_NAME, v1: list.due_count, v2: FOLLOWUP_NEVER_LABEL, v3: list.never_count, v4: list.today, v5: suffix }),
       );

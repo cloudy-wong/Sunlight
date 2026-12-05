@@ -20,7 +20,7 @@ import { vaultBaseStore } from "./query-block-live";
 import { t } from "../../core/i18n/index";
 
 export const SUNLIGHT_BASES_VIEW_TYPE = "sunlight-bases";
-export const SUNLIGHT_BASES_VIEW_NAME = "Sunlight 查询视图";
+export const SUNLIGHT_BASES_VIEW_NAME = t("features.bases-query.2259f71e");
 
 /** 从 controller 里取当前 `.base` 文件（平台的 QueryController 类型未公开该字段）。 */
 function currentBaseFile(controller: QueryController): TFile | null {

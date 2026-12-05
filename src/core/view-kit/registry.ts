@@ -1,6 +1,7 @@
 // Sunlight · 视图注册表与打开动作（main.ts 保持 ≤120 行的装配层）
 import type { App, ItemView, WorkspaceLeaf } from "obsidian";
 import type { SunlightSettings } from "../settings/schema";
+import { planForSettings } from "../settings/gating";
 import { WORKBENCH_VIEW_TYPE, WorkbenchView, loadDeferredLeaf, writeOpenMetrics } from "./workbench";
 import { GANTT_COMMAND_ID, GANTT_VIEW_TYPE, GanttView, openGantt } from "../../features/tasks/gantt/gantt-view";
 import {
@@ -77,33 +78,45 @@ function sharedTaskBus(): EventBus {
  */
 export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
   (globalThis as Record<string, unknown>).__SL_SAME_SOURCE__ = () => exportSameSource(plugin.app);
-  plugin.addCommand?.({
-    id: GANTT_COMMAND_ID,
-    name: "打开甘特",
-    callback: () => void openGantt(plugin.app),
-  });
-  plugin.addCommand?.({
-    id: BOARD_COMMAND_ID,
-    name: "打开任务看板",
-    callback: () => void openTaskBoard(plugin.app),
-  });
-  plugin.addCommand?.({
-    id: PROJECT_PANEL_COMMAND_ID,
-    name: "打开项目面板",
-    callback: () => void openProjectPanel(plugin.app),
-  });
-  // P-33 证据入口：CDP 可在渲染进程里按项目名打开面板（不依赖当前活动笔记）。
-  (globalThis as Record<string, unknown>).__SL_PROJECT_PANEL__ = {
-    viewType: PROJECT_PANEL_VIEW_TYPE,
-    commandId: PROJECT_PANEL_COMMAND_ID,
-    open: (project?: string) => openProjectPanel(plugin.app, { project }),
-  };
+  // C-03 §4.4：甘特归 tasks，看板/项目面板归 projects；关闭时不注册视图与命令。
+  const plan = planForSettings(plugin.settings);
+  if (plan.tasks) {
+    plugin.addCommand?.({
+      id: GANTT_COMMAND_ID,
+      name: "打开甘特",
+      callback: () => void openGantt(plugin.app),
+    });
+  }
+  if (plan.projects) {
+    plugin.addCommand?.({
+      id: BOARD_COMMAND_ID,
+      name: "打开任务看板",
+      callback: () => void openTaskBoard(plugin.app),
+    });
+    plugin.addCommand?.({
+      id: PROJECT_PANEL_COMMAND_ID,
+      name: "打开项目面板",
+      callback: () => void openProjectPanel(plugin.app),
+    });
+    // P-33 证据入口：CDP 可在渲染进程里按项目名打开面板（不依赖当前活动笔记）。
+    (globalThis as Record<string, unknown>).__SL_PROJECT_PANEL__ = {
+      viewType: PROJECT_PANEL_VIEW_TYPE,
+      commandId: PROJECT_PANEL_COMMAND_ID,
+      open: (project?: string) => openProjectPanel(plugin.app, { project }),
+    };
+  }
   const registrations: ViewRegistration[] = [
     { type: WORKBENCH_VIEW_TYPE, create: (leaf) => new WorkbenchView(leaf, plugin) },
-    { type: GANTT_VIEW_TYPE, create: (leaf) => new GanttView(leaf, { app: plugin.app, settings: plugin.settings }) },
-    { type: BOARD_VIEW_TYPE, create: (leaf) => new BoardView(leaf, { app: plugin.app, settings: plugin.settings }, sharedTaskBus()) },
-    { type: PROJECT_PANEL_VIEW_TYPE, create: (leaf) => new ProjectPanelView(leaf, { app: plugin.app, bus: sharedTaskBus() }) },
   ];
+  if (plan.tasks) {
+    registrations.push({ type: GANTT_VIEW_TYPE, create: (leaf) => new GanttView(leaf, { app: plugin.app, settings: plugin.settings }) });
+  }
+  if (plan.projects) {
+    registrations.push(
+      { type: BOARD_VIEW_TYPE, create: (leaf) => new BoardView(leaf, { app: plugin.app, settings: plugin.settings }, sharedTaskBus()) },
+      { type: PROJECT_PANEL_VIEW_TYPE, create: (leaf) => new ProjectPanelView(leaf, { app: plugin.app, bus: sharedTaskBus() }) },
+    );
+  }
   // P-47 装配：`flags.docs=true` 才注册 `sunlight-doc` 视图 + `sunlight:open-doc` 命令；
   // 判定与设置页 docs 段、命令注册共用 `docsEnabled()`（C-03 §4.4 三处同时移除）。
   attachDocs({

@@ -17,6 +17,8 @@ export type BoardGroupBy = "status" | "priority" | "area";
 
 export const BOARD_GROUP_BY_VALUES: readonly BoardGroupBy[] = ["status", "priority", "area"];
 
+import { t } from "../../../core/i18n/index";
+
 /** C-01 §2：status 五值，看板列固定序。 */
 export const BOARD_STATUS_ORDER = ["todo", "doing", "blocked", "done", "cancelled"] as const;
 
@@ -24,7 +26,7 @@ export const BOARD_STATUS_ORDER = ["todo", "doing", "blocked", "done", "cancelle
 export const BOARD_PRIORITY_ORDER = ["P0", "P1", "P2", "P3"] as const;
 
 export const UNGROUPED_COLUMN_KEY = "__ungrouped__";
-export const UNGROUPED_COLUMN_LABEL = "未分组";
+export const UNGROUPED_COLUMN_LABEL = t("features.projects.8de957a7");
 
 /** A2 的列头期望是 `todo|doing|blocked|done`：cancelled 默认隐藏，卡片进未分组。 */
 export const DEFAULT_BOARD_HIDDEN_COLUMNS: readonly string[] = ["cancelled"];

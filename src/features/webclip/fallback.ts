@@ -128,18 +128,9 @@ async function runImport(
   const template = templateById(siteTemplate) ?? DEFAULT_CLIP_TEMPLATE;
   const now = deps.now();
 
-  // 边界表第 1 行：剪贴板只有 URL、没有正文 → 不抓页、直接 degraded，正文只写来源链接。
-  const emptyClipboard = source === "clipboard" && text.trim().length === 0;
-  const fetched = emptyClipboard
-    ? {
-        ok: false as const,
-        code: "CLIP-OFFLINE" as const,
-        attempts: 0,
-        blocked_by_privacy: false,
-        elapsed_ms: 0,
-        reason: "clipboard-empty-body",
-      }
-    : await fetchPage(url, deps);
+  // P1b：剪贴板只有 URL、没有正文时也抓页（旧 P-61 边界表第 1 行「不抓页」已按 v1.1 工单改道）；
+  // 是否真的出网仍由 fetchPage 按 privacy.networkEnabled 门控，关闭时照旧 degraded。
+  const fetched = await fetchPage(url, deps);
 
   let captureStatus: ClipCaptureStatus;
   let title: string;

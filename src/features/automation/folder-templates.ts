@@ -9,6 +9,7 @@
 import type { App, EventRef } from "obsidian";
 import { toIsoTimestamp } from "../../core/event-bus/bus";
 import { nextMutationId } from "../../core/mutation/mutation-id";
+import { t } from "../../core/i18n/index";
 import {
   dedupeState,
   makeAutomationId,
@@ -720,8 +721,9 @@ export function createFolderTemplateEngine(deps: FolderTemplateEngineDeps): Fold
     }
 
     // 首次 create 时若用户已经输入内容，不覆盖（被否方案①的替代保护）；
-    // rename 视为新建、跨天重放按契约允许再套 1 次，都不走这条保护。
-    const guardContent = trigger === "create" && state !== "cross-day";
+    // rename 进规则文件夹同样走这条保护（用户可能先写正文再移动）；
+    // 跨天重放按契约允许再套 1 次，不走保护。
+    const guardContent = trigger === "rename" || (trigger === "create" && state !== "cross-day");
     if (guardContent && beforeText.trim().length > 0) {
       return skipOutcome(path, "non-empty");
     }
@@ -764,7 +766,7 @@ export function createFolderTemplateEngine(deps: FolderTemplateEngineDeps): Fold
     } catch (error) {
       persisted = false;
       stats.warnings += 1;
-      status(`lastApplied 未落盘：${String(error)}`);
+      status(t("features.automation.e042b4e6", { v0: String(error) }));
     }
 
     stats.writes += 1;
@@ -852,7 +854,7 @@ export function createFolderTemplateEngine(deps: FolderTemplateEngineDeps): Fold
     },
     recordFailure(error: unknown): void {
       stats.errors += 1;
-      status(`自动化回调失败：${String(error)}`);
+      status(t("features.automation.e8aaa596", { v0: String(error) }));
       log({
         name: FOLDER_TEMPLATE_SKIP_EVENT,
         mutationId: nextMutationId(),

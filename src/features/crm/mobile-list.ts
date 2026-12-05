@@ -23,8 +23,8 @@ export const FOLLOWUP_MOBILE_BREAKPOINT = 600;
 /** 按钮组占位宽度：两枚 `flex:1` 按钮 + 6px gap（375px 下信息区仍有 ≥200px）。 */
 export const FOLLOWUP_BUTTON_GROUP_WIDTH = 132;
 /** 两个按钮的文案（卡面逐字）。 */
-export const FOLLOWUP_BUTTON_CONTACT = "已联系";
-export const FOLLOWUP_BUTTON_NOT_CONTACT = "不是联系";
+export const FOLLOWUP_BUTTON_CONTACT = t("features.crm.6f0de14f");
+export const FOLLOWUP_BUTTON_NOT_CONTACT = t("features.crm.0ec8de36");
 /** 空态码（证据用）。 */
 export const FOLLOWUP_EMPTY_CODE = "ALL_CONTACTED";
 export const FOLLOWUP_EMPTY_NEVER_CODE = "NO_CLIENTS";

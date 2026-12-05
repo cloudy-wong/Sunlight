@@ -73,6 +73,11 @@ export interface ImportBatchOptions {
   index?: { rebuild: () => unknown };
   /** 导入笔记的 `capture_status`（URL 列表导入默认 `ok`）。 */
   captureStatus?: CaptureStatus;
+  /**
+   * 逐条 URL 抓取器（生产注入 `captureFromUri`）：给定后不再写「只含 URL」的笔记，
+   * 由抓取器负责正文/去重/信封；返回值用于汇总。
+   */
+  urlCapture?: (url: string) => Promise<{ ok: boolean; path?: string; deduped?: boolean }>;
 }
 
 export interface VaultHost {
@@ -135,6 +140,46 @@ export async function writeParsedClipboard(
   const folder = (options.folder ?? IMPORT_DEFAULT_FOLDER).replace(/\/+$/, "") || IMPORT_DEFAULT_FOLDER;
   const chunk = clampChunk(options.chunk);
   const captureStatus: CaptureStatus = options.captureStatus ?? "ok";
+
+  // P1a：装配层注入 URL 抓取器（生产 = `captureFromUri`）时，逐条抓页落正文；
+  // 不注入则保持历史行为（只写 URL 笔记），旧单测/离线路径不变。
+  if (options.urlCapture !== undefined) {
+    const paths: string[] = [];
+    let newlyWritten = 0;
+    let deduped = 0;
+    const captureFailed: string[] = [];
+    for (const entry of parsed.entries) {
+      const result = await options.urlCapture(entry.url);
+      if (!result.ok) {
+        captureFailed.push(entry.url);
+        continue;
+      }
+      if (result.path !== undefined) {
+        paths.push(result.path);
+      }
+      if (result.deduped === true) {
+        deduped += 1;
+      } else {
+        newlyWritten += 1;
+      }
+    }
+    const skipped = [
+      ...parsed.skipped.map((item) => ({ url: item.url, code: CAP_BAD_URL, line: item.line, reason: item.reason })),
+      ...captureFailed.map((url) => ({ url, code: CAP_BAD_URL, line: 0, reason: "capture-failed" })),
+    ];
+    return {
+      imported: newlyWritten + deduped,
+      newlyWritten,
+      deduped,
+      skipped,
+      batches: 0,
+      envelopes: newlyWritten,
+      mutationIds: [],
+      paths,
+      ms: Math.round((clock() - startedAt) * 1000) / 1000,
+      rebuilds: 0,
+    };
+  }
 
   const existing = await loadExistingKeys(vault, folder);
   const reserved = new Set<string>();

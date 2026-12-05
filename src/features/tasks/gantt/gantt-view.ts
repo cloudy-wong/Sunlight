@@ -640,12 +640,12 @@ export class GanttView extends ItemView {
     if (model.cycle !== null) {
       // A6：顶部 DEPS-CYCLE，条按原 start 画，视图继续渲染。
       banner.dataset["ganttDepsCycle"] = "1";
-      banner.setText(`DEPS-CYCLE ${model.cycle.cycle.join(" → ")}（条按原 start 画，未顺延）`);
+      banner.setText(t("features.tasks.afd73999", { v0: model.cycle.cycle.join(" → ") }));
       banner.style.color = "var(--text-error, #d33)";
       banner.setAttr("role", "alert");
       return;
     }
-    const parts = [`${model.bars.length} 条`];
+    const parts = [t("features.tasks.0b28b296", { v0: model.bars.length })];
     if (model.missingDeps > 0) {
       parts.push(`DEP-MISSING ${model.missingDeps}`);
     }
@@ -658,7 +658,7 @@ export class GanttView extends ItemView {
     if (model.shifts.size > 0) {
       const shifted = [...model.shifts.values()].filter((item) => item.shifted).length;
       const blocked = [...model.shifts.values()].filter((item) => item.blocked).length;
-      parts.push(`顺延 ${shifted}`, `阻塞 ${blocked}`);
+      parts.push(t("features.tasks.1c37522c", { v0: shifted }), t("features.tasks.e3e8be03", { v0: blocked }));
     }
     banner.setText(parts.join(" · "));
     banner.style.color = "var(--text-muted, #888)";

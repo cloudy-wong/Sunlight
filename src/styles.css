@@ -1232,6 +1232,86 @@ body.theme-dark {
   }
 }
 
+/* v1.1 · 「添加 PDF 批注」Modal：选区预览 + 4 色按钮（44px 命中区）+ 保存/取消。
+   颜色按钮不用内联 style，按 data-color 着色，证据脚本只认 data-color/data-selected。 */
+.sl-pdf-annotation-modal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sl-pdf-annotation-quote {
+  padding: 8px 10px;
+  border-left: 3px solid var(--text-accent);
+  border-radius: 4px;
+  background: var(--background-secondary);
+}
+
+.sl-pdf-annotation-quote-label {
+  font-size: 11px;
+  color: var(--text-muted);
+}
+
+.sl-pdf-annotation-quote-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.sl-pdf-annotation-page {
+  font-size: 12px;
+  color: var(--text-muted);
+}
+
+.sl-pdf-annotation-colors {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.sl-pdf-annotation-colors-label {
+  color: var(--text-muted);
+}
+
+.sl-pdf-annotation-color {
+  min-width: 44px;
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--background-modifier-border);
+  border-radius: 999px;
+  color: #1f1f1f;
+}
+
+.sl-pdf-annotation-color[data-color="ffff00"] {
+  background: #ffff00;
+}
+
+.sl-pdf-annotation-color[data-color="a8e6cf"] {
+  background: #a8e6cf;
+}
+
+.sl-pdf-annotation-color[data-color="a8c7fa"] {
+  background: #a8c7fa;
+}
+
+.sl-pdf-annotation-color[data-color="ffb3ba"] {
+  background: #ffb3ba;
+}
+
+.sl-pdf-annotation-color[data-selected="true"] {
+  box-shadow: 0 0 0 2px var(--text-accent);
+}
+
+.sl-pdf-annotation-actions {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+.sl-pdf-annotation-actions button {
+  min-height: 44px;
+}
+
 /* P-71 · A3：焦点可见。Obsidian 核心 CSS 有 `:focus{outline:none}`，插件控件若不自己给指示
    就会「Tab 得到焦点但看不见」。这里只作用于 Sunlight 自己的视图容器，不碰 Obsidian 核心。
    同时覆盖 `:focus`：Chromium 对 `input[type=date]` 这类原生控件在键盘聚焦时不一定命中

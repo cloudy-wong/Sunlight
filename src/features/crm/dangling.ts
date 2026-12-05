@@ -12,11 +12,12 @@
  * `order_ids` 组装后传入，存在性由调用方注入（生产 = `metadataCache.getFirstLinkpathDest`）。
  */
 import { normalizeLinkPath, stripMarkdownExtension } from "./infer";
+import { t } from "../../core/i18n/index";
 
 /** 边界表第 5 行：列表只显示前 5 条（详情页看全部）。 */
 export const DANGLING_LIST_LIMIT = 5;
 /** 列表标记文案（人机交接②「标『引用已失效』但卡片还在算对」）。 */
-export const DANGLING_LABEL = "引用已失效";
+export const DANGLING_LABEL = t("features.crm.107527ee");
 /** 结构性保证（证据/审计可断言）：悬空判定不删卡、不清字段。 */
 export const DANGLING_DELETES_CARD = false;
 export const DANGLING_REMOVES_ORDER_IDS = false;

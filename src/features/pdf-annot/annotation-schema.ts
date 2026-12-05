@@ -307,7 +307,7 @@ export function annotationNote(fm: AnnotationFm, extra: Fm = {}, body = ""): str
 
 export const PDF_ANNOT_VIEW_TYPE = "sunlight-pdf-margin";
 export const PDF_ANNOT_COMMAND_ID = "sunlight:open-pdf-annotations";
-export const PDF_ANNOT_COMMAND_NAME = "打开 PDF 批注";
+export const PDF_ANNOT_COMMAND_NAME = t("features.pdf-annot.14ca4cef");
 
 export interface PdfAnnotFlagsHost {
   flags?: Record<string, boolean> | undefined;

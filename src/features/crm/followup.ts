@@ -11,12 +11,13 @@
  *  - 截断：默认 `FOLLOWUP_DEFAULT_LIMIT = 200` 行（C-02 §3 `pageSize` 默认值），超出记 `truncated: true`。
  */
 import { addDays, daysBetween, isValidIsoDate } from "../../core/time/dates";
+import { t } from "../../core/i18n/index";
 import { CRM_DEFAULT_CADENCE_DAYS, type LastContactSource } from "./client-schema";
 
 /** 「从未联系」分组标题（D8-03：空值单列，不排最前）。 */
-export const FOLLOWUP_NEVER_LABEL = "从未联系";
+export const FOLLOWUP_NEVER_LABEL = t("features.crm.d28f1c3b");
 /** A1 空态文案（卡面逐字）。 */
-export const FOLLOWUP_EMPTY_TEXT = "都联系过了";
+export const FOLLOWUP_EMPTY_TEXT = t("features.crm.9bc7bb4c");
 /** 列表截断上限（C-02 §3 pageSize 默认 200）。 */
 export const FOLLOWUP_DEFAULT_LIMIT = 200;
 /** A1「每条含 3 个字段」：上次联系 / 频率 / 超期天数。 */

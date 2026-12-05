@@ -23,12 +23,13 @@
  * `roundHalfUp`，与手工录入同一条归一规则）。
  */
 import { sha256Hex } from "../../core/hash/sha";
+import { t } from "../../core/i18n/index";
 import { roundHalfUp } from "./schema";
 
 /** 边界表第 2 行的唯一错误码。 */
 export const OURA_PARSE_ERROR = "E-OURA-PARSE" as const;
 /** 坏文件提示文案（逐字）。 */
-export const OURA_PARSE_HINT = "文件可能不完整" as const;
+export const OURA_PARSE_HINT = t("features.life-os.cd157ccb");
 /** 写进日记的 `source` 标记值（卡片动作序列第 3 步：`source: oura`）。 */
 export const OURA_SOURCE_TAG = "oura" as const;
 

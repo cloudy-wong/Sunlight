@@ -65,6 +65,11 @@ export interface CaptureDeps {
   state?: DedupeState;
   /** C-04 `sunlight:write` 信封（装配层接 event-bus；内核只负责发一份带 mutationId 的事件）。 */
   emit?: (event: CaptureWriteEvent) => void;
+  /**
+   * C-03 `capture.dedupeWindowDays`：只把窗口内（按 `captured_at`）的旧笔记当重复。
+   * 0 / 缺省 = 不做时间窗过滤（历史行为）；调用方传设置值。
+   */
+  dedupeWindowDays?: number;
 }
 
 /** C-04 §1 信封：一次 `vault.create` 恰好 1 条，`mutationId` 进程内唯一。 */
@@ -138,17 +143,40 @@ export function htmlToText(html: string): string {
     .trim();
 }
 
+/**
+ * `capture.dedupeWindowDays` 判定：`days <= 0` 不做时间窗过滤；解析失败/未来时间按「窗口内」处理，
+ * 避免坏时间戳让去重静默失效。
+ */
+export function isWithinDedupeWindow(capturedAt: string, now: Date, days: number): boolean {
+  if (days <= 0) {
+    return true;
+  }
+  const at = Date.parse(capturedAt);
+  if (Number.isNaN(at)) {
+    return true;
+  }
+  const age = now.getTime() - at;
+  return age < 0 || age <= days * 24 * 60 * 60 * 1000;
+}
+
 async function resolveState(deps: CaptureDeps): Promise<DedupeState> {
   if (deps.state !== undefined) {
     return deps.state;
   }
   const state = createDedupeState();
   const folder = deps.folder ?? DEFAULT_CAPTURE_FOLDER;
+  const windowDays = deps.dedupeWindowDays ?? 0;
+  const now = deps.now?.() ?? new Date();
   for (const path of deps.vault.listMarkdown(folder)) {
     try {
       const parsed = parseCaptureNote(await deps.vault.read(path));
       const frontmatter = parsed.frontmatter;
       if (frontmatter.type !== "source") {
+        continue;
+      }
+      // C-03 capture.dedupeWindowDays：窗口外的旧笔记不再算重复（可重新采集同一 URL）。
+      const capturedAt = typeof frontmatter.captured_at === "string" ? frontmatter.captured_at : "";
+      if (!isWithinDedupeWindow(capturedAt, now, windowDays)) {
         continue;
       }
       const url = typeof frontmatter.url === "string" ? frontmatter.url : "";

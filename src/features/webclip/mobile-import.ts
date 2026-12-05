@@ -34,7 +34,7 @@ export { CLIP_PROTOCOL_ACTION, CLIP_URI_BAD, parseClipboardText, parseUri } from
 export type { ClipUriFailure, ClipboardClip, ParseClipboardResult, ParseUriResult, ParsedClipUri } from "./parse";
 
 export const CLIP_COMMAND_ID = "clip-clipboard";
-export const CLIP_COMMAND_NAME = "剪藏剪贴板";
+export const CLIP_COMMAND_NAME = t("features.webclip.dc05d26d");
 export const CLIP_FLAG_OFF = "CLIP-FLAG-OFF" as const;
 
 export type { ClipUriCode };

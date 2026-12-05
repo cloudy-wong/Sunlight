@@ -30,7 +30,7 @@ import { t } from "../../core/i18n/index";
 
 /** 命令面板里显示为「Sunlight: 导入 Oura 导出」。 */
 export const OURA_IMPORT_COMMAND_ID = "import-oura";
-export const OURA_IMPORT_COMMAND_NAME = "导入 Oura 导出";
+export const OURA_IMPORT_COMMAND_NAME = t("features.life-os.33e9c1a9");
 /** 直连 ADR 的库内留痕文件（与仓库根 `DECISIONS.md` 的 ADR-17 同一份文本）。 */
 export const OURA_DECISION_NOTE = "DECISIONS.md";
 
@@ -266,7 +266,7 @@ class OuraImportModal extends Modal {
         this.statusEl.toggleClass("sl-oura-import-error", !result.ok);
       }
     } catch (error) {
-      const message = `Sunlight: 读取文件失败（${error instanceof Error ? error.message : String(error)}）`;
+      const message = t("features.life-os.b44fb69d", { v0: error instanceof Error ? error.message : String(error) });
       this.runtime.lastError = message;
       if (this.statusEl !== null) {
         this.statusEl.setText(message);

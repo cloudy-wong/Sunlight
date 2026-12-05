@@ -27,10 +27,10 @@ import { t } from "../../core/i18n/index";
 export const LIFEOS_VIEW_TYPE = "sunlight-lifeos";
 /** 命令面板里显示为「Sunlight: 打开 Life OS」。 */
 export const LIFEOS_COMMAND_ID = "open-lifeos";
-export const LIFEOS_COMMAND_NAME = "打开 Life OS";
+export const LIFEOS_COMMAND_NAME = t("features.life-os.5f42ef98");
 /** 命令面板里显示为「Sunlight: 记录睡眠」。 */
 export const LIFEOS_SLEEP_COMMAND_ID = "log-sleep";
-export const LIFEOS_SLEEP_COMMAND_NAME = "记录睡眠";
+export const LIFEOS_SLEEP_COMMAND_NAME = t("features.life-os.8ceb92fd");
 
 export type LifeOsWindowDays = 30 | 60 | 90;
 export type LifeOsMetric = TrendMetric;
@@ -74,9 +74,9 @@ export function serializeLifeOsViewState(state: LifeOsViewState): LifeOsViewStat
 }
 
 const METRIC_LABELS: Record<LifeOsMetric, string> = {
-  sleep_hours: "睡眠（小时）",
-  exercise_min: "运动（分钟）",
-  spend: "支出（元）",
+  sleep_hours: "features.life-os.e6e01d20",
+  exercise_min: "features.life-os.36382bbf",
+  spend: "features.life-os.165e724c",
 };
 
 const METRIC_COLORS: Record<LifeOsMetric, string> = {
@@ -273,7 +273,7 @@ export class LifeOsView extends ItemView {
       attr: { id: "sl-lifeos-metric", "data-control": "metric" },
     });
     for (const value of METRIC_VALUES) {
-      this.metricSelect.createEl("option", { text: METRIC_LABELS[value], attr: { value } });
+      this.metricSelect.createEl("option", { text: t(METRIC_LABELS[value]), attr: { value } });
     }
     this.metricSelect.value = this.state.metric;
     this.metricSelect.addEventListener("change", () => {
@@ -409,9 +409,13 @@ export class LifeOsView extends ItemView {
     if (this.statusEl !== null) {
       const summary = trend(this.state.metric, this.state.windowDays, today, recordsFor(this.state.metric)).summary;
       this.statusEl.setText(
-        `${METRIC_LABELS[this.state.metric]} · ${this.state.windowDays} 天 · 均值 ${
-          summary.avg === null ? "—" : summary.avg
-        } · 有值 ${summary.count} 天 · 缺 ${summary.missing} 天`,
+        t("features.life-os.d721ccc5", {
+          v0: t(METRIC_LABELS[this.state.metric]),
+          v1: this.state.windowDays,
+          v2: summary.avg === null ? "—" : summary.avg,
+          v3: summary.count,
+          v4: summary.missing,
+        }),
       );
     }
 
@@ -421,7 +425,8 @@ export class LifeOsView extends ItemView {
       const entry = legend.createDiv({ cls: "sl-lifeos-legend-item", attr: { "data-legend": item.metric } });
       const swatch = entry.createSpan({ cls: "sl-lifeos-swatch" });
       swatch.style.background = METRIC_COLORS[item.metric as LifeOsMetric] ?? "#6b7280";
-      entry.createSpan({ text: METRIC_LABELS[item.metric as LifeOsMetric] ?? item.metric });
+      const metricLabelKey = METRIC_LABELS[item.metric as LifeOsMetric] as string | undefined;
+      entry.createSpan({ text: metricLabelKey === undefined ? item.metric : t(metricLabelKey) });
     }
 
     this.renderTable(today, records.journal, records.ledger);

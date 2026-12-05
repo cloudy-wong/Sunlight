@@ -13,6 +13,8 @@ export interface EvalRow {
   path: string;
   frontmatter: Record<string, unknown> | null;
   fields: Record<string, unknown[]>;
+  /** `file.mtime`（epoch ms）；来源没有 mtime 时为 null（排序排最后）。 */
+  mtimeMs?: number | null;
 }
 
 export interface EvalStats {
@@ -130,8 +132,33 @@ function comparable(left: unknown, right: unknown, field: string): number | null
   return leftText < rightText ? -1 : 1;
 }
 
-function matchesPredicate(pred: PredNode, fields: Record<string, unknown[]>, nowMs: number): boolean {
-  const values = fields[pred.field] ?? [];
+/** `file.*` 的取值（谓词/排序共用）；未知 file 字段返回 null（parser 已挡，这里只兜底）。 */
+export function fileFieldValue(field: string, path: string, mtimeMs: number | null | undefined): unknown {
+  if (field === "file.path") {
+    return path;
+  }
+  if (field === "file.name") {
+    const name = path.split("/").pop() ?? path;
+    return name.replace(/\.md$/i, "");
+  }
+  if (field === "file.folder") {
+    const segments = path.split("/");
+    return segments.length > 1 ? segments.slice(0, -1).join("/") : "";
+  }
+  if (field === "file.mtime") {
+    return typeof mtimeMs === "number" && Number.isFinite(mtimeMs) ? mtimeMs : null;
+  }
+  return null;
+}
+
+function matchesPredicate(pred: PredNode, row: EvalRow, nowMs: number): boolean {
+  // P1c：`file.*` 谓词按路径/文件 mtime 求值（倒排里没有 file.* 键，见 equalityCandidates）。
+  const values = pred.field.startsWith("file.")
+    ? (() => {
+        const value = fileFieldValue(pred.field, row.path, row.mtimeMs);
+        return value === null ? [] : [value];
+      })()
+    : (row.fields[pred.field] ?? []);
   if (pred.op === "in") {
     if (pred.value.kind !== "list") {
       return false;
@@ -173,17 +200,17 @@ function matchesPredicate(pred: PredNode, fields: Record<string, unknown[]>, now
   }
 }
 
-function matchesExpr(expr: ExprNode, fields: Record<string, unknown[]>, nowMs: number): boolean {
+function matchesExpr(expr: ExprNode, row: EvalRow, nowMs: number): boolean {
   if (expr.kind === "pred") {
-    return matchesPredicate(expr, fields, nowMs);
+    return matchesPredicate(expr, row, nowMs);
   }
   if (expr.kind === "not") {
-    return !matchesExpr(expr.operand, fields, nowMs);
+    return !matchesExpr(expr.operand, row, nowMs);
   }
   if (expr.kind === "and") {
-    return matchesExpr(expr.left, fields, nowMs) && matchesExpr(expr.right, fields, nowMs);
+    return matchesExpr(expr.left, row, nowMs) && matchesExpr(expr.right, row, nowMs);
   }
-  return matchesExpr(expr.left, fields, nowMs) || matchesExpr(expr.right, fields, nowMs);
+  return matchesExpr(expr.left, row, nowMs) || matchesExpr(expr.right, row, nowMs);
 }
 
 /** 把 AND 链拆成合取项（等值倒排只从顶层 AND 取，OR 组不参与候选集裁剪）。 */
@@ -209,6 +236,10 @@ function equalityCandidates(ast: Ast, index: VaultIndex): Set<string> | null {
       continue;
     }
     if (conjunct.value.kind === "list" || conjunct.value.kind === "call") {
+      continue;
+    }
+    // P1c：`file.mtime` 没有倒排/伪字段（其余 file.* 有 filePseudoFields），走倒排会得到空集误杀全部行。
+    if (conjunct.field === "file.mtime") {
       continue;
     }
     const value = conjunct.value.value;
@@ -239,19 +270,8 @@ function equalityCandidates(ast: Ast, index: VaultIndex): Set<string> | null {
 
 /** 排序键；date 字段非法 → null（排最后）。`file.*` 取自路径。 */
 export function sortKeyOf(row: EvalRow, field: string): unknown {
-  if (field === "file.path") {
-    return row.path;
-  }
-  if (field === "file.name") {
-    const name = row.path.split("/").pop() ?? row.path;
-    return name.replace(/\.md$/i, "");
-  }
-  if (field === "file.folder") {
-    const segments = row.path.split("/");
-    return segments.length > 1 ? segments.slice(0, -1).join("/") : "";
-  }
-  if (field === "file.mtime") {
-    return null;
+  if (field.startsWith("file.")) {
+    return fileFieldValue(field, row.path, row.mtimeMs);
   }
   const raw = row.fields[field];
   if (raw === undefined || raw.length === 0) {
@@ -318,10 +338,11 @@ export function evaluate(ast: Ast, index: VaultIndex, nowMs: number = Date.now()
     if (entry === undefined || entry.bad || entry.frontmatter === null) {
       continue;
     }
-    if (ast.where !== undefined && !matchesExpr(ast.where, entry.fields, nowMs)) {
+    const row: EvalRow = { path, frontmatter: entry.frontmatter, fields: entry.fields, mtimeMs: entry.mtimeMs ?? null };
+    if (ast.where !== undefined && !matchesExpr(ast.where, row, nowMs)) {
       continue;
     }
-    rows.push({ path, frontmatter: entry.frontmatter, fields: entry.fields });
+    rows.push(row);
   }
   const sums = sumRows(rows, ast.sum);
   rows.sort((left, right) => compareRows(left, right, ast.sort));
@@ -356,10 +377,11 @@ export function evaluateLinear(ast: Ast, index: VaultIndex, nowMs: number = Date
     if (entry === undefined || entry.bad || entry.frontmatter === null) {
       continue;
     }
-    if (ast.where !== undefined && !matchesExpr(ast.where, entry.fields, nowMs)) {
+    const row: EvalRow = { path, frontmatter: entry.frontmatter, fields: entry.fields, mtimeMs: entry.mtimeMs ?? null };
+    if (ast.where !== undefined && !matchesExpr(ast.where, row, nowMs)) {
       continue;
     }
-    rows.push({ path, frontmatter: entry.frontmatter, fields: entry.fields });
+    rows.push(row);
   }
   rows.sort((left, right) => compareRows(left, right, ast.sort));
   return rows.slice(0, ast.limit);

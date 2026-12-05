@@ -14,6 +14,8 @@ import { FieldIndex } from "./field-index";
 export interface VaultFileSnapshot {
   readonly frontmatter: Record<string, unknown> | null;
   readonly bad: boolean;
+  /** v1.1 P1c：文件 mtime（epoch ms，来自平台 `TFile.stat.mtime`）；缺省 = 不支持 file.mtime。 */
+  readonly mtime?: number;
 }
 
 /** 索引数据源：生产=Obsidian（metadataCache），测试/证据=夹具或真实目录。 */
@@ -28,6 +30,8 @@ export interface VaultIndexEntry {
   readonly frontmatter: Record<string, unknown> | null;
   readonly fields: Record<string, unknown[]>;
   readonly bad: boolean;
+  /** v1.1 P1c：`file.mtime` 谓词/排序用；来源没给时为 null。 */
+  readonly mtimeMs?: number | null;
 }
 
 export interface RebuildResult {
@@ -394,7 +398,8 @@ export class VaultIndex {
     }
     const frontmatter = snapshot.frontmatter;
     const fields = toFieldArrays(frontmatter);
-    this.byPath.set(path, { frontmatter, fields, bad: false });
+    const mtimeMs = typeof snapshot.mtime === "number" && Number.isFinite(snapshot.mtime) ? snapshot.mtime : null;
+    this.byPath.set(path, { frontmatter, fields, bad: false, mtimeMs });
     this.fieldIndex.add(path, { ...fields, ...filePseudoFields(path) });
     this.badPaths.delete(path);
   }
@@ -497,10 +502,12 @@ export function createMetadataCacheSource(
       }
       const cached = cache.getFileCache(file);
       const frontmatter = cached?.frontmatter;
+      const mtime = (file as { stat?: { mtime?: number } }).stat?.mtime;
+      const withMtime = typeof mtime === "number" ? { mtime } : {};
       if (frontmatter === undefined || frontmatter === null || Object.keys(frontmatter).length === 0) {
-        return { frontmatter: null, bad: true };
+        return { frontmatter: null, bad: true, ...withMtime };
       }
-      return { frontmatter, bad: false };
+      return { frontmatter, bad: false, ...withMtime };
     },
     subscribe(handlers): () => void {
       const ref = cache.on("changed", (file) => {

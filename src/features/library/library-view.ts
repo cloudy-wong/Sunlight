@@ -35,7 +35,10 @@ import {
   TOUCH_TARGET_SIZE,
   applyRating,
   isNarrowViewport,
+  mobileWindowBounds,
   mountMobileList,
+  nextRating,
+  previousRating,
   type CoverStats,
   type CoverStore,
   type MobileListStats,
@@ -89,6 +92,26 @@ export interface LibraryViewStats {
 
 interface MountedRowHandle extends MountedRow {
   el?: HTMLElement;
+}
+
+/**
+ * 审计 p1d F1：滚动换窗时的取值顺序。
+ * `override` 是 coalescer 在**清空之前**捕获的 scrollTop；没有 override 时才读当前容器。
+ * 单测可注入一个「清空后恒为 0」的 reader，验证 override 优先。
+ */
+/** 审计 p1d F1（第 3 轮）：`empty()` 会同步把滚动容器的 scrollTop 夹回 0，挂载窗口后必须写回。 */
+export function restoreMobileScrollTop(el: { scrollTop: number } | null, top: number): void {
+  if (el === null || !Number.isFinite(top) || top <= 0 || el.scrollTop === top) {
+    return;
+  }
+  el.scrollTop = top;
+}
+
+export function resolveMobileScrollTop(override: number | undefined, read: () => number): number {
+  if (typeof override === "number" && Number.isFinite(override) && override >= 0) {
+    return override;
+  }
+  return Math.max(0, read());
 }
 
 export class LibraryView extends ItemView {
@@ -162,14 +185,21 @@ export class LibraryView extends ItemView {
     this.layerEl.style.left = "0";
     this.layerEl.style.right = "0";
     // scroll 只写 pendingScrollTop，单 rAF 内读一次（与 P-16 表格同口径）。
-    this.scroller = new ScrollFrameCoalescer((top) => this.paint(top), {
+    // 审计 p1d F1：移动端滚动必须换窗口，不能再走只渲染桌面的 `paint()`。
+    this.scroller = new ScrollFrameCoalescer((top) => {
+      if (this.mobileMode) {
+        // 用 coalescer 传来的 top（已在清空前捕获），避免 empty() 后 scrollTop 被夹回 0。
+        this.renderMobile(top);
+        this.publishStats();
+        return;
+      }
+      this.paint(top);
+    }, {
       request: (handler) => window.requestAnimationFrame(handler),
       cancel: (handle) => window.cancelAnimationFrame(handle),
     });
+    // P1d：移动端窗口化后滚动也要换窗口（>120 行时只挂窗口 + spacer）。
     this.registerDomEvent(this.bodyEl, "scroll", () => {
-      if (this.mobileMode) {
-        return;
-      }
       this.scroller?.push(this.bodyEl?.scrollTop ?? 0);
     });
     if (typeof ResizeObserver === "function") {
@@ -269,10 +299,13 @@ export class LibraryView extends ItemView {
     this.publishStats();
   }
 
-  private renderMobile(): void {
+  private renderMobile(scrollTopOverride?: number): void {
     if (this.mobileHostEl === null) {
       return;
     }
+    // 审计 p1d F1：必须先读 scrollTop 再 empty() —— 清空子节点会让滚动容器夹回 0（实测 5000→0）。
+    const scrollTop = resolveMobileScrollTop(scrollTopOverride, () => this.bodyEl?.scrollTop ?? 0);
+    const viewportH = this.measureViewport();
     if (this.canvasEl !== null) {
       this.canvasEl.style.display = "none";
     }
@@ -283,8 +316,12 @@ export class LibraryView extends ItemView {
       filter: {},
       networkEnabled: this.networkEnabled(),
       coverStore: this.coverStore(),
+      viewportH,
+      scrollTop,
       onRate: (path, next) => void this.handleRate(path, next),
     });
+    // 挂载后把滚动位置写回：否则窗口内容在 4424px 的顶部 spacer 下，视口停在 0 看到空白。
+    restoreMobileScrollTop(this.bodyEl, scrollTop);
   }
 
   private renderDesktop(): void {
@@ -339,6 +376,12 @@ export class LibraryView extends ItemView {
           el.addClass("is-flagged");
           el.style.color = "#d33";
         }
+        // P1d：桌面行可点击打开笔记（原先只能看）。
+        el.addEventListener("click", () => {
+          if (data !== undefined) {
+            this.openRow(data.path);
+          }
+        });
         const title = el.createDiv({ cls: "sl-library-cell sl-col-title" });
         title.setText(data?.title ?? "ROW-BAD-FM");
         const meta = el.createDiv({ cls: "sl-library-cell sl-col-meta" });
@@ -347,6 +390,23 @@ export class LibraryView extends ItemView {
             ? "—"
             : `rating ${data.issues.length === 0 ? String(data.fields.rating) : "—"} · ${data.fields.status} · ${mediaKindGroup(data.fields)}`,
         );
+        if (data !== undefined) {
+          // P1d：桌面也能改评分（click = +2，右键 = −2），与移动端同一写回路径。
+          const star = meta.createEl("button", { cls: "sl-library-star touch-target" });
+          star.setAttr("data-action", "rate");
+          star.setAttr("data-path", data.path);
+          star.setAttr("data-value", String(nextRating(data.fields.rating)));
+          star.setText("★");
+          star.addEventListener("click", (event: Event) => {
+            event.stopPropagation();
+            void this.handleRate(data.path, nextRating(data.fields.rating));
+          });
+          star.addEventListener("contextmenu", (event: Event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            void this.handleRate(data.path, previousRating(data.fields.rating));
+          });
+        }
         const handle: MountedRowHandle = {
           key: row.key,
           el,
@@ -373,7 +433,7 @@ export class LibraryView extends ItemView {
 
   private updateChrome(): void {
     if (this.summaryEl !== null) {
-      const suffix = this.mobileMode ? " · 单列" : "";
+      const suffix = this.mobileMode ? t("features.library.6fead5fb") : "";
       this.summaryEl.setText(t("features.library.270f619c", { v0: this.rows.length, v1: this.visible.length, v2: suffix }));
     }
     if (this.chipEl !== null) {
@@ -396,14 +456,15 @@ export class LibraryView extends ItemView {
     if (this.mobileMode) {
       const mobile = this.mobileStats;
       const covers = mobile?.covers ?? null;
+      const bounds = mobileWindowBounds(mobile, this.visible.length);
       (globalThis as Record<string, unknown>).__SL_LIBRARY_COVERS__ = covers;
       (globalThis as Record<string, unknown>).__SL_LIBRARY_STATS__ = {
         ...base,
         domRows: mobile?.rows ?? this.visible.length,
-        windowStart: 0,
-        windowEnd: mobile?.rows ?? 0,
+        windowStart: bounds.windowStart,
+        windowEnd: bounds.windowEnd,
         offsetY: 0,
-        totalHeight: (mobile?.rows ?? 0) * MOBILE_ROW_HEIGHT,
+        totalHeight: bounds.totalHeight,
         viewportHeight: this.measureViewport(),
         rowHeight: MOBILE_ROW_HEIGHT,
         mode: "mobile",
@@ -451,6 +512,14 @@ export class LibraryView extends ItemView {
   }
 
   /** 点星：写回 `rating` + `updated`，成功后本地更新该行并重渲染。 */
+  /** P1d：桌面行点击 → 打开对应笔记（不改内容，交给平台打开）。 */
+  private openRow(path: string): void {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (file !== null) {
+      void this.app.workspace.getLeaf(false).openFile(file as TFile);
+    }
+  }
+
   private async handleRate(path: string, next: number): Promise<void> {
     const result = await applyRating(
       { app: this.app, workspace: this.app.workspace, now: () => new Date() },

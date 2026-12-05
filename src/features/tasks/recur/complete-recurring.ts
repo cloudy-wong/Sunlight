@@ -419,7 +419,7 @@ export async function completeRecurring(
 }
 
 /** 空库重复任务入口的固定文案（A2）。 */
-export const EMPTY_RECURRING_TEXT = "暂无重复任务（0 条）";
+export const EMPTY_RECURRING_TEXT = t("features.tasks.d7cac64f");
 
 export interface RecurringQueueRow {
   path: string;

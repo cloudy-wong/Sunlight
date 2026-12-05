@@ -21,9 +21,9 @@ import { writeFrontMatter, type MutationHost } from "../../core/mutation/process
 import { parseQuery, type ParseOptions } from "../../core/query/parser";
 import { t } from "../../core/i18n/index";
 
-export const QUERY_EMPTY_TEXT = "没有匹配笔记";
+export const QUERY_EMPTY_TEXT = t("features.bases-query.7c68fb49");
 export const QUERY_READONLY_CODE = "QUERY-READONLY";
-export const QUERY_READONLY_TEXT = "只读库：结果可查看，写回被拒绝（QUERY-READONLY）";
+export const QUERY_READONLY_TEXT = t("features.bases-query.1d49aeb0");
 export const QUERY_WRITE_FAILED_CODE = "QUERY-WRITE-FAILED";
 export const QUERY_ERROR_CLASS = "sl-query-error";
 export const QUERY_SOURCE_CLASS = "sl-query-source";
@@ -38,6 +38,8 @@ export interface QueryBlockModel {
   kind: QueryBlockKind;
   /** 命中行数（error/empty 恒 0）。 */
   rows: number;
+  /** P1c：`sum` 合计（字段 → 数值）；rows 分支渲染成合计行。 */
+  sums?: Record<string, number>;
   error?: QueryError;
   /** 错误分支：出错行的源码原文。 */
   sourceLine?: string;
@@ -50,6 +52,8 @@ export interface QueryBlockModel {
 export interface QueryBlockInput {
   src: string;
   rows: readonly unknown[];
+  /** P1c：`sum` 合计（来自 `evaluate().sums`）。 */
+  sums?: Record<string, number>;
   readOnly?: boolean;
   blockStartLine?: number;
   parseOptions?: ParseOptions;
@@ -91,7 +95,7 @@ export function describeQueryBlock(input: QueryBlockInput): QueryBlockModel {
   if (input.readOnly === true) {
     return { kind: "readonly", rows: input.rows.length, text: QUERY_READONLY_TEXT };
   }
-  return { kind: "rows", rows: input.rows.length };
+  return { kind: "rows", rows: input.rows.length, sums: input.sums ?? {} };
 }
 
 /** DOM 渲染：错误分支画源码行与插入符；空态/只读态各一段文案；正常分支标 `data-query-result`。 */
@@ -110,7 +114,7 @@ export function renderQueryBlock(container: HTMLElement, model: QueryBlockModel)
       panel.createEl("pre", { cls: QUERY_CARET_CLASS, text: model.caretLine });
     }
     if (error.hint.length > 0) {
-      panel.createDiv({ cls: "sl-query-hint", text: `提示：${error.hint.join(" / ")}` });
+      panel.createDiv({ cls: "sl-query-hint", text: t("features.bases-query.bc86a575", { v0: error.hint.join(" / ") }) });
     }
     return;
   }
@@ -128,6 +132,11 @@ export function renderQueryBlock(container: HTMLElement, model: QueryBlockModel)
   const result = container.createDiv({ cls: QUERY_RESULT_CLASS });
   result.dataset.queryResult = String(model.rows);
   result.style.setProperty("overflow-x", "auto");
+  // P1c：sum 合计行（无 sum 时 0 行 DOM，不占位）。
+  for (const [field, value] of Object.entries(model.sums ?? {})) {
+    const sum = container.createDiv({ cls: "sl-query-sum", text: `${field} = ${value}` });
+    sum.dataset.querySum = field;
+  }
 }
 
 /* ---------------- 写回：只读 → QUERY-READONLY ---------------- */

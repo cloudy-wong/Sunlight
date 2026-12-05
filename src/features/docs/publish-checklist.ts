@@ -42,7 +42,7 @@ export interface ChecklistInput {
 export const CHECKLIST_ITEM_COUNT = 12 as const;
 export const PUBLISH_ITEM_ID = "publish-subscription";
 /** 第 9 项价格（官网公开价目；本卡不联网核价，以 https://obsidian.md/publish 为准）。 */
-export const PUBLISH_PRICE_TEXT = "US$8/月（按年付）或 US$10/月（按月付）";
+export const PUBLISH_PRICE_TEXT = t("features.docs.d97a20c0");
 export const PUBLISH_PRICE_SOURCE = "https://obsidian.md/publish";
 /** 手动发布三步（Publish 无公开部署 API，`DEFERRED-06`）。 */
 export const PUBLISH_MANUAL_STEPS = [
@@ -256,9 +256,9 @@ export function appChecklistChannels(app: App): ChecklistChannels {
 }
 
 const STATUS_TEXT: Record<CheckStatus, string> = {
-  pass: "通过",
-  fail: "未通过",
-  "blocked-paid": "需订阅",
+  pass: "features.docs.dcc42332",
+  fail: "features.docs.349c9e63",
+  "blocked-paid": "features.docs.e3fe2ff0",
 };
 
 /**
@@ -275,7 +275,7 @@ export function renderChecklist(container: HTMLElement, items: readonly Checklis
     const dot = row.createSpan({ cls: "sl-checklist-dot" });
     dot.setAttr("data-checklist-dot", item.status);
     row.createSpan({ cls: "sl-checklist-label", text: item.label });
-    row.createSpan({ cls: "sl-checklist-status-text", text: STATUS_TEXT[item.status] });
+    row.createSpan({ cls: "sl-checklist-status-text", text: t(STATUS_TEXT[item.status]) });
     row.createSpan({ cls: "sl-checklist-evidence", text: item.evidencePath });
     if (item.id === PUBLISH_ITEM_ID) {
       const note = row.createDiv({ cls: "sl-checklist-note" });

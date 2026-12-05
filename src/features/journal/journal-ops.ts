@@ -17,6 +17,7 @@
 
 import type { JournalSettings, SunlightSettings } from "../../core/settings/schema";
 import { dateFromFileName, isValidIsoDate, localDate, type IsoDate } from "./date";
+import { t } from "../../core/i18n/index";
 import {
   applyJournalPatch,
   buildJournalFrontmatter,
@@ -37,8 +38,8 @@ export const JOURNAL_COMMAND_IDS = {
 } as const;
 
 export const JOURNAL_COMMAND_NAMES = {
-  openToday: "打开今日日记",
-  writeback: "写回日记字段",
+  openToday: "features.journal.504124eb",
+  writeback: "features.journal.535ac8ca",
 } as const;
 
 export const DAILY_TEMPLATE_PATH = "Templates/Daily.md";
@@ -306,7 +307,7 @@ export async function writebackJournal(host: JournalHost, path?: string): Promis
   const statusMessage =
     afterRead.dataInvalid.length > 0
       ? invalidStatusMessage(afterRead.dataInvalid)
-      : "日记字段校验通过，已写回";
+      : t("features.journal.e90cd738");
 
   host.render(rows);
   host.status(statusMessage);

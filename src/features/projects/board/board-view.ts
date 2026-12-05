@@ -784,19 +784,19 @@ export class BoardView extends ItemView {
     const result = await this.session.drop(path, columnKey);
     this.lastDrop = result;
     if (result.code === "conflict") {
-      this.setBanner(`CONFLICT-CARD：库内已变为 ${result.live ?? "空"}，已刷新（未写入）`);
+      this.setBanner(t("features.projects.a0e1ccd3", { v0: result.live ?? t("features.projects.82ca4a6b") }));
       this.reload();
       return;
     }
     if (result.code === "same-column") {
-      this.setBanner("同列拖拽：不写库、不递增 mutationId、不进撤销栈");
+      this.setBanner(t("features.projects.17f1dcc8"));
       return;
     }
     if (!result.ok) {
       this.setBanner(`${result.code}${result.error === undefined ? "" : `：${result.error}`}`);
       return;
     }
-    this.setBanner(`status: ${result.from || "(空)"} → ${result.to}`);
+    this.setBanner(t("features.projects.1e6a64e8", { v0: result.from || t("features.projects.9e1138c9"), v1: result.to }));
     // 只重绘源/目标两列窗口，不整板重渲染。from 为空/未知/隐藏时源列是未分组。
     const source = this.views.get(boardColumnKeyForStatus(result.from));
     const target = this.views.get(result.to);

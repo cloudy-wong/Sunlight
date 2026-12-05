@@ -10,6 +10,8 @@
  *    （C-02 §3 的 `scrollTop` 字段；纯函数口径由调用方的 state 适配层保证）。
  */
 
+import { t } from "../../core/i18n/index";
+
 export interface HeadingLike {
   level: number;
   text: string;
@@ -22,7 +24,7 @@ export interface OutlineNode extends HeadingLike {
 }
 
 /** 0 标题时的空态文案（边界表第 2 行）。 */
-export const OUTLINE_EMPTY_TEXT = "无标题";
+export const OUTLINE_EMPTY_TEXT = t("features.research.5ad97023");
 export const OUTLINE_ITEM_CLASS = "sunlight-outline-item";
 export const OUTLINE_EMPTY_CLASS = "sunlight-outline-empty";
 

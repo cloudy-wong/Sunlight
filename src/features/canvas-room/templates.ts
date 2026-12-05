@@ -18,6 +18,7 @@
  * 本文件不碰 `src/core/**`；目录/路径规则自持，序列化复用 P-55 的 `serialize-canvas`。
  */
 import { Notice, normalizePath } from "obsidian";
+import { t } from "../../core/i18n/index";
 import type { CanvasDoc, CanvasEdge, CanvasNode } from "./canvas-doc";
 import { serializeCanvas } from "./serialize-node";
 
@@ -26,7 +27,7 @@ export const CONTROL_ROOM_FOLDER = "Canvas" as const;
 
 /** 命令 id / 名称：`Sunlight: 新建文章控制室`（`main.ts` 只装配一次）。 */
 export const CONTROL_ROOM_COMMAND_ID = "create-control-room" as const;
-export const CONTROL_ROOM_COMMAND_NAME = "新建文章控制室" as const;
+export const CONTROL_ROOM_COMMAND_NAME = t("features.canvas-room.7873450b");
 
 /**
  * 4 列网格（卡面 §深度附录 布局算法：列宽 320、行高 180、间距 24）。

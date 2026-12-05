@@ -1,7 +1,7 @@
 {
   "id": "sunlight",
   "name": "Sunlight",
-  "version": "0.9.3",
+  "version": "0.9.4",
   "minAppVersion": "1.10.2",
   "description": "An offline-first workbench for tasks, queries, journals, projects, research, and capture, with 14 modular domains and networking off by default.",
   "author": "Sunlight Contributors",

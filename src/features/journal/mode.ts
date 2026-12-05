@@ -16,6 +16,7 @@
  */
 
 import type { IsoDate } from "./date";
+import { t } from "../../core/i18n/index";
 
 /** 两种模式（卡面原文）。 */
 export type JournalMode = "handoff" | "takeover";
@@ -213,7 +214,7 @@ export function describeMode(decision: ModeDecision): string {
 }
 
 /** 让位模式的状态栏文案（边界表第 2 行 / A6）。 */
-export const HANDOFF_STATUS = "Periodic Notes 接管：只读打开（未写入）";
+export const HANDOFF_STATUS = t("features.journal.ec2c4223");
 
 /** 本插件当日路径（与 `journal-ops.journalPathFor` 同形；此处再导一份避免循环依赖）。 */
 export function selfJournalPath(folder: string, date: IsoDate): string {

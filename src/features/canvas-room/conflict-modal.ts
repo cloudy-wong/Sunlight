@@ -21,10 +21,10 @@ import { CHOICE_LABELS } from "./write-canvas";
 import { t } from "../../core/i18n/index";
 
 /** 弹窗标题（A1 证据断言用）。 */
-export const CONFLICT_MODAL_TITLE = "画布冲突" as const;
+export const CONFLICT_MODAL_TITLE = t("features.canvas-room.3718b672");
 
 /** 错误面标题（A4 证据断言用）。 */
-export const CANVAS_ERROR_TITLE = "画布无法解析" as const;
+export const CANVAS_ERROR_TITLE = t("features.canvas-room.58752291");
 
 /** 弹窗回传：选择 + 是否勾了「记住本次选择」。 */
 export interface CanvasConflictAnswer {
@@ -158,11 +158,11 @@ export class ConflictModal extends Modal {
 
     const row = contentEl.createDiv({ cls: "sunlight-conflict-actions" });
     for (const choice of ["mine", "disk", "save-as"] as const) {
-      const button = row.createEl("button", { text: CHOICE_LABELS[choice], cls: "sunlight-conflict-choice" });
+      const button = row.createEl("button", { text: t(CHOICE_LABELS[choice]), cls: "sunlight-conflict-choice" });
       button.setAttr("data-conflict-choice", choice);
       button.onclick = () => this.finish(choice);
     }
-    const cancel = row.createEl("button", { text: CHOICE_LABELS.cancel, cls: "sunlight-conflict-cancel" });
+    const cancel = row.createEl("button", { text: t(CHOICE_LABELS.cancel), cls: "sunlight-conflict-cancel" });
     cancel.setAttr("data-conflict-choice", "cancel");
     cancel.onclick = () => this.finish("cancel");
 

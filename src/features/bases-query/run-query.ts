@@ -5,9 +5,10 @@
  * `Bases/Tasks-done.base` 由 `vault.create` 落盘（已存在时用 `Vault.process` 原子替换）。
  * 本文件只做「笔记 → 文件」的胶水；解析/编译逻辑留在 core/query，视图渲染留在 view.ts。
  */
-import type { App, TFile } from "obsidian";
+import { Notice, type App, type TFile } from "obsidian";
 import { compileBase } from "../../core/query/compile-base";
 import { parseQuery } from "../../core/query/parser";
+import { t } from "../../core/i18n/index";
 
 export const BASE_OUTPUT_PATH = "Bases/Tasks-done.base";
 export const BASE_OUTPUT_FOLDER = "Bases";
@@ -78,9 +79,11 @@ export async function runQueryFromActiveFile(host: { app: App }): Promise<RunQue
   const existing = host.app.vault.getAbstractFileByPath(BASE_OUTPUT_PATH);
   if (existing === null) {
     await host.app.vault.create(BASE_OUTPUT_PATH, compiled.yaml);
+    new Notice(t("features.bases-query.98e0a139", { v0: BASE_OUTPUT_PATH }));
     return publish(result({ ok: true, yaml: compiled.yaml, created: true }));
   }
   await host.app.vault.process(existing as TFile, () => compiled.yaml);
+  new Notice(t("features.bases-query.98e0a139", { v0: BASE_OUTPUT_PATH }));
   return publish(result({ ok: true, yaml: compiled.yaml, created: false }));
 }
 

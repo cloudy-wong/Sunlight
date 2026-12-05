@@ -13,6 +13,7 @@
  * 对 obsidian 运行时零依赖：宿主注入 `app.vault` 的最小面（同 `core/mutation/process.ts` 口径）。
  */
 import { ANNOTATION_KEYS, toIsoWithOffset, type AnnotationFm } from "./annotation-schema";
+import { t } from "../../core/i18n/index";
 
 /** A1 ③：只读库写批注的拒绝码。 */
 export const ANNOT_READONLY = "E-ANNOT-READONLY" as const;
@@ -268,7 +269,7 @@ export async function writeAnnotation(
       beforeText = data;
       const patched = patchFrontmatterText(data, patch, updated);
       if (!patched.ok) {
-        const error = new Error("frontmatter 缺失或不可解析");
+        const error = new Error(t("features.pdf-annot.b4d075aa"));
         (error as Error & { code?: string }).code = patched.code;
         throw error;
       }

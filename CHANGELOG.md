@@ -2,6 +2,20 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.4 · 2026-12-05 · v1.1 完整性修复（非 PDF）
+
+- **采集**：`capture-uri` / 批量导入不再只写 URL，接入真实抓页（仍受 `privacy.networkEnabled` 门控，关闭时照旧只写链接）；`capture.defaultFolder` 与 `capture.dedupeWindowDays` 生效（非法目录回退 `inbox`）。
+- **剪藏**：剪贴板只有 URL 时也会抓页；通用模板正文不再为空（article/main 语义回退）；站点模板 2→5（新增知乎、掘金、GitHub）。
+- **查询**：`file.*` 谓词（folder/name/path）与 `file.mtime` 谓词/排序在本地求值生效；`sum` 合计渲染为合计行；`run-query` 成功后有路径提示。
+- **收藏库**：移动端 10k 不再全量 DOM（>120 行窗口化 + 滚动换窗）；桌面行可点击打开笔记、可直接改评分；评分支持 +2/−2（0…10）。
+- **工作台**：域卡片可点击（键盘 Enter/Space 同触发），无专用命令的域回退到该域作用域工作台。
+- **项目**：新增「新建项目」命令（模板创建；同名 task 笔记拒写）；项目面板显示进度、逾期与健康度。
+- **研究**：新增「打开文档大纲」命令（读 metadataCache 标题）。
+- **自动化**：文件夹模板在 rename 进规则文件夹时也保护已有正文，不再被模板覆盖。
+- **门控**：tasks/basesQuery/journal/projects/automation/library/crm/canvasRoom 按 flag 注册；CRM 与 Canvas 默认关时不再注册命令/视图；flag 变更提示重载。
+- **测试**：单测 1041/1042（唯一红为沙箱 ACL 环境项，与本版无关）；`pnpm verify`、`pnpm build`、i18n guard 全绿。
+- **不变**：仍为离线优先、默认不联网；最低 Obsidian 1.10.2；PDF 页边注的 v1.1 真机验收（A8）仍在进行，不影响本版既有 PDF 批注功能。
+
 ## 0.9.3 · 2026-12-04 · i18n 运行时与移动端页边注修复
 
 - **运行时 i18n**：新增 `t()` 与 `zh-CN` 语言包（146 键），迁移 154 处用户可见文案；更多语言包计划在 v1.1。

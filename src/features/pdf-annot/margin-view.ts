@@ -21,7 +21,7 @@
  * 它注销 scroll 监听、取消未执行的 rAF、断开 ResizeObserver、清空 DOM 与节点池，并把计数写进
  * `marginDiagnostics()`（`.sl-margin-note` 归零、监听数归零、断开数 +1）。
  */
-import { ItemView, Platform, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
+import { ItemView, Notice, Platform, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import type { AnnotationFm } from "./anchor";
 import {
   PDF_ANNOT_VIEW_TYPE,
@@ -34,6 +34,8 @@ import {
 import { measureOverlap, rectOf, type OverlapReport, type Rect, type RectReadable } from "./overlap-check";
 import { BODY_GAP_PX, MIN_TOUCH_PX, measureHitAreas, type HitAreaReport } from "./hit-area";
 import { t } from "../../core/i18n/index";
+import { findPdfSelection, hasDomSelection, cachedPdfSelection, clearPdfSelectionCache, installPdfSelectionCache, type PdfSelection, type PdfSelectionHost } from "./selection";
+import { PdfAnnotationModal } from "./annotation-modal";
 
 // 布局常量对外复用（单测/证据脚本按同一份阈值断言，不另抄一份数字）。
 export { BODY_GAP_PX, MIN_TOUCH_PX } from "./hit-area";
@@ -52,7 +54,7 @@ import {
 /* ------------------------------------------------------------------------- */
 
 export const MARGIN_VIEW_TYPE = PDF_ANNOT_VIEW_TYPE;
-export const MARGIN_VIEW_DISPLAY = "PDF 页边注";
+export const MARGIN_VIEW_DISPLAY = t("features.pdf-annot.2ae88365");
 export const MARGIN_VIEW_ICON = "columns";
 
 /** `G = clamp(200px, 22vw, 280px)`。 */
@@ -77,7 +79,7 @@ export const NOTE_STAGGER_PX = 4;
 
 /** AN05：目标 PDF 缺失（C-06 §7）。 */
 export const AN05 = "AN05";
-export const DANGLE_TEXT = "PDF 已移动";
+export const DANGLE_TEXT = t("features.pdf-annot.d7d478fd");
 
 /* ------------------------------------------------------------------------- */
 /* 纯函数：布局几何（单测与证据共用，不碰 DOM）                                */
@@ -1105,6 +1107,58 @@ export function detachMarginView(app: App): number {
 }
 
 /**
+ * `sunlight:open-pdf-annotations` 的唯一 callback（v1.1 起复用，不新增命令）：
+ *
+ *  - active PDF 有可归一化选区 → 打开「添加 PDF 批注」Modal（写库内批注笔记）；
+ *  - 无选区/选区不可归一化 → 保持 P-52 原行为，打开页边注视图（0 写入）。
+ *
+ * 抽成独立函数是为了让单测直接断言两条分支，不必在 Node 里伪造整个 Modal/DOM。
+ */
+export type PdfAnnotCommandRoute = "modal" | "margin";
+
+export interface PdfAnnotCommandHooks {
+  findSelection?: (app: App) => PdfSelection | null;
+  /** 当前选区为空时读最近一次有效选区缓存（手机命令面板会清选区）。 */
+  findCachedSelection?: (app: App) => PdfSelection | null;
+  showModal?: (app: App, selection: PdfSelection) => void;
+  openMargin?: (app: App) => void;
+  /** 「有选区但不在 PDF 文字层」的提示；缺省 `new Notice()`。 */
+  notice?: (message: string) => void;
+}
+
+export function handlePdfAnnotCommand(app: App, hooks: PdfAnnotCommandHooks = {}): PdfAnnotCommandRoute {
+  const find = hooks.findSelection ?? ((target: App) => findPdfSelection(target as unknown as PdfSelectionHost));
+  const findCached =
+    hooks.findCachedSelection ??
+    ((target: App) => cachedPdfSelection(target as unknown as PdfSelectionHost));
+  const selection = find(app) ?? findCached(app);
+  if (selection !== null) {
+    if (hooks.showModal !== undefined) {
+      hooks.showModal(app, selection);
+    } else {
+      new PdfAnnotationModal(app, selection).open();
+    }
+    return "modal";
+  }
+  // A5：选了文字但归一到不了 PDF 文字层（例如在 Markdown 里选了一段）→ Notice + 0 写入；
+  // 完全没选区时保持原行为静默打开页边注，不打扰。
+  if (hasDomSelection()) {
+    const message = t("features.pdf-annot.408f21f2");
+    if (hooks.notice !== undefined) {
+      hooks.notice(message);
+    } else {
+      new Notice(message);
+    }
+  }
+  if (hooks.openMargin !== undefined) {
+    hooks.openMargin(app);
+  } else {
+    void openMarginView(app);
+  }
+  return "margin";
+}
+
+/**
  * 装配：`flags.pdfAnnot=true` 才注册 `sunlight-pdf-margin` 视图 + `sunlight:open-pdf-annotations` 命令。
  * 判定复用 P-51 的 `attachPdfAnnot()`（视图 / 命令 / 设置段三处同一入口，C-03 §4.4）。
  */
@@ -1127,15 +1181,23 @@ export function attachPdfAnnotView(plugin: MarginPluginHost): MarginAttachment {
         ? undefined
         : (type, create) => plugin.registerView?.(type, create as (leaf: WorkspaceLeaf) => ItemView),
     createView: (leaf) => new MarginView(leaf as WorkspaceLeaf, plugin),
-    open: () => void openMarginView(plugin.app),
+    open: () => {
+      handlePdfAnnotCommand(plugin.app);
+    },
   };
   const attachment = attachPdfAnnot(pdfHost);
+  let disposeSelectionCache: (() => void) | null = null;
   if (attachment.enabled) {
+    // 手机命令面板打开时会清空 DOM 选区；缓存监听只在 flag 开启时安装（flag=false 零副作用）。
+    disposeSelectionCache = installPdfSelectionCache(plugin.app as unknown as PdfSelectionHost);
     installMarginProbe(plugin.app);
   }
   return {
     ...attachment,
     detach: () => {
+      disposeSelectionCache?.();
+      disposeSelectionCache = null;
+      clearPdfSelectionCache();
       detachMarginView(plugin.app);
       uninstallMarginProbe();
     },
@@ -1151,6 +1213,8 @@ export interface MarginProbe {
   controls: () => MarginControls | null;
   diagnostics: () => Readonly<MarginCounters>;
   reset: () => void;
+  /** QA 专用：清空最近选区缓存（用于验证「无缓存 → 原行为」）。 */
+  clearSelectionCache: () => void;
   setViewport: (width: number, isMobile?: boolean) => boolean;
   setZoom: (zoom: number) => number;
   scrollToPage: (page: number) => boolean;
@@ -1168,6 +1232,7 @@ function installMarginProbe(app: App): void {
     controls: () => getMarginView(app)?.controls() ?? null,
     diagnostics: () => marginDiagnostics(),
     reset: () => resetMarginDiagnostics(),
+    clearSelectionCache: () => clearPdfSelectionCache(),
     setViewport: (width, isMobile) => {
       const controls = getMarginView(app)?.controls();
       if (controls === null || controls === undefined) {

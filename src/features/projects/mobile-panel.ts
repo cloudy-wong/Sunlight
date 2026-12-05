@@ -16,7 +16,7 @@ export const MOBILE_BREAKPOINT = 640;
 export const MOBILE_ROW_HEIGHT = 56;
 export const TOUCH_TARGET_SIZE = 44;
 export const PROJECT_PANEL_CLASS = "project-panel";
-export const PROJECT_PANEL_EMPTY_TEXT = "这个项目还没有任务";
+export const PROJECT_PANEL_EMPTY_TEXT = t("features.projects.4dd92c49");
 
 /** 列数：窄屏（<640）单列，宽屏双列；`Platform.isMobile` 恒单列（卡面「375px 单列」）。 */
 export function panelColumnsForWidth(width: number, isMobile = false): 1 | 2 {
@@ -82,6 +82,14 @@ export function buildPanelDom(state: PanelState, doc: Document): HTMLElement {
   status.appendChild(title);
   status.appendChild(aggregate);
   status.appendChild(count);
+  // P2：进度/健康度（进度%、逾期条数；status 写 data 属性供证据复算）。
+  const health = doc.createElement("span");
+  health.className = "project-panel-health";
+  health.dataset["health"] = model.health.status;
+  health.dataset["progress"] = String(model.health.progress);
+  health.dataset["overdue"] = String(model.health.overdue);
+  health.textContent = t("features.projects.c977e887", { v0: model.health.progress, v1: model.health.overdue });
+  status.appendChild(health);
   root.appendChild(status);
 
   if (model.empty) {
