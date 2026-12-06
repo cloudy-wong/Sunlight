@@ -83,6 +83,7 @@ export interface PdfSelectionHost {
     activeLeaf?: PdfLeafLike | null;
     getMostRecentLeaf?(): PdfLeafLike | null;
     getLeavesOfType?(type: string): PdfLeafLike[];
+    setActiveLeaf?(leaf: PdfLeafLike, options?: { focus?: boolean }): void;
   } | null;
   vault?: {
     getAbstractFileByPath?(path: string): unknown | null;
@@ -505,4 +506,71 @@ export function installPdfSelectionCache(
     }
     doc.removeEventListener?.("selectionchange", onChange);
   };
+}
+
+/* ------------------------------------------------------------------------- */
+/* 真实 PDF 跳页（A8 真机修复）：点页边注 → 对应 PDF 页                      */
+/* ------------------------------------------------------------------------- */
+
+/** PDF.js viewer 的最小面（Obsidian 内部 `viewer.child.pdfViewer.pdfViewer`）。 */
+export interface PdfJsViewerLike {
+  scrollPageIntoView?(options: { pageNumber: number }): void;
+  currentPageNumber?: number;
+}
+
+export interface PdfRevealResult {
+  revealed: boolean;
+  reason: "scrolled" | "no-leaf" | "no-viewer" | "bad-page";
+}
+
+/** 从 PDF leaf 取 PDF.js viewer；取不到返回 null（不抛、不猜别的 leaf）。 */
+export function pdfViewerOf(leaf: PdfLeafLike | null | undefined): PdfJsViewerLike | null {
+  const view = leaf?.view as
+    | (PdfLeafLike["view"] & {
+        viewer?: { child?: { pdfViewer?: { pdfViewer?: PdfJsViewerLike } } };
+      })
+    | undefined;
+  const viewer = view?.viewer?.child?.pdfViewer?.pdfViewer;
+  return viewer !== undefined && typeof viewer.scrollPageIntoView === "function" ? viewer : null;
+}
+
+/**
+ * 点页边注后把对应 PDF 滚到第 `page` 页（1 基）。
+ *
+ * 为什么要走内部 viewer：Obsidian 的 pdf 视图没有公开的 page-scroll API；`view.viewer.child.pdfViewer.pdfViewer`
+ * 是 PDF.js 实例（`scrollPageIntoView`）。取不到时返回 `no-viewer`，由调用方保留页边注自身的滚动兜底。
+ * 会 `setActiveLeaf({focus:false})` 把 PDF 叶显出来（移动端是切标签页，桌面是激活分栏），
+ * 否则后台标签里的 PDF 滚了也看不见。
+ */
+export async function revealPdfPage(
+  app: PdfSelectionHost | null | undefined,
+  pdfPath: string,
+  page: number,
+): Promise<PdfRevealResult> {
+  if (!Number.isFinite(page) || page < 1) {
+    return { revealed: false, reason: "bad-page" };
+  }
+  const workspace = app?.workspace;
+  if (workspace === null || workspace === undefined) {
+    return { revealed: false, reason: "no-leaf" };
+  }
+  const leaves = workspace.getLeavesOfType?.("pdf") ?? [];
+  const leaf = leaves.find((candidate) => candidate.view?.file?.path === pdfPath) ?? null;
+  if (leaf === null) {
+    return { revealed: false, reason: "no-leaf" };
+  }
+  const viewer = pdfViewerOf(leaf);
+  if (viewer === null) {
+    return { revealed: false, reason: "no-viewer" };
+  }
+  // 先激活 PDF 叶，再等布局稳定后滚页：后台标签激活时会按旧 state 重渲染，
+  // 若先滚后激活，页号会被重置回旧值（2026-12-06 真机 A8 复现）。
+  if (workspace.activeLeaf !== leaf) {
+    workspace.setActiveLeaf?.(leaf, { focus: false });
+    await new Promise<void>((resolve) => {
+      setTimeout(resolve, 50);
+    });
+  }
+  viewer.scrollPageIntoView?.({ pageNumber: Math.max(1, Math.round(page)) });
+  return { revealed: true, reason: "scrolled" };
 }

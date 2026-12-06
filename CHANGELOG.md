@@ -2,6 +2,13 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.6 · 2026-12-06 · PDF 页边注跳页修复与契约补充
+
+- **PDF**：点页边注后跳转到对应 PDF 页（桌面/手机）；手机端会切到 PDF 标签。真实 PDF（`Papers/Meta_Prompting.pdf`）A8 真机三步通过：选区弹窗、保存批注、点第 10 页跳转；原 PDF 不被改写。
+- **契约**：C-01 新增 `journal-period` 类型与 `period`/`year`/`month` 字段；P-23/P-24 明确「自动顺延只渲染、显式应用确认后仅写 `start`」；P-61 边界表补「仅 URL 联网抓页 / 断网降级」；ADR-08 记录。
+- **测试**：`count-todos` 临时项目补齐 `zh-CN.json` 资产；最终 `regress --full` **14/14**、单测 PASS、`pnpm verify` 0。
+- **不变**：仍为离线优先、默认不联网；最低 Obsidian 1.10.2；写 PDF 本体与 Oura 直连仍 deferred。
+
 ## 0.9.5 · 2026-12-06 · 研究/日记/导出/甘特接线与 D2 收口
 
 - **研究**：新增来源面板（`Sunlight: 打开来源面板`），可把 `@citekey` 拖入正文并自动重建 `## 参考文献`；新增 `Sunlight: 更新参考文献` 命令。

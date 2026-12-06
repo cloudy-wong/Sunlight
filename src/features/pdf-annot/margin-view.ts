@@ -34,7 +34,7 @@ import {
 import { measureOverlap, rectOf, type OverlapReport, type Rect, type RectReadable } from "./overlap-check";
 import { BODY_GAP_PX, MIN_TOUCH_PX, measureHitAreas, type HitAreaReport } from "./hit-area";
 import { t } from "../../core/i18n/index";
-import { findPdfSelection, hasDomSelection, cachedPdfSelection, clearPdfSelectionCache, installPdfSelectionCache, type PdfSelection, type PdfSelectionHost } from "./selection";
+import { findPdfSelection, hasDomSelection, cachedPdfSelection, clearPdfSelectionCache, installPdfSelectionCache, revealPdfPage, findActivePdfLeaf, type PdfSelection, type PdfSelectionHost } from "./selection";
 import { PdfAnnotationModal } from "./annotation-modal";
 
 // 布局常量对外复用（单测/证据脚本按同一份阈值断言，不另抄一份数字）。
@@ -353,6 +353,8 @@ export interface MarginMountOptions {
   resizeObserver?: ResizeObserverCtor | null;
   /** 点一条页边注（默认走 `scrollToAnchor()`）。 */
   onNoteClick?: (model: MarginNoteModel) => void;
+  /** 点一条页边注后，把对应 PDF 滚到该页（A8 真机修复；无 PDF 宿主时静默跳过）。 */
+  onRevealPdf?: (model: MarginNoteModel) => void;
   /** 目标 PDF 缺失时的定位提示（默认 `console` + DOM 状态行，不写盘）。 */
   onLocate?: (model: MarginNoteModel) => void;
   /** 首帧回调（A2 的「首条批注 rAF 后可见」）。 */
@@ -579,6 +581,7 @@ export function mountMarginView(
         { view: { getViewType: () => MARGIN_VIEW_TYPE, getAnchorScrollHost: () => controls.scrollHost() } },
         { page: model.page, rect: [0, model.y, 1, 0.01] },
       );
+      options.onRevealPdf?.(model);
     });
     return note;
   };
@@ -1027,8 +1030,15 @@ export class MarginView extends ItemView {
     this.skeletonEl = null;
     try {
       const pdfPaths = vaultPdfPaths(this.host.app);
+      const resolvedPdfPath =
+        this.state.pdfPath ??
+        findActivePdfLeaf(this.host.app as unknown as PdfSelectionHost)?.pdfPath ??
+        null;
+      if (this.state.pdfPath === null && resolvedPdfPath !== null) {
+        this.state.pdfPath = resolvedPdfPath;
+      }
       const read = readVaultAnnotations(this.host.app, {
-        pdfPath: this.state.pdfPath ?? undefined,
+        pdfPath: resolvedPdfPath ?? undefined,
         pdfPaths,
       });
       this.unmount = mountMarginView(this.contentEl, read.anns, {
@@ -1037,6 +1047,11 @@ export class MarginView extends ItemView {
         viewWidth: readWidth(this.contentEl as unknown as { clientWidth?: number }) || 800,
         pdfPages: undefined,
         pdfExists: (path) => pdfPaths.has(path),
+        onRevealPdf: (model) => {
+          if (resolvedPdfPath !== null && !model.dangling) {
+            void revealPdfPage(this.host.app as unknown as PdfSelectionHost, resolvedPdfPath, model.page);
+          }
+        },
       });
       const controls = this.unmount.controls;
       if (this.state.scrollTop > 0) {
@@ -1121,7 +1136,7 @@ export interface PdfAnnotCommandHooks {
   /** 当前选区为空时读最近一次有效选区缓存（手机命令面板会清选区）。 */
   findCachedSelection?: (app: App) => PdfSelection | null;
   showModal?: (app: App, selection: PdfSelection) => void;
-  openMargin?: (app: App) => void;
+  openMargin?: (app: App, state?: Partial<MarginViewState>) => void;
   /** 「有选区但不在 PDF 文字层」的提示；缺省 `new Notice()`。 */
   notice?: (message: string) => void;
 }
@@ -1150,10 +1165,12 @@ export function handlePdfAnnotCommand(app: App, hooks: PdfAnnotCommandHooks = {}
       new Notice(message);
     }
   }
+  const activePdf = findActivePdfLeaf(app as unknown as PdfSelectionHost);
+  const marginState = activePdf !== null ? { pdfPath: activePdf.pdfPath } : undefined;
   if (hooks.openMargin !== undefined) {
-    hooks.openMargin(app);
+    hooks.openMargin(app, marginState);
   } else {
-    void openMarginView(app);
+    void openMarginView(app, marginState);
   }
   return "margin";
 }
