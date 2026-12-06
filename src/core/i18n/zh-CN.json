@@ -340,5 +340,10 @@
   "features.docs.3383687f": "已导出到 {v0}",
   "features.docs.32f7eb69": "导出失败：{v0}",
   "features.docs.ad2664f1": "没有打开的笔记",
-  "features.docs.31f6a847": "仅支持 Markdown 笔记"
+  "features.docs.31f6a847": "仅支持 Markdown 笔记",
+  "features.pdf-annot.9f3c1a2b": "导出 PDF 批注副本",
+  "features.pdf-annot.7d4e2f10": "请先打开一个 PDF",
+  "features.pdf-annot.5b8a0c91": "当前 PDF 没有库内批注",
+  "features.pdf-annot.3c6d9e42": "已生成批注副本：{v0}（备份：{v1}）",
+  "features.pdf-annot.1a2b3c4d": "生成 PDF 副本失败：{v0}"
 }

@@ -2,6 +2,14 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.7 · 2026-12-07 · Canvas 触控收口与 PDF 批注副本
+
+- **Canvas 触控**：375px 窄屏画布节点命中区 ≥44px，整图 fit 后 20 个节点均在屏内可点（P-74）；指针接管跟手误差 ≤0.15px（3 轮 ×5 次 60px 拖动），拖动节点不再带动画布平移，每次拖动只写 1 次盘；`pointercancel` 回退模型且 0 写；节点起手双指捏合不移动节点；双击只打开 1 个标签（P-75）。
+- **PDF 批注副本**：新增命令「导出 PDF 批注副本」（`export-pdf-annotated-copy`）：把当前 PDF 的库内批注渲染为高亮副本 `*.annotated.pdf`，并保留 `*.pdf.bak`；原 PDF 永不改写。真机（Samsung SM-N975U / Android 12）实测原 PDF sha256 不变。
+- **维护卡**：P-74/P-75 收入 76 卡包并完成，`DEV_STATE` 76/76。
+- **测试**：单测 1095 全绿；`regress --full` 14/14；`pnpm verify`、`pnpm build` 通过。
+- **不变**：仍为离线优先、默认不联网；最低 Obsidian 1.10.2；写 PDF 本体与 Oura 直连仍 deferred。
+
 ## 0.9.6 · 2026-12-06 · PDF 页边注跳页修复与契约补充
 
 - **PDF**：点页边注后跳转到对应 PDF 页（桌面/手机）；手机端会切到 PDF 标签。真实 PDF（`Papers/Meta_Prompting.pdf`）A8 真机三步通过：选区弹窗、保存批注、点第 10 页跳转；原 PDF 不被改写。

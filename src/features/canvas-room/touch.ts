@@ -81,6 +81,13 @@ export function expandHitTarget(rect: RectLike, min: number = TOUCH_MIN_TARGET):
   };
 }
 
+/** 节点在屏幕上的有效命中区（CSS px；视觉矩形 + 扩边，中心不变）。 */
+export interface HitRectNode { getBoundingClientRect(): { left: number; top: number; width: number; height: number }; }
+export function effectiveHitRect(node: HitRectNode, min: number = TOUCH_MIN_TARGET): RectLike {
+  const rect = node.getBoundingClientRect();
+  return expandHitTarget({ x: rect.left, y: rect.top, width: rect.width, height: rect.height }, min);
+}
+
 /** 扩边量（每边多少像素），CSS 的 `inset` 换算用；负数归 0。 */
 export function hitInsets(rect: RectLike, min: number = TOUCH_MIN_TARGET): { left: number; right: number; top: number; bottom: number } {
   const target = expandHitTarget(rect, min);
@@ -89,6 +96,15 @@ export function hitInsets(rect: RectLike, min: number = TOUCH_MIN_TARGET): { lef
   const right = Math.max(0, target.x + target.width - (rect.x + rect.width));
   const bottom = Math.max(0, target.y + target.height - (rect.y + rect.height));
   return { left, right, top, bottom };
+}
+
+/** 释放/取消时的写盘计划：取消必须回退且 0 写盘。 */
+export interface DragReleasePlan { write: boolean; revert: boolean; }
+export function dragReleasePlan(input: { cancelled: boolean; moved: boolean }): DragReleasePlan {
+  if (input.cancelled) {
+    return { write: false, revert: input.moved };
+  }
+  return { write: input.moved, revert: false };
 }
 
 /** 指针数 → 手势：0 无、1 拖节点、≥2 平移画布（单指拖拽与双指平移分离）。 */
@@ -498,7 +514,7 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
    *   记起点、抓文件快照（P-57 的 `expected`）。
    * - `pointermove`：按 1:1 写节点 model 坐标（`node.setData`，平台取整并重绘，连线跟随），
    *   不调用 `canvas.requestSave()`，所以拖动过程不写盘、也不触发画布平移。
-   * - `pointerup`/`pointercancel`：释放 capture，**只落盘一次**（`persistDrag` → `write-canvas.ts`）。
+   * - `pointerup` 释放 capture 并**只落盘一次**；`pointercancel` 回退 model、**0 写盘**。
    * - 第二指落下：立即中止接管（回退 model、释放 capture、**不写盘**），随后按平台的
    *   midpoint + distance ratio 算法接管这一次捏合/双指平移（见 `CanvasPinchState` 注释）。
    * - 背景（非节点）上的 `pointerdown` 一律放行：平台平移、双指缩放、双击等既有行为不变。
@@ -756,7 +772,7 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
         if (pinch.points.has(pointer.pointerId)) {
           pointer.preventDefault();
           pointer.stopPropagation();
-          endPinch(event.type === "pointercancel" ? "pointercancel" : "pointerup");
+          endPinch("pointerup");
         }
         return;
       }
@@ -774,9 +790,38 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
       }
       canvasEl.removeAttribute?.(TAKEOVER_ATTR);
       dragLog({ event: "takeover-end", pointerId: pointer.pointerId, nodeId: state.nodeId, moved: state.moved });
-      if (state.moved) {
+      const plan = dragReleasePlan({ cancelled: false, moved: state.moved });
+      if (plan.write) {
         void persistDrag(state);
       }
+    };
+
+    // pointercancel：回退 model、0 写盘（与 lostpointercapture 同口径）。
+    const cancel = (event: Event): void => {
+      if (handlersDisabled()) {
+        return;
+      }
+      const pointer = event as PointerEvent;
+      if (pointer.pointerType !== "touch") {
+        return;
+      }
+      active.delete(pointer.pointerId);
+      updateAttr();
+      if (pinch !== null) {
+        if (pinch.points.has(pointer.pointerId)) {
+          pointer.preventDefault();
+          pointer.stopPropagation();
+          endPinch("pointercancel");
+        }
+        return;
+      }
+      if (drag === null || pointer.pointerId !== drag.pointerId) {
+        return;
+      }
+      pointer.preventDefault();
+      pointer.stopPropagation();
+      dragReleasePlan({ cancelled: true, moved: drag.moved });
+      abortTakeover("pointercancel");
     };
 
     // 平台/浏览器强制收回 capture：回退 UI、不写盘，避免下一次手势卡在 drag 状态。
@@ -796,13 +841,13 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
     gestureRoot.addEventListener?.("pointerdown", down, { capture: true });
     gestureRoot.addEventListener?.("pointermove", move, { capture: true });
     gestureRoot.addEventListener?.("pointerup", up, { capture: true });
-    gestureRoot.addEventListener?.("pointercancel", up, { capture: true });
+    gestureRoot.addEventListener?.("pointercancel", cancel, { capture: true });
     canvasEl.addEventListener?.("lostpointercapture", lostCapture);
     return () => {
       gestureRoot.removeEventListener?.("pointerdown", down, true);
       gestureRoot.removeEventListener?.("pointermove", move, true);
       gestureRoot.removeEventListener?.("pointerup", up, true);
-      gestureRoot.removeEventListener?.("pointercancel", up, true);
+      gestureRoot.removeEventListener?.("pointercancel", cancel, true);
       canvasEl.removeEventListener?.("lostpointercapture", lostCapture);
       if (drag !== null) {
         const state = drag;

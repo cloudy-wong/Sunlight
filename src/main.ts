@@ -26,6 +26,7 @@ import { registerReferenceCommand } from "./features/research/reference-command"
 import { registerNewProjectCommand } from "./features/projects/command";
 import { attachPdfAnnotView, type MarginAttachment } from "./features/pdf-annot/margin-view";
 import { registerBatchNotesCommand } from "./features/pdf-annot/batch-command";
+import { registerPdfWritebackCommand } from "./features/pdf-annot/writeback-command";
 import { confirmBatchNotes } from "./features/pdf-annot/batch-modal";
 import { registerControlRoomCommand } from "./features/canvas-room/templates";
 import { attachCanvasNodeOpen } from "./features/canvas-room/open-node";
@@ -167,6 +168,11 @@ export default class SunlightPlugin extends Plugin {
         notice: (message) => new Notice(message),
         confirm: (preview) => confirmBatchNotes(this.app, preview),
         bus,
+      });
+      // DEFERRED-11：导出当前 PDF 的批注副本（只写 .annotated.pdf + .bak，永不改原 PDF）。
+      registerPdfWritebackCommand({
+        app: this.app,
+        addCommand: (command) => this.addCommand(command),
       });
     }
     // P-56 装配：命令「新建文章控制室」+ 画布 `file` 节点双击（开笔记 + 写反链）+ 触控命中区/手势分离
