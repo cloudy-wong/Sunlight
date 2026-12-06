@@ -36,6 +36,7 @@ import {
   type ParsedPeriodicNotes,
 } from "./mode";
 import { t } from "../../core/i18n/index";
+import { openJournalPeriod, type JournalPeriod } from "./period";
 
 /** 只要求 main.ts 能提供的最小插件面（便于单测用假插件）。 */
 export interface JournalCommandPlugin {
@@ -369,6 +370,41 @@ export function registerWritebackJournalCommand(
       }
     },
   });
+}
+
+/**
+ * N3：年/月日记命令（用户 2026-12-05 拍板「做年、月、日」）。
+ * 日日记仍走 `open-journal`；这里只加 `open-journal-year` / `open-journal-month`。
+ */
+export function registerJournalPeriodCommands(
+  plugin: JournalCommandPlugin,
+  statusEl: HTMLElement | null,
+  options: { now?: () => Date } = {},
+): void {
+  const now = options.now ?? (() => new Date());
+  const register = (kind: JournalPeriod, id: string, key: string): void => {
+    plugin.addCommand({
+      id,
+      name: t(key),
+      callback: async () => {
+        try {
+          const deps = createObsidianJournalOpenDeps(plugin, statusEl, now);
+          await openJournalPeriod(
+            { folder: deps.folder, now: deps.now, fs: deps.fs, open: deps.open },
+            kind,
+          );
+        } catch (error) {
+          new Notice(
+            t("features.journal.fc243e38", {
+              v0: error instanceof Error ? error.message : String(error),
+            }),
+          );
+        }
+      },
+    });
+  };
+  register("year", "open-journal-year", "features.journal.5bff3ccc");
+  register("month", "open-journal-month", "features.journal.ea03bd66");
 }
 
 /**

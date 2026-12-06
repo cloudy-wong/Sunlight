@@ -2,6 +2,16 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.5 · 2026-12-06 · 研究/日记/导出/甘特接线与 D2 收口
+
+- **研究**：新增来源面板（`Sunlight: 打开来源面板`），可把 `@citekey` 拖入正文并自动重建 `## 参考文献`；新增 `Sunlight: 更新参考文献` 命令。
+- **PDF**：新增 `Sunlight: 批量生成文献笔记`（当前文件夹 PDF → dry-run 预览 → 确认后 20 篇/批；幂等、不覆盖、悬空不建空笔记）。
+- **日记**：新增 `Sunlight: 打开年日记` / `打开月日记`（`Journal/2026.md`、`Journal/2026-12.md`；日日记不变）。
+- **文档**：新增 `Sunlight: 导出静态文档`，导出到 vault 内 `Exports/<文档>/`（`index.html` + `assets/` + `manifest.json`，桌面/移动可用，不联网）。
+- **甘特**：新增「应用顺延」按钮与 `Sunlight: 应用甘特顺延` 命令；二次确认后只写回任务 `start`，逐条 mutationId，失败可见可重试。
+- **测试**：D2 收口；最终 `regress --full` **14/14**、单测 PASS（ACL 无效环境按探针跳过真实 ACL 半段，mock 半段仍强断言）。
+- **不变**：仍为离线优先、默认不联网；最低 Obsidian 1.10.2；PDF 写本体与 Oura 直连仍 deferred。
+
 ## 0.9.4 · 2026-12-05 · v1.1 完整性修复（非 PDF）
 
 - **采集**：`capture-uri` / 批量导入不再只写 URL，接入真实抓页（仍受 `privacy.networkEnabled` 门控，关闭时照旧只写链接）；`capture.defaultFolder` 与 `capture.dedupeWindowDays` 生效（非法目录回退 `inbox`）。

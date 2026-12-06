@@ -1,4 +1,4 @@
-import { Plugin, Notice, requestUrl } from "obsidian";
+import { Plugin, Notice, requestUrl, type TFile } from "obsidian";
 import { DOMAIN_FLAGS, createDefaultSettings, type DomainFlag, type SunlightSettings } from "./core/settings/schema";
 import { loadSettings, migrateSettings } from "./core/settings/migrate";
 import { planForSettings, reloadRequiredFlags, type RegistrationPlan } from "./core/settings/gating";
@@ -16,14 +16,17 @@ import { registerCaptureCommands } from "./features/capture/commands";
 import { attachLibraryView, detachLibrary } from "./features/library/library-view";
 import { attachFolderTemplates } from "./features/automation/folder-templates";
 import { attachSaveHook } from "./features/automation/save-hook";
-import { attachJournalMode, openTodayJournal, registerWritebackJournalCommand } from "./features/journal/commands";
+import { attachJournalMode, openTodayJournal, registerJournalPeriodCommands, registerWritebackJournalCommand } from "./features/journal/commands";
 import { attachJournalMobileCss } from "./features/journal/mobile-css";
 import { attachFollowup, detachFollowup } from "./features/crm/followup-view";
 import { JOURNAL_COMMAND_NAMES } from "./features/journal/journal-ops";
 import { attachBrokenCitations, type BrokenCitationsAttachment } from "./features/research/broken-citations";
 import { registerOutlineCommand } from "./features/research/outline-command";
+import { registerReferenceCommand } from "./features/research/reference-command";
 import { registerNewProjectCommand } from "./features/projects/command";
 import { attachPdfAnnotView, type MarginAttachment } from "./features/pdf-annot/margin-view";
+import { registerBatchNotesCommand } from "./features/pdf-annot/batch-command";
+import { confirmBatchNotes } from "./features/pdf-annot/batch-modal";
 import { registerControlRoomCommand } from "./features/canvas-room/templates";
 import { attachCanvasNodeOpen } from "./features/canvas-room/open-node";
 import { attachCanvasTouch, type CanvasTouchAttachment } from "./features/canvas-room/touch";
@@ -114,6 +117,8 @@ export default class SunlightPlugin extends Plugin {
     if (plan.journal) {
       this.addCommand({ id: "open-journal", name: t(JOURNAL_COMMAND_NAMES.openToday), callback: () => void openTodayJournal(this, this.statusEl) });
       registerWritebackJournalCommand(this, this.statusEl);
+      // N3：年/月日记入口（用户拍板「做年、月、日」；日仍是 open-journal）。
+      registerJournalPeriodCommands(this, this.statusEl);
       // P-41 装配：onLayoutReady 判 PN 模式（handoff 时命令名加「（只读）」）＋ 窄屏日记正文行高/溢出守卫。
       attachJournalMode(this);
       attachJournalMobileCss(this);
@@ -123,6 +128,28 @@ export default class SunlightPlugin extends Plugin {
       this.brokenCitations = attachBrokenCitations(this);
       // P1e：研究大纲入口（把 outline-panel 的解析接到命令面板）。
       registerOutlineCommand(this);
+      // completeness P1-research：参考文献重建入口（正文 @citekey → ## 参考文献，C-01/C-04）。
+      registerReferenceCommand({
+        app: {
+          vault: {
+            getMarkdownFiles: () => this.app.vault.getMarkdownFiles(),
+            adapter: this.app.vault.adapter,
+            processPath: (path, fn) => {
+              const file = this.app.vault.getAbstractFileByPath(path);
+              if (file === null) {
+                return Promise.reject(new Error(`missing file: ${path}`));
+              }
+              return this.app.vault.process(file as TFile, fn);
+            },
+          },
+          metadataCache: this.app.metadataCache,
+          workspace: this.app.workspace,
+        },
+        settings: this.settings,
+        addCommand: (command) => this.addCommand(command),
+        notice: (message) => new Notice(message),
+        events: { emit: (name, input) => bus.emit(name, input) },
+      });
     }
     if (plan.projects) {
       // P1e：项目模板创建入口（把 project-template 的 newProject 接到命令面板）。
@@ -132,6 +159,15 @@ export default class SunlightPlugin extends Plugin {
     // （门控仍走 P-51 的 `attachPdfAnnot()`：视图/命令/设置段三处同一入口，C-03 §4.4）。
     if (plan.pdfAnnot) {
       this.pdfAnnot = attachPdfAnnotView(this);
+      // completeness P1-pdf-batch：批量文献笔记入口（当前文件夹 PDF → dry-run → 确认 → 20/批）。
+      registerBatchNotesCommand({
+        app: this.app,
+        settings: this.settings,
+        addCommand: (command) => this.addCommand(command),
+        notice: (message) => new Notice(message),
+        confirm: (preview) => confirmBatchNotes(this.app, preview),
+        bus,
+      });
     }
     // P-56 装配：命令「新建文章控制室」+ 画布 `file` 节点双击（开笔记 + 写反链）+ 触控命中区/手势分离
     // （业务全在 features/canvas-room，装配层只登记一次）。

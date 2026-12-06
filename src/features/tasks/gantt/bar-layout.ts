@@ -185,6 +185,38 @@ export function layoutBars(rows: readonly BarRow[], options: LayoutOptions): Bar
   return bars;
 }
 
+/* ------------------------------------------------------------------------- */
+/* 应用顺延（G6-08 C：显式命令写回 frontmatter start）                          */
+/* ------------------------------------------------------------------------- */
+
+/** 一条待写回记录：`path` 的唯一 `start` 目标值。 */
+export interface ShiftWrite {
+  path: string;
+  start: string;
+}
+
+/**
+ * 从当前模型挑出「待写回」的条：`shifted !== null` 且 `shifted !== baseStart`。
+ *
+ * 纯函数：不改入参、不读 DOM；按 `path` 去重（同一笔记若在模型里重复出现，只保留首条）。
+ * 注意本函数只生成写计划，真正落盘由视图 / 命令在**二次确认后**调用 `writeFrontMatter`。
+ */
+export function shiftWrites(bars: readonly Bar[]): ShiftWrite[] {
+  const seen = new Set<string>();
+  const out: ShiftWrite[] = [];
+  for (const bar of bars) {
+    if (bar.shifted === null || bar.shifted === bar.baseStart) {
+      continue;
+    }
+    if (bar.path.length === 0 || seen.has(bar.path)) {
+      continue;
+    }
+    seen.add(bar.path);
+    out.push({ path: bar.path, start: bar.shifted });
+  }
+  return out;
+}
+
 /** 画布宽度：至少一个 90 天时间窗，再按最右条撑开（`x + w + 一天`）。 */
 export function ganttCanvasWidth(
   bars: readonly Bar[],
@@ -215,6 +247,76 @@ export function resizeDue(due: IsoDate, deltaPx: number, dayWidth: number): IsoD
   }
   const days = Math.round(deltaPx / dayWidth);
   return days === 0 ? due : addDays(due, days);
+}
+
+/* ------------------------------------------------------------------------- */
+/* 依赖箭头（completeness P2-gantt）                                          */
+/* ------------------------------------------------------------------------- */
+
+export interface ArrowEdge {
+  from: string;
+  to: string;
+}
+
+export interface DependencyArrow {
+  from: string;
+  to: string;
+  fromIndex: number;
+  toIndex: number;
+  /** SVG path 的 `d`（直角折线，终点留 2px 给箭头头部）。 */
+  d: string;
+}
+
+export interface ArrowOptions {
+  rowHeight?: number;
+  barTop?: number;
+  barHeight?: number;
+  /** 当前窗口的 `translateY`（与行的 `index*ROW - offsetY` 同口径）。 */
+  offsetY?: number;
+  /** 折线水平段的最小留白。 */
+  gap?: number;
+}
+
+/**
+ * 依赖边 → 箭头几何（纯函数、零 DOM）。
+ * 目标在右：`M x1 y1 H x2-gap V y2 H x2-2`；目标在左：先向右折 `gap` 再纵向再回折。
+ * 缺失节点/自环直接跳过。
+ */
+export function dependencyArrows(
+  edges: readonly ArrowEdge[],
+  bars: readonly Bar[],
+  options: ArrowOptions = {},
+): DependencyArrow[] {
+  const rowHeight = options.rowHeight ?? GANTT_ROW_HEIGHT;
+  const barTop = options.barTop ?? 5;
+  const barHeight = options.barHeight ?? 18;
+  const offsetY = options.offsetY ?? 0;
+  const gap = options.gap ?? 8;
+  const byPath = new Map<string, Bar>();
+  for (const bar of bars) {
+    byPath.set(bar.path, bar);
+  }
+  const out: DependencyArrow[] = [];
+  for (const edge of edges) {
+    if (edge.from === edge.to) {
+      continue;
+    }
+    const from = byPath.get(edge.from);
+    const to = byPath.get(edge.to);
+    if (from === undefined || to === undefined) {
+      continue;
+    }
+    const x1 = from.x + from.w;
+    const x2 = to.x;
+    const y1 = from.index * rowHeight + barTop + barHeight / 2 - offsetY;
+    const y2 = to.index * rowHeight + barTop + barHeight / 2 - offsetY;
+    const d =
+      x2 >= x1 + gap * 2
+        ? `M ${x1} ${y1} H ${x2 - gap} V ${y2} H ${x2 - 2}`
+        : `M ${x1} ${y1} H ${x1 + gap} V ${y2} H ${x2 - 2}`;
+    out.push({ from: edge.from, to: edge.to, fromIndex: from.index, toIndex: to.index, d });
+  }
+  return out;
 }
 
 /** 行的可见窗口（深度附录：`first = floor(scrollTop/ROW) − 8`、`last = first + ceil(V/ROW) + 16`）。 */

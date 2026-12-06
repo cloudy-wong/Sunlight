@@ -4,8 +4,9 @@
  * 分层（与 P-16 表格同口径）：
  *  - 纯函数在 `bar-layout.ts`（几何）与 `view-state.ts`（状态序列化），本文件只做 DOM / 事件 / 写库；
  *  - 依赖顺延**直接 import** P-24 的 `buildDag → topoOrder → shiftByDependencies`（不重复实现）；
- *  - 顺延值只进 `bar.shifted`，**不写回 frontmatter**（被否方案 ③）；唯一写路径是拖条右端改 `due`，
- *    经 `core/mutation/process.ts` 的 `writeFrontMatter` 单键写（C-04 §2）。
+ *  - 顺延值默认只进 `bar.shifted`，**不自动写回 frontmatter**（被否方案 ③ 仍是默认行为）；
+ *    G6-08 C 起提供显式命令「应用顺延」：二次确认后逐条把 `shifted` 写回 `start`（`writeFrontMatter` 单键写，C-04 §2）；
+ *  - 拖条右端改 `due` 同样经 `writeFrontMatter` 单键写。
  *
  * 卡面 3 条硬要求：
  *  1) `onload`/`onOpen` 先判 `leaf.isDeferred` → 先渲染 8 行骨架 → 再 `await leaf.loadIfDeferred()`
@@ -14,7 +15,7 @@
  *     `setViewState`（失败模式 ②：重开后缩放回到 week）；
  *  3) `topoOrder` 报 `DEPS-CYCLE` → 顶部横幅 `DEPS-CYCLE`，条按原 `start` 画，不递归、不白屏。
  */
-import { ItemView, type App, type TFile, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
+import { ItemView, Modal, Notice, type App, type TFile, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import { addDays, daysBetween, weekdayOf } from "../../../core/time/dates";
 import { ROW_OVERSCAN } from "../../../core/view-kit/virtual-list";
 import { loadDeferredLeaf } from "../../../core/view-kit/workbench";
@@ -31,9 +32,11 @@ import {
   GANTT_WINDOW_DAYS,
   barWindow,
   dayWidthFor,
+  dependencyArrows,
   ganttCanvasWidth,
   layoutBars,
   resizeDue,
+  shiftWrites,
   type Bar,
   type BarRow,
   type GanttZoom,
@@ -50,6 +53,8 @@ import { t } from "../../../core/i18n/index";
 
 export const GANTT_VIEW_TYPE = "sunlight-gantt";
 export const GANTT_COMMAND_ID = "open-gantt";
+/** G6-08 C：把当前模型的 `bar.shifted` 显式写回 `start`（命令 `apply-gantt-shifts`）。 */
+export const GANTT_APPLY_SHIFTS_COMMAND_ID = "apply-gantt-shifts";
 
 /** 条高与行内左边距（渲染常量；行高 28 见 `bar-layout.GANTT_ROW_HEIGHT`）。 */
 const BAR_HEIGHT = 18;
@@ -59,6 +64,12 @@ const LABEL_WIDTH = 180;
 export interface GanttViewHost {
   app: App;
   settings: SunlightSettings;
+}
+
+/** `applyShifts()` 的结果：成功/失败写回条数（失败不静默，由 Notice 报告）。 */
+export interface ApplyShiftsResult {
+  written: number;
+  failed: number;
 }
 
 /** 数据管道输入（`buildGanttModel` 纯函数，perf spec 直接调它量首帧）。 */
@@ -74,6 +85,8 @@ export interface GanttModelOptions {
 
 export interface GanttModel {
   bars: Bar[];
+  /** 依赖边（两端都有 bar 的才保留；只用于画箭头，不参与顺延）。 */
+  edges: Array<{ from: string; to: string }>;
   /** 顺延结果（只读快照；`bar.shifted` 的来源）。 */
   shifts: Map<string, ShiftedStart>;
   cycle: DepsCycleResult | null;
@@ -151,6 +164,12 @@ export function buildGanttModel(
   }
   return {
     bars,
+    edges: (() => {
+      const paths = new Set(bars.map((bar) => bar.path));
+      return dag.edges
+        .filter((edge) => paths.has(edge.from) && paths.has(edge.to))
+        .map((edge) => ({ from: edge.from, to: edge.to }));
+    })(),
     shifts,
     cycle,
     orphans: dag.orphans,
@@ -215,6 +234,7 @@ export class GanttView extends ItemView {
   private bannerEl: HTMLElement | null = null;
   private bodyEl: HTMLElement | null = null;
   private labelsLayerEl: HTMLElement | null = null;
+  private arrowsEl: SVGSVGElement | null = null;
   private canvasEl: HTMLElement | null = null;
   private layerEl: HTMLElement | null = null;
   private skeletonEl: HTMLElement | null = null;
@@ -236,6 +256,8 @@ export class GanttView extends ItemView {
   private writeIndex = 0;
   private refreshTimer: number | null = null;
   private lastEdit: GanttStats["lastEdit"] = null;
+  private applyShiftsEl: HTMLButtonElement | null = null;
+  private applying = false;
 
   constructor(leaf: WorkspaceLeaf, host: GanttViewHost) {
     super(leaf);
@@ -312,6 +334,8 @@ export class GanttView extends ItemView {
     this.resizeObserver = null;
     this.mounted.clear();
     this.drag = null;
+    this.applying = false;
+    this.applyShiftsEl = null;
     this.contentEl.empty();
     this.shellEl = null;
     this.headerEl = null;
@@ -319,6 +343,7 @@ export class GanttView extends ItemView {
     this.bannerEl = null;
     this.bodyEl = null;
     this.labelsLayerEl = null;
+    this.arrowsEl = null;
     this.canvasEl = null;
     this.layerEl = null;
     this.skeletonEl = null;
@@ -451,6 +476,16 @@ export class GanttView extends ItemView {
         void this.setViewState({ ...this.state, zoom });
       });
     }
+    // G6-08 C：显式「应用顺延」——点击先弹确认，确认后才把 bar.shifted 写回 start。
+    const applyButton = controls.createEl("button", {
+      cls: "sl-gantt-apply-shifts",
+      text: t("features.tasks.21b4feaf", { v0: 0 }),
+    });
+    applyButton.dataset["ganttApplyShifts"] = "1";
+    applyButton.style.fontSize = "12px";
+    applyButton.disabled = true;
+    applyButton.addEventListener("click", () => this.requestApplyShifts());
+    this.applyShiftsEl = applyButton;
     // 刻度行必须与 body 的左边缘对齐（否则 m3 的「条左端落在 2026-11-30 那一列」会错位）。
     const ticks = header.createDiv({ cls: "sl-gantt-ticks" });
     ticks.style.position = "relative";
@@ -503,13 +538,15 @@ export class GanttView extends ItemView {
     this.layerEl = layer;
 
     this.viewportH = this.measureViewport();
+    this.arrowsEl = this.createArrowLayer(layer);
     this.registerDomEvent(scroller, "scroll", () => this.onScroll());
     this.registerDomEvent(layer, "pointerdown", (event) => this.onPointerDown(event));
     this.registerDomEvent(document, "pointermove", (event) => this.onPointerMove(event));
     this.registerDomEvent(document, "pointerup", (event) => void this.onPointerUp(event));
     this.registerEvent(
       this.host.app.metadataCache.on("resolved", () => {
-        if (this.bodyEl === null) {
+        // 批量写回期间由 `applyShifts()` 末尾统一重载，避免每条写都触发一次全量重建。
+        if (this.bodyEl === null || this.applying) {
           return;
         }
         this.reloadModel();
@@ -587,6 +624,9 @@ export class GanttView extends ItemView {
   private renderHeader(): void {
     const range = this.headerEl?.querySelector("[data-gantt-range]") as HTMLElement | null;
     const model = this.model;
+    if (model !== null) {
+      this.renderApplyShiftsButton(model);
+    }
     if (range === null || model === null) {
       return;
     }
@@ -600,6 +640,18 @@ export class GanttView extends ItemView {
       }
     }
     this.renderTicks(model);
+  }
+
+  /** 头部「应用顺延」按钮：显示待写条数；无待写时禁用（不是隐藏，保留可发现性）。 */
+  private renderApplyShiftsButton(model: GanttModel): void {
+    const button = this.applyShiftsEl;
+    if (button === null) {
+      return;
+    }
+    const pending = shiftWrites(model.bars).length;
+    button.setText(t("features.tasks.21b4feaf", { v0: pending }));
+    button.disabled = pending === 0 || this.applying;
+    button.title = pending === 0 ? t("features.tasks.60e4a8f0") : t("features.tasks.99bd5888", { v0: pending });
   }
 
   /** 头部日期刻度：每 7 天一个 `MM-DD` 标签（周一对齐），随水平滚动一起平移。 */
@@ -719,6 +771,77 @@ export class GanttView extends ItemView {
     }
   }
 
+  /** 依赖箭头层：放在 layer 里、行之前，随 layer 的 translateY 一起移动。 */
+  private createArrowLayer(layer: HTMLElement): SVGSVGElement {
+    const ns = "http://www.w3.org/2000/svg";
+    const svg = document.createElementNS(ns, "svg");
+    svg.setAttribute("class", "sl-gantt-arrows");
+    svg.dataset["ganttArrows"] = "1";
+    svg.style.position = "absolute";
+    svg.style.left = "0";
+    svg.style.top = "0";
+    svg.style.pointerEvents = "none";
+    svg.style.overflow = "visible";
+    const defs = document.createElementNS(ns, "defs");
+    const marker = document.createElementNS(ns, "marker");
+    marker.setAttribute("id", "sl-gantt-arrowhead");
+    marker.setAttribute("markerWidth", "6");
+    marker.setAttribute("markerHeight", "6");
+    marker.setAttribute("refX", "5");
+    marker.setAttribute("refY", "3");
+    marker.setAttribute("orient", "auto");
+    const head = document.createElementNS(ns, "path");
+    head.setAttribute("d", "M0,0 L6,3 L0,6 Z");
+    head.setAttribute("fill", "var(--text-muted, #888)");
+    marker.appendChild(head);
+    defs.appendChild(marker);
+    svg.appendChild(defs);
+    layer.appendChild(svg);
+    return svg;
+  }
+
+  /** 只画任一端在可见窗口内的依赖箭头；每次 paint 重绘（上界约 2× 窗口行数的边）。 */
+  private paintArrows(model: GanttModel): void {
+    const svg = this.arrowsEl;
+    if (svg === null) {
+      return;
+    }
+    const ns = "http://www.w3.org/2000/svg";
+    for (const old of [...svg.querySelectorAll("path[data-arrow]")]) {
+      old.remove();
+    }
+    svg.setAttribute("width", String(model.canvasWidth));
+    svg.setAttribute("height", String(model.totalHeight));
+    if (model.edges.length === 0) {
+      return;
+    }
+    const arrows = dependencyArrows(model.edges, model.bars, {
+      rowHeight: GANTT_ROW_HEIGHT,
+      barTop: BAR_TOP,
+      barHeight: BAR_HEIGHT,
+      offsetY: this.offsetY,
+    });
+    const start = this.windowStart;
+    const end = this.windowEnd;
+    for (const arrow of arrows) {
+      const visible =
+        (arrow.fromIndex >= start && arrow.fromIndex < end) ||
+        (arrow.toIndex >= start && arrow.toIndex < end);
+      if (!visible) {
+        continue;
+      }
+      const path = document.createElementNS(ns, "path");
+      path.setAttribute("d", arrow.d);
+      path.setAttribute("fill", "none");
+      path.setAttribute("stroke", "var(--text-muted, #888)");
+      path.setAttribute("stroke-width", "1.2");
+      path.setAttribute("marker-end", "url(#sl-gantt-arrowhead)");
+      path.setAttribute("opacity", "0.75");
+      path.dataset["arrow"] = `${arrow.from}→${arrow.to}`;
+      svg.appendChild(path);
+    }
+  }
+
   private paint(top: number, force = false): void {
     const model = this.model;
     const layer = this.layerEl;
@@ -769,6 +892,7 @@ export class GanttView extends ItemView {
       this.labelsLayerEl?.appendChild(label);
       this.mounted.set(index, { row, label });
     }
+    this.paintArrows(model);
   }
 
   /** 左列行首标签（不进时间轴的滚动坐标，因此不会被水平滚动带走、也不遮条）。 */
@@ -982,6 +1106,93 @@ export class GanttView extends ItemView {
   }
 
   /* ------------------------------------------------------------------ *
+   * G6-08 C：应用顺延（显式二次确认后写回 frontmatter start）
+   * ------------------------------------------------------------------ */
+
+  /**
+   * 用户入口（头部按钮与 `apply-gantt-shifts` 命令共用）：先弹确认框。
+   * 确认后才调用 `applyShifts()`；不自动写库。
+   */
+  requestApplyShifts(): void {
+    if (this.applying) {
+      new Notice(t("features.tasks.033cdb9b"));
+      return;
+    }
+    const writes = shiftWrites(this.model?.bars ?? []);
+    if (writes.length === 0) {
+      new Notice(t("features.tasks.60e4a8f0"));
+      return;
+    }
+    new ApplyShiftsModal(this.host.app, writes.map((item) => item.path), () => {
+      void this.applyShifts();
+    }).open();
+  }
+
+  /**
+   * 把当前模型里的顺延值逐条写回 `frontmatter.start`（C-04 §2 单键写，每次一个 mutationId）。
+   * 只在二次确认后调用；失败不静默（Notice 汇总 + `failed` 计数），写完重载模型并重绘。
+   */
+  async applyShifts(): Promise<ApplyShiftsResult> {
+    if (this.applying) {
+      new Notice(t("features.tasks.033cdb9b"));
+      return { written: 0, failed: 0 };
+    }
+    const model = this.model;
+    const writes = shiftWrites(model?.bars ?? []);
+    if (writes.length === 0) {
+      new Notice(t("features.tasks.60e4a8f0"));
+      return { written: 0, failed: 0 };
+    }
+    this.applying = true;
+    let written = 0;
+    let failed = 0;
+    let firstFailure: { path: string; code: string } | null = null;
+    try {
+      for (const item of writes) {
+        this.writeIndex += 1;
+        const mutationId = deriveMutationId(nextMutationId(), this.writeIndex);
+        const before = model?.bars.find((bar) => bar.path === item.path)?.baseStart ?? "";
+        const result = await writeFrontMatter(this.host.app, item.path, { start: item.start }, mutationId);
+        this.lastEdit = {
+          path: item.path,
+          field: "start",
+          from: before,
+          to: item.start,
+          ok: result.ok,
+          code: result.ok ? "" : String(result.reason ?? result.error ?? "io"),
+        };
+        if (result.ok) {
+          written += 1;
+        } else {
+          failed += 1;
+          if (firstFailure === null) {
+            firstFailure = { path: item.path, code: String(result.reason ?? result.error ?? "io") };
+          }
+        }
+      }
+    } finally {
+      this.applying = false;
+      this.reloadModel();
+      this.paint(this.scrollTop, true);
+      this.writeStats();
+      this.scheduleRefresh(300);
+    }
+    if (failed === 0) {
+      new Notice(t("features.tasks.b99811e3", { v0: written }));
+    } else {
+      new Notice(
+        t("features.tasks.05fc426a", {
+          v0: failed,
+          v1: written,
+          v2: firstFailure?.path ?? "",
+          v3: firstFailure?.code ?? "io",
+        }),
+      );
+    }
+    return { written, failed };
+  }
+
+  /* ------------------------------------------------------------------ *
    * 证据快照
    * ------------------------------------------------------------------ */
 
@@ -1039,6 +1250,39 @@ export class GanttView extends ItemView {
         issues: bar.issues,
       })),
     };
+  }
+}
+
+/** G6-08 C：写回前的二次确认框；确认按钮只负责关闭弹窗并回调，实际写在 `applyShifts()`。 */
+class ApplyShiftsModal extends Modal {
+  private readonly paths: readonly string[];
+  private readonly onConfirm: () => void;
+
+  constructor(app: App, paths: readonly string[], onConfirm: () => void) {
+    super(app);
+    this.paths = paths;
+    this.onConfirm = onConfirm;
+  }
+
+  override onOpen(): void {
+    this.titleEl.setText(t("features.tasks.6f0743f5"));
+    this.contentEl.createEl("p", { text: t("features.tasks.99bd5888", { v0: this.paths.length }) });
+    const list = this.contentEl.createEl("ul");
+    // 只列前 20 条，避免大库确认框不可用；总数已在上一行给出。
+    for (const path of this.paths.slice(0, 20)) {
+      list.createEl("li", { text: path });
+    }
+    if (this.paths.length > 20) {
+      list.createEl("li", { text: "…" });
+    }
+    const buttons = this.contentEl.createDiv({ cls: "modal-button-container" });
+    buttons.createEl("button", { text: t("features.tasks.4d0b4688") }).addEventListener("click", () => this.close());
+    buttons
+      .createEl("button", { cls: "mod-cta", text: t("features.tasks.54025dea") })
+      .addEventListener("click", () => {
+        this.close();
+        this.onConfirm();
+      });
   }
 }
 

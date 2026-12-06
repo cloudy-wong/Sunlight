@@ -1,9 +1,16 @@
 // Sunlight · 视图注册表与打开动作（main.ts 保持 ≤120 行的装配层）
-import type { App, ItemView, WorkspaceLeaf } from "obsidian";
+import { Notice, type App, type ItemView, type WorkspaceLeaf } from "obsidian";
 import type { SunlightSettings } from "../settings/schema";
 import { planForSettings } from "../settings/gating";
+import { t } from "../i18n/index";
 import { WORKBENCH_VIEW_TYPE, WorkbenchView, loadDeferredLeaf, writeOpenMetrics } from "./workbench";
-import { GANTT_COMMAND_ID, GANTT_VIEW_TYPE, GanttView, openGantt } from "../../features/tasks/gantt/gantt-view";
+import {
+  GANTT_APPLY_SHIFTS_COMMAND_ID,
+  GANTT_COMMAND_ID,
+  GANTT_VIEW_TYPE,
+  GanttView,
+  openGantt,
+} from "../../features/tasks/gantt/gantt-view";
 import {
   BOARD_COMMAND_ID,
   BOARD_VIEW_TYPE,
@@ -19,6 +26,7 @@ import {
 } from "../../features/projects/panel";
 import { TASK_TABLE_VIEW_TYPE } from "../../features/tasks/table/table-view";
 import { attachDocs, docsEnabled } from "../../features/docs/doc-schema";
+import { registerExportCommand } from "../../features/docs/export-command";
 import { DocOutlineView, openDocOutline } from "../../features/docs/doc-view";
 import {
   SLIDES_COMMAND_ID,
@@ -33,6 +41,13 @@ import {
   slidesViewState,
 } from "../../features/docs/slides-view";
 import { EventBus } from "../event-bus/bus";
+import {
+  SOURCES_COMMAND_ID,
+  SOURCES_COMMAND_NAME,
+  SOURCES_VIEW_TYPE,
+  SourcesView,
+  openSourcePanel,
+} from "../../features/research/source-panel";
 import { compareSnapshots, type SameSourceGate, type SameSourceRow } from "./row-snapshot";
 
 export interface ViewHost {
@@ -86,6 +101,21 @@ export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
       name: "打开甘特",
       callback: () => void openGantt(plugin.app),
     });
+    // G6-08 C：命令入口与头部按钮走同一 `requestApplyShifts()`（先二次确认再写库）。
+    plugin.addCommand?.({
+      id: GANTT_APPLY_SHIFTS_COMMAND_ID,
+      name: t("features.tasks.6f0743f5"),
+      callback: () => {
+        const view = plugin.app.workspace.getLeavesOfType(GANTT_VIEW_TYPE)[0]?.view as unknown as
+          | { requestApplyShifts?: () => void }
+          | undefined;
+        if (typeof view?.requestApplyShifts === "function") {
+          view.requestApplyShifts();
+          return;
+        }
+        new Notice(t("features.tasks.705225e5"));
+      },
+    });
   }
   if (plan.projects) {
     plugin.addCommand?.({
@@ -105,9 +135,19 @@ export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
       open: (project?: string) => openProjectPanel(plugin.app, { project }),
     };
   }
+  if (plan.research) {
+    plugin.addCommand?.({
+      id: SOURCES_COMMAND_ID,
+      name: SOURCES_COMMAND_NAME,
+      callback: () => void openSourcePanel(plugin.app),
+    });
+  }
   const registrations: ViewRegistration[] = [
     { type: WORKBENCH_VIEW_TYPE, create: (leaf) => new WorkbenchView(leaf, plugin) },
   ];
+  if (plan.research) {
+    registrations.push({ type: SOURCES_VIEW_TYPE, create: (leaf) => new SourcesView(leaf) });
+  }
   if (plan.tasks) {
     registrations.push({ type: GANTT_VIEW_TYPE, create: (leaf) => new GanttView(leaf, { app: plugin.app, settings: plugin.settings }) });
   }
@@ -140,6 +180,10 @@ export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
       id: SLIDES_COMMAND_ID,
       name: SLIDES_COMMAND_NAME,
       callback: () => void openSlides(plugin.app),
+    });
+    registerExportCommand({
+      app: plugin.app,
+      addCommand: (command) => plugin.addCommand?.(command),
     });
     // CDP/GUI 证据入口（GUI-BRIDGE 的一部分，不对外承诺）：打开指定文件的幻灯片、翻页、读状态。
     (globalThis as Record<string, unknown>).__SL_SLIDES__ = {
@@ -215,6 +259,8 @@ export function detachViews(plugin: ViewHost): void {
     }
   }
   plugin.app.workspace.detachLeavesOfType(GANTT_VIEW_TYPE);
+  // N2：来源面板 leaf 走同一卸载入口。
+  plugin.app.workspace.detachLeavesOfType(SOURCES_VIEW_TYPE);
   // P-33：项目面板的 leaf 由本视图自己的 detach 入口统一关闭（C-02 §2.6 onunload 反注册）。
   detachProjectPanel(plugin.app);
   // P-48：幻灯片 leaf 走同一卸载入口（视图 onunload 里还会清 rAF/监听）。
