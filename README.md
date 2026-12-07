@@ -12,13 +12,13 @@
 <p align="center">
   <code>Obsidian 1.10.2+</code> ·
   <code>MIT</code> ·
-  <code>v0.9.4 alpha</code> ·
+  <code>v0.9.7 alpha</code> ·
   <code>Desktop + Mobile</code>
 </p>
 
 ---
 
-> **Alpha · 0.9.4** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
+> **Alpha · 0.9.7** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
 
 ## Screenshots
 
@@ -63,17 +63,17 @@ Requires **Obsidian 1.10.2 or later**. Desktop and mobile are both supported (`i
 
 ### Community plugins
 
-Sunlight is listed in the Obsidian community plugin directory (**0.9.3** reviewed). Search for **Sunlight** under **Settings → Community plugins → Browse**; the directory offers **0.9.4** once it passes review — until then use BRAT or a manual install.
+Sunlight is published in the Obsidian community plugin directory (search for **Sunlight** under **Settings → Community plugins → Browse**). The directory can lag behind the latest release (currently **0.9.7**); if it shows an older version, use BRAT or a manual install.
 
 ### BRAT (recommended for the alpha)
 
 1. Install and enable [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 2. Add `cloudy-wong/Sunlight` as a beta plugin.
-3. Select version `0.9.4`, install, and enable it.
+3. Select version `0.9.7`, install, and enable it.
 
 ### Manual installation
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.3 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.4).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.7 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.7).
 2. Put them in `<your-vault>/.obsidian/plugins/sunlight/`.
 3. Restart Obsidian and enable **Sunlight** under **Settings → Community plugins**.
 
@@ -86,20 +86,21 @@ Back up your vault before upgrading. Sunlight only writes vault files and its ow
 - **Opt-in allowlist.** After enabling the master switch, the only network paths are:
   - `api.ouraring.com` (HTTPS) for Oura, which also requires `privacy.ouraEnabled`; this release defaults to file import;
   - user-initiated web clips, fetching only the `http`/`https` URL you confirm;
-  - user-defined HTTPS hosts (empty by default) for a self-hosted Life OS proxy.
-- **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. All network paths stop immediately; no restart required.
+  - user-defined HTTPS hosts (empty by default) for a self-hosted Life OS proxy;
+  - `api.open-meteo.com` (HTTPS) for journal weather and `{{weather}}`, and only when `privacy.weatherCity` is set. The city is resolved locally (built-in list or `lat,lon`); only coordinates and the date are sent.
+- **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. Clear the weather city to stop weather requests; all network paths stop immediately, no restart required.
 
 See [`docs/privacy.md`](docs/privacy.md) for the full policy.
 
-## Known limitations (0.9.4 alpha)
+## Known limitations (0.9.7 alpha)
 
 - The API, settings keys, and view names may change in minor releases. Back up first.
 - Runtime i18n (`t()` + the `zh-CN` pack) landed in 0.9.3; additional locale packs are planned for v1.1.
 - Oura direct sync is experimental and off by default; file import (JSON/CSV) is the recommended path.
 - Obsidian Publish has no public deployment API. Sunlight provides a publish checklist and local static export, not automatic deployment.
 - PDF margin notes do not modify the PDF file. The mobile margin view's first-paint gap was fixed in 0.9.3: the first annotation is visible on the first screen.
-- Weather fields are not wired in 0.9.3 (they make no requests); the privacy policy will be updated when they are.
-- `0.9.4` is pending community review; `0.9.3` is already listed.
+- Weather is off by default. After enabling network and setting a city, new journal notes and folder templates fetch open-meteo weather; leaving the city empty sends no request. **The weather-city feature ships in the source tree for the release after 0.9.7; a directory build that predates it will not show the setting.**
+- The community directory may lag behind the latest release (0.9.7); BRAT and manual installs track the current version.
 
 ## Development
 
