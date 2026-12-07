@@ -50,7 +50,7 @@ Sunlight is organized into 14 domains. Seven are enabled by default; the rest ar
 | **Tasks** — table, board, Gantt, dependencies, recurring rules | **Academic writing** — citations, outline, slides, static export |
 | **Queries** — query blocks and views on top of `.base` | **Documents & publishing** — publish checklist, static export |
 | **Capture** — URI, clipboard, web clips | **Life OS** — sleep, activity, finance, trend dashboards |
-| **Journal** — daily-note templates, weather fields, periodic notes | **Personal CRM** — last contact, “who to reach out to” |
+| **Journal** — daily-note templates, periodic notes | **Personal CRM** — last contact, “who to reach out to” |
 | **Projects** — project panel, templates, aggregate views | **PDF margin notes** — read-only PDFs, page-anchored annotations |
 | **Library** — media and collection schemas, sort/filter | **Canvas** — writing control room, idea collision board |
 | **Automation** — save hooks, formatting rules, last-updated | — |
@@ -86,9 +86,9 @@ Back up your vault before upgrading. Sunlight only writes vault files and its ow
 - **Opt-in allowlist.** After enabling the master switch, the only network paths are:
   - `api.ouraring.com` (HTTPS) for Oura, which also requires `privacy.ouraEnabled`; this release defaults to file import;
   - user-initiated web clips, fetching only the `http`/`https` URL you confirm;
-  - a host allowlist reserved for future self-hosted Life OS proxy support (not configurable in 0.9.7);
-  - `api.open-meteo.com` (HTTPS) for journal weather and `{{weather}}`, and only when `privacy.weatherCity` is set. The city is resolved locally (built-in list or `lat,lon`); only coordinates and the date are sent.
-- **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. Clear the weather city to stop weather requests; all network paths stop immediately, no restart required.
+  - a host allowlist reserved for future self-hosted Life OS proxy support (not configurable in 0.9.7).
+- **Weather is not wired in the public 0.9.7 build.** `api.open-meteo.com` weather and `privacy.weatherCity` land in the release after 0.9.7; until then, no weather request is made.
+- **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. All network paths stop immediately, no restart required.
 
 See [`docs/privacy.md`](docs/privacy.md) for the full policy.
 
@@ -98,8 +98,8 @@ See [`docs/privacy.md`](docs/privacy.md) for the full policy.
 - Runtime i18n (`t()` + the `zh-CN` pack) landed in 0.9.3; additional locale packs are planned for v1.1.
 - Oura direct sync is experimental and off by default; file import (JSON/CSV) is the recommended path.
 - Obsidian Publish has no public deployment API. Sunlight provides a publish checklist and local static export, not automatic deployment.
-- PDF margin notes do not modify the PDF file. The mobile margin view's first-paint gap was fixed in 0.9.3: the first annotation is visible on the first screen.
-- Weather is off by default. After enabling network and setting a city, new journal notes and folder templates fetch open-meteo weather; leaving the city empty sends no request. **The weather-city feature ships in the source tree for the release after 0.9.7; a directory build that predates it will not show the setting.**
+- PDF margin notes do not modify the PDF file. The mobile margin view's first-paint gap was fixed in 0.9.3: the first annotation is visible on the first screen. The annotated-copy command is covered by desktop tests; real-device verification (A5) is still pending.
+- Weather is off by default and **not wired in the public 0.9.7 build**. The weather-city setting and open-meteo path ship in the release after 0.9.7; a directory build that predates it will not show the setting.
 - The community directory may lag behind the latest release (0.9.7); BRAT and manual installs track the current version.
 
 ## Development
