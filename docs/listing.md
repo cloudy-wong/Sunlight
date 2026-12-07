@@ -50,7 +50,7 @@ Current repository assets: `docs/assets/table.png` and `docs/assets/filter.png` 
 
 ## Notes for reviewers
 
-- **Network**: `privacy.networkEnabled` defaults to `false`; a fresh install makes no requests. The only opt-in paths are Oura (file import by default), user-confirmed web clips, and an optional self-hosted HTTPS host.
+- **Network**: `privacy.networkEnabled` defaults to `false`; a fresh install makes no requests. The only opt-in paths are Oura (file import by default), user-confirmed web clips, and a host allowlist reserved for future self-hosted proxy support (not configurable in 0.9.7).
 - **Telemetry**: none. No analytics, crash reporting, or usage data.
 - **Vault enumeration**: the workbench builds an in-memory index from vault files so tables, queries, and boards can render. Nothing leaves the vault.
 - **Clipboard**: read only when the user runs a capture command; no background polling.

@@ -88,7 +88,7 @@ Sunlight 已发布到 Obsidian 社区插件市场。在 **设置 → 第三方�
 - **联网是白名单制。** 打开总开关后，只有以下路径：
   - `api.ouraring.com`（HTTPS）：Oura 直连，还需打开 `privacy.ouraEnabled`；本版本默认只支持文件导入；
   - 用户主动发起的网页剪藏：只抓取你确认过的 `http`/`https` URL；
-  - 用户自定义 HTTPS 主机（默认空）：用于自建 Life OS 代理/中转；
+  - 预留的自定义 HTTPS 主机白名单（默认空；0.9.7 暂无设置项）：用于未来的自建 Life OS 代理/中转；
   - `api.open-meteo.com`（HTTPS）：日记天气与 `{{weather}}`，仅在 `privacy.weatherCity` 设置后；城市在本地解析（内置表或 `lat,lon`），只发送经纬度与日期。
 - **关闭方法。** **设置 → Sunlight → 隐私 → 允许联网**；清空天气城市可停止天气请求；关闭后所有出网路径立即归零，无需重启。
 

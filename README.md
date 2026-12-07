@@ -86,7 +86,7 @@ Back up your vault before upgrading. Sunlight only writes vault files and its ow
 - **Opt-in allowlist.** After enabling the master switch, the only network paths are:
   - `api.ouraring.com` (HTTPS) for Oura, which also requires `privacy.ouraEnabled`; this release defaults to file import;
   - user-initiated web clips, fetching only the `http`/`https` URL you confirm;
-  - user-defined HTTPS hosts (empty by default) for a self-hosted Life OS proxy;
+  - a host allowlist reserved for future self-hosted Life OS proxy support (not configurable in 0.9.7);
   - `api.open-meteo.com` (HTTPS) for journal weather and `{{weather}}`, and only when `privacy.weatherCity` is set. The city is resolved locally (built-in list or `lat,lon`); only coordinates and the date are sent.
 - **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. Clear the weather city to stop weather requests; all network paths stop immediately, no restart required.
 
