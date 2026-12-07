@@ -116,6 +116,6 @@ Tested with Node.js 24 and pnpm 12. The plugin targets Obsidian `1.10.2+` and bu
 
 ## License
 
-MIT — see [`LICENSE`](LICENSE). Author: Sunlight Contributors.
+MIT — see [`LICENSE`](LICENSE). Author: Cloudy Wong.
 
 [Privacy policy](docs/privacy.md) · [Chinese README](README.zh-CN.md)

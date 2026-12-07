@@ -118,6 +118,6 @@ pnpm lint
 
 ## 许可
 
-MIT，见 [`LICENSE`](LICENSE)。作者：Sunlight Contributors。
+MIT，见 [`LICENSE`](LICENSE)。作者：Cloudy Wong。
 
 [隐私政策](docs/privacy.md) · [English README](README.md)
