@@ -55,7 +55,7 @@ Sunlight is organized into 14 domains. Seven are enabled by default; the rest ar
 | **Library** — media and collection schemas, sort/filter | **Canvas** — writing control room, idea collision board |
 | **Automation** — save hooks, formatting rules, last-updated | — |
 
-The main entry point is the **Sunlight** command group in the command palette (the current UI copy is Chinese, so the workbench command appears under that group). Views can also be opened from the ribbon or the file menu, depending on the domain.
+The main entry point is the **Sunlight** command group in the command palette (the current UI copy is Chinese, so the workbench command appears under that group). Domain cards on the workbench open the matching command, or a scoped workbench when the domain has no dedicated command.
 
 ## Installation
 
