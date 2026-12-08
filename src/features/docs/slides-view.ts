@@ -319,7 +319,7 @@ export function buildSlideElement(
     attr: {
       "data-slide": String(page.index),
       "data-slide-index": String(page.index),
-      "aria-label": `第 ${page.index} 页`,
+      "aria-label": t("features.docs.873fc26d", { v0: page.index }),
     },
   });
   section.style.position = "absolute";

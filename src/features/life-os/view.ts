@@ -21,6 +21,8 @@ import { renderSafe } from "../../error-boundary";
 import { buildChart, type ChartModel, type TrendSeries } from "./chart";
 import { renderEntryForm, saveJournalEntry, type LifeOsEntryPatch, type LifeOsSaveResult } from "./entry";
 import { attachOuraRuntime, OURA_IMPORT_COMMAND_ID, type OuraImportRuntime } from "./product";
+import { BUDGET_FOLDER } from "./budget";
+import { monthlyReport, type ReportBudget } from "./report";
 import { trend, type TrendMetric, type TrendRecord } from "./trend";
 import { t } from "../../core/i18n/index";
 
@@ -129,6 +131,7 @@ export class LifeOsView extends ItemView {
   private tableEl: HTMLElement | null = null;
   private hoverEl: HTMLElement | null = null;
   private statusEl: HTMLElement | null = null;
+  private monthlyEl: HTMLElement | null = null;
   private chart: ChartModel | null = null;
   private series: TrendSeries[] = [];
   private windowSelect: HTMLSelectElement | null = null;
@@ -196,6 +199,7 @@ export class LifeOsView extends ItemView {
     this.tableEl = null;
     this.hoverEl = null;
     this.statusEl = null;
+    this.monthlyEl = null;
     this.chart = null;
     this.series = [];
     this.windowSelect = null;
@@ -295,6 +299,7 @@ export class LifeOsView extends ItemView {
     });
 
     this.statusEl = root.createDiv({ cls: "sl-lifeos-summary", attr: { role: "status", "data-role": "summary" } });
+    this.monthlyEl = root.createDiv({ cls: "sl-lifeos-monthly", attr: { "data-role": "monthly" } });
     this.chartEl = root.createDiv({ cls: "sl-lifeos-chart-wrap" });
     this.hoverEl = root.createDiv({ cls: "sl-lifeos-hover", attr: { "data-role": "hover", "aria-live": "polite" } });
     this.hoverEl.style.display = "none";
@@ -307,6 +312,27 @@ export class LifeOsView extends ItemView {
       today: todayLocal(new Date()),
       save: (date: string, patch: LifeOsEntryPatch) => this.saveEntry(date, patch),
     });
+  }
+
+  /** `Ledger/budgets/**` 的预算 frontmatter（B3 月报输入；不参与趋势）。 */
+  private collectBudgets(): ReportBudget[] {
+    const budgets: ReportBudget[] = [];
+    for (const file of this.host.app.vault.getMarkdownFiles()) {
+      if (!file.path.startsWith(`${BUDGET_FOLDER}/`)) {
+        continue;
+      }
+      const frontmatter = this.host.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
+      if (frontmatter.type !== "budget") {
+        continue;
+      }
+      budgets.push({
+        period: frontmatter.period,
+        category: frontmatter.category,
+        limit: frontmatter.limit,
+        currency: frontmatter.currency,
+      });
+    }
+    return budgets;
   }
 
   private syncControls(): void {
@@ -364,6 +390,10 @@ export class LifeOsView extends ItemView {
     const ledger: TrendRecord[] = [];
     for (const file of this.host.app.vault.getMarkdownFiles()) {
       const path = file.path;
+      if (path.startsWith(`${BUDGET_FOLDER}/`)) {
+        // B3：`Ledger/budgets/**` 是预算笔记，不是账目；不进收支/趋势。
+        continue;
+      }
       const isJournal = path.startsWith("Journal/");
       const isLedger = path.startsWith("Ledger/");
       if (!isJournal && !isLedger) {
@@ -371,7 +401,7 @@ export class LifeOsView extends ItemView {
       }
       const frontmatter = this.host.app.metadataCache.getFileCache(file)?.frontmatter ?? {};
       const rawDate = typeof frontmatter.date === "string" ? frontmatter.date : dateFromFileName(path);
-      const record: TrendRecord = {
+      const record: TrendRecord & { category?: unknown } = {
         path,
         date: rawDate,
         mtime: file.stat?.mtime ?? 0,
@@ -380,6 +410,7 @@ export class LifeOsView extends ItemView {
         amount: frontmatter.amount,
         currency: frontmatter.currency,
         direction: frontmatter.direction,
+        category: frontmatter.category,
       };
       (isJournal ? journal : ledger).push(record);
     }
@@ -393,6 +424,7 @@ export class LifeOsView extends ItemView {
     const started = performance.now();
     const today = todayLocal(new Date());
     const records = this.collectRecords();
+    const budgets = this.collectBudgets();
     const recordsFor = (metric: LifeOsMetric): TrendRecord[] =>
       metric === "spend" ? records.ledger : records.journal;
     this.series = METRIC_VALUES.map((metric) => {
@@ -430,7 +462,54 @@ export class LifeOsView extends ItemView {
     }
 
     this.renderTable(today, records.journal, records.ledger);
+    this.renderMonthly(today, records.ledger, budgets);
     this.renderMs = Math.round((performance.now() - started) * 100) / 100;
+  }
+
+  /** B3「本月」段：收入/支出/结余 + 超支分类 + 未设预算分类（文本行，不重写看板）。 */
+  private renderMonthly(today: string, ledgerRecords: TrendRecord[], budgets: ReportBudget[]): void {
+    const target = this.monthlyEl;
+    if (target === null) {
+      return;
+    }
+    target.empty();
+    const month = today.slice(0, 7);
+    const report = monthlyReport({ records: ledgerRecords, budgets, month });
+    const amount = (cents: number): string => (cents / 100).toFixed(2);
+
+    target.createEl("h3", {
+      cls: "sl-lifeos-subtitle",
+      text: t("features.life-os.554a142e", { v0: month }),
+    });
+    target.createDiv({
+      cls: "sl-lifeos-monthly-line",
+      attr: { "data-role": "monthly-totals" },
+      text: t("features.life-os.53060952", {
+        v0: amount(report.incomeCents),
+        v1: amount(report.expenseCents),
+        v2: amount(report.netCents),
+      }),
+    });
+    if (report.totalBudgetCents !== null) {
+      target.createDiv({
+        cls: "sl-lifeos-monthly-line",
+        attr: { "data-role": "monthly-budget" },
+        text: t("features.life-os.674d954d", { v0: amount(report.totalBudgetCents) }) + (report.overTotal ? " · " + t("features.life-os.42575419") : ""),
+      });
+    }
+    const over = report.byCategory.filter((item) => item.over).map((item) => item.category);
+    target.createDiv({
+      cls: "sl-lifeos-monthly-line",
+      attr: { "data-role": "monthly-over" },
+      text: t("features.life-os.af576229", { v0: over.length === 0 ? "—" : over.join("、") }),
+    });
+    target.createDiv({
+      cls: "sl-lifeos-monthly-line",
+      attr: { "data-role": "monthly-missing" },
+      text: t("features.life-os.44b4c418", {
+        v0: report.missingBudgets.length === 0 ? "—" : report.missingBudgets.join("、"),
+      }),
+    });
   }
 
   /** 明细表：最近 30 天，6 列（日期/睡眠/运动/支出/情绪/天气）；窄屏表头折两行。 */

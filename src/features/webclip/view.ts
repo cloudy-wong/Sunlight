@@ -246,7 +246,7 @@ export class WebclipView extends ItemView {
       cls: "sl-clip-template",
       attr: {
         "data-clip-template-select": "1",
-        "aria-label": "站点模板",
+        "aria-label": t("features.webclip.256724a9"),
         title: t("features.webclip.830aa8c3"),
       },
     });

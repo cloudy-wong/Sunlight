@@ -162,7 +162,7 @@ export class LibraryView extends ItemView {
     this.toolbarEl = this.shellEl.createDiv({ cls: "sl-library-toolbar" });
     const filterButton = this.toolbarEl.createEl("button", { cls: "sl-library-filter touch-target", text: t("features.library.dcce9a14") });
     filterButton.setAttribute("data-action", "filter");
-    filterButton.setAttribute("aria-label", "打开筛选面板");
+    filterButton.setAttribute("aria-label", t("features.library.35dd92c7"));
     filterButton.style.minWidth = `${TOUCH_TARGET_SIZE}px`;
     filterButton.style.minHeight = `${TOUCH_TARGET_SIZE}px`;
     filterButton.style.boxSizing = "border-box";

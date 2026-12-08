@@ -4,7 +4,7 @@ import { loadSettings, migrateSettings } from "./core/settings/migrate";
 import { planForSettings, reloadRequiredFlags, type RegistrationPlan } from "./core/settings/gating";
 import { EventBus } from "./core/event-bus/bus";
 import { SunlightSettingTab } from "./core/settings/tab";
-import { t } from "./core/i18n/index";
+import { detectLocale, setLocale, t } from "./core/i18n/index";
 import { createStatusBar, updateStatusBar } from "./core/view-kit/status-bar";
 import { detachViews, openWorkbench, viewRegistrations } from "./core/view-kit/registry";
 import { detachBasesLeaves, registerSunlightBasesView } from "./features/bases-query/view";
@@ -12,11 +12,13 @@ import { attachBaseMigration } from "./features/bases-query/base-migrate";
 import { attachQueryBlocks } from "./features/bases-query/query-block-live";
 import { runQueryFromActiveFile } from "./features/bases-query/run-query";
 import { attachTaskTable, type TaskTableAttachment } from "./features/tasks/table/table-view";
+import { registerNewTaskCommand } from "./features/tasks/new-task-command";
 import { registerCaptureCommands } from "./features/capture/commands";
 import { attachLibraryView, detachLibrary } from "./features/library/library-view";
 import { attachFolderTemplates } from "./features/automation/folder-templates";
 import { attachSaveHook } from "./features/automation/save-hook";
-import { attachJournalMode, openTodayJournal, registerJournalPeriodCommands, registerWritebackJournalCommand } from "./features/journal/commands";
+import { attachJournalMode, createJournalWeatherProvider, openTodayJournal, registerJournalPeriodCommands, registerWritebackJournalCommand } from "./features/journal/commands";
+import { configureWeatherTransport } from "./features/journal/weather";
 import { attachJournalMobileCss } from "./features/journal/mobile-css";
 import { attachFollowup, detachFollowup } from "./features/crm/followup-view";
 import { JOURNAL_COMMAND_NAMES } from "./features/journal/journal-ops";
@@ -34,6 +36,8 @@ import { attachCanvasTouch, type CanvasTouchAttachment } from "./features/canvas
 import { attachCanvasQuarantine, type CanvasQuarantineAttachment } from "./features/canvas-room/quarantine";
 import { attachWebclip, type WebclipAttachment } from "./features/webclip/view";
 import { attachLifeOs, type LifeOsAttachment } from "./features/life-os/view";
+import { registerNewLedgerEntryCommand } from "./features/life-os/ledger-command";
+import { registerSetBudgetCommand } from "./features/life-os/budget-command";
 import { createNetworkGuard, type NetworkGuard } from "./features/life-os/network-guard";
 import { appendOuraDecision } from "./features/life-os/product";
 import type { OuraDirectDecision } from "./features/life-os/oauth";
@@ -50,9 +54,15 @@ export default class SunlightPlugin extends Plugin {
   settingsChangeCount = 0;
   /**
    * P-65 · Oura 直连的唯一出网封装（`NetworkGuard`）：设置页二次确认、证据探针都读同一实例。
-   * `requestUrl` 只在本装配层注入一次（全仓扫描白名单见 `tests/unit/repo-network-allowlist.spec.ts`）。
+   * `requestUrl` 只在本装配层注入（NetworkGuard + 天气传输；全仓扫描白名单见
+   * `tests/unit/repo-network-allowlist.spec.ts`）。
    */
   ouraGuard: NetworkGuard = createNetworkGuard({ getSettings: () => this.settings.privacy });
+  /**
+   * B4 · automation `{{weather}}` 的注入点（与日记新建共用同一 provider）。
+   * 每次调用重新读当前 settings，避免外部变更后持有旧对象。
+   */
+  weatherProvider = async (): Promise<string> => createJournalWeatherProvider(this.settings)();
   private tab: SunlightSettingTab | null = null;
   private statusEl: HTMLElement | null = null;
   private reloadTimer: number | null = null;
@@ -68,10 +78,23 @@ export default class SunlightPlugin extends Plugin {
 
   override async onload(): Promise<void> {
     await this.applyLoadedSettings();
+    // C 批：读取设置后按平台语言切语言包（en 以 moment.locale() 开头 en 时启用；否则 zh-CN）。
+    setLocale(detectLocale());
     // P-65：把真实 requestUrl 注入 NetworkGuard（唯一出网封装）。默认两开关都 false 时它一次都不发。
     this.ouraGuard = createNetworkGuard({
       getSettings: () => this.settings.privacy,
       transport: (request) => this.ouraTransport(request),
+    });
+    // B4：天气也只在 `networkEnabled=true` 且 `weatherCity` 可解析时才走到这里（fetchWeather 内部门控）。
+    configureWeatherTransport(async (url) => {
+      const response = await requestUrl({ url, throw: false });
+      let json: unknown = null;
+      try {
+        json = response.json;
+      } catch {
+        json = null;
+      }
+      return { status: response.status, text: response.text, json };
     });
     // C-03 §4.4：命令/视图/钩子只按本次 flag 计算一次；未开启的域在 onload 里根本不注册。
     const plan: RegistrationPlan = planForSettings(this.settings);
@@ -91,6 +114,8 @@ export default class SunlightPlugin extends Plugin {
     // P-15 装配：任务表格视图 + `open-task-table` 命令 + 事件总线/撤销栈（业务全在 features/tasks/table）。
     if (plan.tasks) {
       this.taskTable = attachTaskTable(this);
+      // G2-04 装配：契约命令 `new-task`（D1 §6）→ Modal → `tasks/<标题>.md`（模板在 features/tasks）。
+      registerNewTaskCommand(this);
     } else {
       // 审计 p0b F2：tasks 关闭时不注册表格，也不能把上一次运行的 `__SL_TASK_TABLE__` 留给
       // 其他域（capture/lifeOs 读的是本进程内存总线）。
@@ -192,6 +217,11 @@ export default class SunlightPlugin extends Plugin {
     // P-64 装配：`flags.lifeOs=true` 才注册 `sunlight-lifeos` 视图 + 「打开 Life OS」「记录睡眠」两条命令
     // （三处同一门控，C-03 §4.4；业务全在 features/life-os）。P-65 同门控再注册「导入 Oura 导出」。
     this.lifeOs = attachLifeOs(this, bus);
+    // completeness B2：逐笔账本入口（`Ledger/<date>-<slug>.md` + 自动分类/收入），同一 lifeOs 门控。
+    if (plan.lifeOs) {
+      registerNewLedgerEntryCommand(this);
+      registerSetBudgetCommand(this);
+    }
     // P-68 装配：注册 `sunlight-followup` 视图 + `open-followup` 命令（「该联系谁」CRM 提醒与纠错）。
     if (plan.crm) {
       attachFollowup(this);
@@ -199,6 +229,7 @@ export default class SunlightPlugin extends Plugin {
   }
 
   override onunload(): void {
+    configureWeatherTransport(null);
     if (this.reloadTimer !== null) {
       window.clearTimeout(this.reloadTimer);
       this.reloadTimer = null;

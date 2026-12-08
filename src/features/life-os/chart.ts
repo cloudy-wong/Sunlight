@@ -15,6 +15,7 @@
  * 颜色/字号/间距逐值取自 `docs/design-tokens.md`（本卡新建）。
  */
 import type { SeriesPoint } from "./trend";
+import { t } from "../../core/i18n/index";
 
 /** 三条趋势的 metric（与 P-63 的 `TrendMetric` 同值，本卡不新增字段名）。 */
 export type ChartMetric = "sleep_hours" | "exercise_min" | "spend";
@@ -257,7 +258,7 @@ export function buildChart(
     viewBox: `0 0 ${width} ${viewBoxHeight}`,
     width: "100%",
     role: "img",
-    "aria-label": `Life OS 趋势图（${list.map((item) => item.metric).join(" / ")}）`,
+    "aria-label": t("features.life-os.745b46c9", { v0: list.map((item) => item.metric).join(" / ") }),
     class: "sl-lifeos-chart",
     "data-metric": primary,
     "data-days": n,

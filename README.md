@@ -12,13 +12,13 @@
 <p align="center">
   <code>Obsidian 1.10.2+</code> ·
   <code>MIT</code> ·
-  <code>v0.9.7 alpha</code> ·
+  <code>v0.9.8 alpha</code> ·
   <code>Desktop + Mobile</code>
 </p>
 
 ---
 
-> **Alpha · 0.9.7** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
+> **Alpha · 0.9.8** — the core flows work, but settings keys, commands, and view names may change in minor releases. Back up your vault before upgrading.
 
 ## Screenshots
 
@@ -50,7 +50,7 @@ Sunlight is organized into 14 domains. Seven are enabled by default; the rest ar
 | **Tasks** — table, board, Gantt, dependencies, recurring rules | **Academic writing** — citations, outline, slides, static export |
 | **Queries** — query blocks and views on top of `.base` | **Documents & publishing** — publish checklist, static export |
 | **Capture** — URI, clipboard, web clips | **Life OS** — sleep, activity, finance, trend dashboards |
-| **Journal** — daily-note templates, periodic notes | **Personal CRM** — last contact, “who to reach out to” |
+| **Journal** — daily-note templates, weather fields, periodic notes | **Personal CRM** — last contact, “who to reach out to” |
 | **Projects** — project panel, templates, aggregate views | **PDF margin notes** — read-only PDFs, page-anchored annotations |
 | **Library** — media and collection schemas, sort/filter | **Canvas** — writing control room, idea collision board |
 | **Automation** — save hooks, formatting rules, last-updated | — |
@@ -63,17 +63,17 @@ Requires **Obsidian 1.10.2 or later**. Desktop and mobile are both supported (`i
 
 ### Community plugins
 
-Sunlight is published in the Obsidian community plugin directory (search for **Sunlight** under **Settings → Community plugins → Browse**). The directory can lag behind the latest release (currently **0.9.7**); if it shows an older version, use BRAT or a manual install.
+Sunlight is published in the Obsidian community plugin directory (search for **Sunlight** under **Settings → Community plugins → Browse**). The directory can lag behind the latest release (currently **0.9.8**); if it shows an older version, use BRAT or a manual install.
 
 ### BRAT (recommended for the alpha)
 
 1. Install and enable [BRAT](https://github.com/TfTHacker/obsidian42-brat).
 2. Add `cloudy-wong/Sunlight` as a beta plugin.
-3. Select version `0.9.7`, install, and enable it.
+3. Select version `0.9.8`, install, and enable it.
 
 ### Manual installation
 
-1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.7 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.7).
+1. Download `main.js`, `manifest.json`, and `styles.css` from the [0.9.8 release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.8).
 2. Put them in `<your-vault>/.obsidian/plugins/sunlight/`.
 3. Restart Obsidian and enable **Sunlight** under **Settings → Community plugins**.
 
@@ -86,21 +86,21 @@ Back up your vault before upgrading. Sunlight only writes vault files and its ow
 - **Opt-in allowlist.** After enabling the master switch, the only network paths are:
   - `api.ouraring.com` (HTTPS) for Oura, which also requires `privacy.ouraEnabled`; this release defaults to file import;
   - user-initiated web clips, fetching only the `http`/`https` URL you confirm;
-  - a host allowlist reserved for future self-hosted Life OS proxy support (not configurable in 0.9.7).
-- **Weather is not wired in the public 0.9.7 build.** `api.open-meteo.com` weather and `privacy.weatherCity` land in the release after 0.9.7; until then, no weather request is made.
-- **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. All network paths stop immediately, no restart required.
+  - a host allowlist reserved for future self-hosted Life OS proxy support (not configurable in 0.9.8);
+  - `api.open-meteo.com` (HTTPS) for journal weather and `{{weather}}`, and only when `privacy.weatherCity` is set (since 0.9.8). The city is resolved locally (built-in list or `lat,lon`); only coordinates and the date are sent.
+- **Turn it off.** **Settings → Sunlight → Privacy → Allow network**. Clear the weather city to stop weather requests; all network paths stop immediately, no restart required.
 
 See [`docs/privacy.md`](docs/privacy.md) for the full policy.
 
-## Known limitations (0.9.7 alpha)
+## Known limitations (0.9.8 alpha)
 
 - The API, settings keys, and view names may change in minor releases. Back up first.
 - Runtime i18n (`t()` + the `zh-CN` pack) landed in 0.9.3; additional locale packs are planned for v1.1.
 - Oura direct sync is experimental and off by default; file import (JSON/CSV) is the recommended path.
 - Obsidian Publish has no public deployment API. Sunlight provides a publish checklist and local static export, not automatic deployment.
 - PDF margin notes do not modify the PDF file. The mobile margin view's first-paint gap was fixed in 0.9.3: the first annotation is visible on the first screen. The annotated-copy command is covered by desktop tests; real-device verification (A5) is still pending.
-- Weather is off by default and **not wired in the public 0.9.7 build**. The weather-city setting and open-meteo path ship in the release after 0.9.7; a directory build that predates it will not show the setting.
-- The community directory may lag behind the latest release (0.9.7); BRAT and manual installs track the current version.
+- Weather is off by default. Since 0.9.8 the weather-city setting ships in the public build; after enabling network and setting a city, new journal notes and folder templates fetch open-meteo weather; leaving the city empty sends no request.
+- The community directory may lag behind the latest release (0.9.8); BRAT and manual installs track the current version.
 
 ## Development
 

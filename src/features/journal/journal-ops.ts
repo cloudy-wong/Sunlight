@@ -31,6 +31,7 @@ import {
 import { fillJournalTemplate } from "./fill";
 import { buildJournalRows, type JournalRow } from "./panel";
 import { fetchWeather } from "./weather";
+import { resolveWeatherLocation } from "./cities";
 
 export const JOURNAL_COMMAND_IDS = {
   openToday: "open-journal",
@@ -221,7 +222,10 @@ export async function openJournal(host: JournalHost, options: { date?: IsoDate }
   await host.ensureFolder(folder);
   const template = await host.read(DAILY_TEMPLATE_PATH);
   const templateUsed = template !== null;
-  const weather = await fetchWeather(date, { networkEnabled: host.settings.privacy.networkEnabled });
+  const weather = await fetchWeather(date, {
+    networkEnabled: host.settings.privacy.networkEnabled,
+    location: resolveWeatherLocation(host.settings.privacy.weatherCity),
+  });
   const filled = fillJournalTemplate(template ?? FALLBACK_DAILY_TEMPLATE, {
     date,
     title: date,

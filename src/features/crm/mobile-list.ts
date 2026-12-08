@@ -205,7 +205,7 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
     const contacted = actions.createEl("button", { cls: "sl-followup-action", text: FOLLOWUP_BUTTON_CONTACT });
     contacted.setAttribute("data-action", "contacted");
     contacted.setAttribute("data-path", row.path);
-    contacted.setAttribute("aria-label", `把 ${row.title} 记为今天已联系`);
+    contacted.setAttribute("aria-label", t("features.crm.786ead0a", { v0: row.title }));
     applyButtonChrome(contacted);
     contacted.addEventListener("click", () => state.onContacted?.(row));
     buttons += 1;
@@ -214,7 +214,7 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
     notContact.setAttribute("data-action", "not-contact");
     notContact.setAttribute("data-path", row.path);
     notContact.setAttribute("data-source", row.source ?? "");
-    notContact.setAttribute("aria-label", `不是联系：拉黑 ${row.source ?? "该来源"}`);
+    notContact.setAttribute("aria-label", t("features.crm.fefd3e38", { v0: row.source ?? t("features.crm.3276d622") }));
     applyButtonChrome(notContact);
     notContact.addEventListener("click", () => state.onNotContact?.(row));
     buttons += 1;

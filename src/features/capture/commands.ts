@@ -16,7 +16,7 @@ import { Notice, Platform, type App, type Command, type TFile } from "obsidian";
 import { EventBus, toIsoTimestamp } from "../../core/event-bus/bus";
 import type { SunlightSettings } from "../../core/settings/schema";
 import { captureFromClipboard, captureFromUri, type CaptureDeps, type CaptureRequest, type CaptureWriteEvent } from "./capture";
-import { captureVaultOf, IMPORT_CHUNK_SIZE, importBatch } from "./import-batch";
+import { captureVaultOf, IMPORT_CHUNK_SIZE, importBatch, resolveFolderCase } from "./import-batch";
 import { captureDedupeWindowDays, captureFolderOf } from "./settings";
 import { registerMobileEntry } from "./mobile-entry";
 import { parseClipboard } from "./parse-clipboard";
@@ -32,6 +32,39 @@ export type CaptureCommandKind = keyof typeof CAPTURE_COMMAND_IDS;
 
 /** 采集落点：卡面写 `Inbox/`；dev-vault 真实目录名是小写 `inbox`（Obsidian 路径缓存大小写敏感）。 */
 export const CAPTURE_FOLDER = "inbox" as const;
+
+/**
+ * 确保采集目录存在（含多级）。
+ *
+ * 为什么需要：`capture.defaultFolder` 默认 `Inbox/Sunlight`，而 `vault.create` 不会自动建父目录；
+ * 目录不存在时 create 会抛 ENOENT，命令 Promise 静默失败（无文件、无 Notice）。这里在写盘前
+ * 逐级 `createFolder`；宿主没有 createFolder（单测替身）时跳过，保持既有测试口径。
+ */
+async function ensureCaptureFolder(app: App, folder: string): Promise<void> {
+  const get = app.vault.getAbstractFileByPath?.bind(app.vault);
+  if (typeof app.vault.createFolder !== "function" || typeof get !== "function") {
+    return;
+  }
+  let current = "";
+  for (const segment of folder.split("/").filter((part) => part.length > 0)) {
+    current = current.length === 0 ? segment : `${current}/${segment}`;
+    if (get(current) !== null) {
+      continue;
+    }
+    try {
+      await app.vault.createFolder(current);
+    } catch {
+      // 并发下目录已由别处创建；后续 create 会给出真实错误。
+    }
+  }
+}
+
+/** 已加载目录的路径（用于复用实际大小写；测试替身没有 getAllLoadedFiles 时返回空）。 */
+function existingFolderPaths(app: App): string[] {
+  const loaded =
+    (app.vault as unknown as { getAllLoadedFiles?: () => Array<{ path: string; children?: unknown }> }).getAllLoadedFiles?.() ?? [];
+  return loaded.filter((entry) => Array.isArray(entry.children)).map((entry) => entry.path);
+}
 
 export interface CapturePluginHost {
   app: App;
@@ -224,9 +257,10 @@ export async function runCaptureCommand(
     const now = typeof performance !== "undefined" ? performance.now() : Date.now();
     return Math.round((now - startedAt) * 1000) / 1000;
   };
-  const folder = options.folder ?? CAPTURE_FOLDER;
+  const folder = resolveFolderCase(options.folder ?? CAPTURE_FOLDER, existingFolderPaths(app));
   const dedupeWindowDays = options.dedupeWindowDays ?? 0;
   const networkEnabled = options.networkEnabled === true && options.request !== undefined;
+  await ensureCaptureFolder(app, folder);
   const request: CaptureRequest = options.request ?? (async () => ({ status: 0, text: "" }));
   const captureDeps = (): CaptureDeps => ({
     vault: captureVaultOf(app),

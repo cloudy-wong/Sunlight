@@ -22,6 +22,7 @@ import {
   type JournalHost,
 } from "./journal-ops";
 import { localDate, type IsoDate } from "./date";
+import { resolveWeatherLocation } from "./cities";
 import { openJournal as openJournalOfDay, type JournalOpenDeps, type OpenJournalOutcome } from "./open";
 import { renderJournalRows, type JournalRow } from "./panel";
 import { fetchWeather } from "./weather";
@@ -202,14 +203,18 @@ export async function detectJournalModeForApp(
     status === "corrupt"
       ? { status: "corrupt", config: null, detail: `Periodic Notes 配置读取失败：${PERIODIC_NOTES_DATA_PATH}` }
       : parsePeriodicNotesConfig(raw);
-  let pnMtime: number | null = null;
-  try {
-    const stat = await plugin.app.vault.adapter.stat(PERIODIC_NOTES_DATA_PATH);
-    pnMtime = typeof stat?.mtime === "number" ? stat.mtime : null;
-  } catch {
-    pnMtime = null;
-  }
   const decision = detectMode(parsed, selfJournalPath(normalizedJournalFolder(plugin.settings), date), now());
+  // 冲突抑制看的是 PN **当日笔记**的 mtime（open.ts 的 pn.mtimeMs 语义）；
+  // data.json 只是配置，编辑配置不应误触发“PN 刚写过日记”。
+  let pnMtime: number | null = null;
+  if (decision.pn_path !== null) {
+    try {
+      const stat = await plugin.app.vault.adapter.stat(decision.pn_path);
+      pnMtime = typeof stat?.mtime === "number" ? stat.mtime : null;
+    } catch {
+      pnMtime = null;
+    }
+  }
   return {
     ...decision,
     pn_status: parsed.status,
@@ -262,6 +267,23 @@ export function attachJournalMode(plugin: JournalCommandPlugin): void {
 }
 
 /**
+ * B4：把「设置 → 城市解析 → fetchWeather」收敛成一个可注入的 weather provider。
+ * 日记新建与自动化 `{{weather}}` 共用；`networkEnabled=false` 或城市为空/无法解析时 0 请求。
+ */
+export function createJournalWeatherProvider(
+  settings: Pick<SunlightSettings, "privacy">,
+  now: () => Date = () => new Date(),
+): () => Promise<string> {
+  return async (): Promise<string> => {
+    const result = await fetchWeather(localDate(now()), {
+      networkEnabled: settings.privacy.networkEnabled,
+      location: resolveWeatherLocation(settings.privacy.weatherCity),
+    });
+    return result.weather;
+  };
+}
+
+/**
  * P-40：`JournalOpenDeps` 的 Obsidian 适配（`ANCHORS#normalizePath` + `Platform.isMobile`）。
  *
  * 复用 P-39 的 `JournalHost` 做读/建/目录/打开/状态栏；新增的两处平台语义：
@@ -293,12 +315,7 @@ export function createObsidianJournalOpenDeps(
           },
           nowMs: now().getTime(),
         }),
-    weather: async (): Promise<string> => {
-      const result = await fetchWeather(localDate(now()), {
-        networkEnabled: plugin.settings.privacy.networkEnabled,
-      });
-      return result.weather;
-    },
+    weather: createJournalWeatherProvider(plugin.settings, now),
     fs: {
       kind(path: string): "file" | "folder" | null {
         return abstractKind(app.vault.getAbstractFileByPath(path));
@@ -405,6 +422,8 @@ export function registerJournalPeriodCommands(
   };
   register("year", "open-journal-year", "features.journal.5bff3ccc");
   register("month", "open-journal-month", "features.journal.ea03bd66");
+  // 周日记（用户 2026-12-07 拍板）：ISO-8601 周，`Journal/2026-W49.md`。
+  register("week", "open-journal-week", "features.journal.203b7ce8");
 }
 
 /**

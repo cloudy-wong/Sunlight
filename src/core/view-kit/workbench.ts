@@ -2,7 +2,9 @@
 import { ItemView, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "../settings/schema";
 import { renderSafe } from "../../error-boundary";
+import { buildAutomationPanelModel, renderAutomationPanel } from "./automation-panel";
 import { runDomainAction } from "./domain-actions";
+import { DOMAIN_DESC_KEYS, DOMAIN_TITLE_KEYS } from "./domain-copy";
 import { t } from "../i18n/index";
 
 export const WORKBENCH_VIEW_TYPE = "sunlight-workbench";
@@ -125,7 +127,7 @@ export class WorkbenchView extends ItemView {
   }
 
   override getDisplayText(): string {
-    return "工作台";
+    return t("core.view-kit.eb514657");
   }
 
   override getIcon(): string {
@@ -195,7 +197,10 @@ export class WorkbenchView extends ItemView {
     header.createEl("h2", { text: t("core.view-kit.eb514657") });
     header.createEl("span", {
       cls: "sl-workbench-flag",
-      text: this.state.flag === null ? "总览" : `域：${this.state.flag}`,
+      text:
+        this.state.flag === null
+          ? t("core.view-kit.overview")
+          : t("core.view-kit.domainScope", { v0: t(DOMAIN_TITLE_KEYS[this.state.flag]) }),
     });
 
     if (this.state.flag !== null && !this.host.settings.flags[this.state.flag]) {
@@ -203,6 +208,28 @@ export class WorkbenchView extends ItemView {
         cls: "sl-workbench-empty",
         text: t("core.view-kit.153e8423", { v0: this.state.flag, v1: this.state.flag }),
       });
+      return;
+    }
+
+    // U2：automation 域进入真实面板（只读规则列表 + 空态去设置 + AU05/保存钩子页脚）。
+    if (this.state.flag === "automation") {
+      renderAutomationPanel(
+        body,
+        buildAutomationPanelModel(
+          this.host.settings,
+          (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+        ),
+        {
+          openSettings: () => {
+            const setting = (this.app as unknown as {
+              setting?: { open(): void; openTabById(id: string): void };
+            }).setting;
+            setting?.open();
+            // manifest.json 的插件 id = "sunlight"（审计 U2 low-1：与 manifest 保持一致，勿随改名漂移）。
+            setting?.openTabById("sunlight");
+          },
+        },
+      );
       return;
     }
 
@@ -227,8 +254,8 @@ export class WorkbenchView extends ItemView {
           open();
         }
       });
-      card.createDiv({ cls: "sl-workbench-card-title", text: flag });
-      card.createDiv({ cls: "sl-workbench-card-desc", text: t("core.view-kit.dad5c38a") });
+      card.createDiv({ cls: "sl-workbench-card-title", text: t(DOMAIN_TITLE_KEYS[flag]) });
+      card.createDiv({ cls: "sl-workbench-card-desc", text: t(DOMAIN_DESC_KEYS[flag]) });
     }
     body.createEl("p", { cls: "sl-workbench-hint", text: t("core.view-kit.d95f31d6") });
   }

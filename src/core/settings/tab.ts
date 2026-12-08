@@ -4,7 +4,9 @@
 // 外部变更只重建受影响的 flag 分组；纯值变更走 syncValues()，不重建 DOM、不抢焦点。
 import { Modal, Notice, PluginSettingTab, Setting, type Plugin } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "./schema";
+import { DOMAIN_TITLE_KEYS } from "../view-kit/domain-copy";
 import { docsEnabled, renderDocsSettings } from "../../features/docs/doc-schema";
+import { parseLedgerRulesText, serializeLedgerRules } from "../../features/life-os/ledger-rules";
 import {
   OURA_CONFIRM_TEXT,
   disableOuraDirect,
@@ -29,32 +31,16 @@ export interface SunlightSettingsHost extends Plugin {
   recordOuraDecision?(decision: OuraDirectDecision): Promise<string>;
 }
 
-const FLAG_LABELS: Record<DomainFlag, string> = {
-  tasks: "core.settings.3172b317",
-  basesQuery: "core.settings.08836609",
-  capture: "core.settings.74a2bb72",
-  journal: "core.settings.bf50d671",
-  projects: "core.settings.22336e6b",
-  automation: "core.settings.90e4e9bd",
-  library: "core.settings.68e16b6c",
-  research: "core.settings.b31c66f6",
-  docs: "core.settings.10691272",
-  lifeOs: "core.settings.8691e14b",
-  crm: "core.settings.2a13d05e",
-  webclip: "core.settings.a6d663a3",
-  pdfAnnot: "core.settings.6e5bd707",
-  canvasRoom: "core.settings.a87b0e28",
-};
-
-/** 只有这四段有可编辑设置项；其余 flag 只呈现开关行（docs 段由 renderDocsSettings 渲染）。 */
-const FLAG_SECTIONS: Partial<Record<DomainFlag, "capture" | "tasks" | "automation" | "docs">> = {
+/** 有可编辑设置项的段；其余 flag 只呈现开关行（docs 段由 renderDocsSettings 渲染，ledger 段随 lifeOs 开关）。 */
+const FLAG_SECTIONS: Partial<Record<DomainFlag, "capture" | "tasks" | "automation" | "docs" | "ledger">> = {
   capture: "capture",
   tasks: "tasks",
   automation: "automation",
   docs: "docs",
+  lifeOs: "ledger",
 };
 
-type SectionKey = "flags" | "capture" | "tasks" | "automation" | "privacy" | "docs";
+type SectionKey = "flags" | "capture" | "tasks" | "automation" | "privacy" | "docs" | "ledger";
 type ControlKind = "number" | "text" | "boolean" | "select";
 
 interface TrackedControl {
@@ -69,6 +55,7 @@ const SECTION_TITLES: Record<SectionKey, string> = {
   automation: "core.settings.90e4e9bd",
   privacy: "core.settings.4334e71f",
   docs: "core.settings.10691272",
+  ledger: "core.settings.13887dbf",
 };
 
 /** `ToggleComponent.toggleEl` 是 `<label class="checkbox-container">`，真正的状态在内部 `<input>` 上。 */
@@ -80,6 +67,9 @@ export class SunlightSettingTab extends PluginSettingTab {
   private readonly host: SunlightSettingsHost;
   private readonly groupEls = new Map<SectionKey, HTMLElement>();
   private readonly controls = new Map<string, TrackedControl>();
+  /** B2：账本段两个“非标量”控件由 syncValues 单独同步（textarea / 逗号分隔账户）。 */
+  private ledgerRulesEl: HTMLTextAreaElement | null = null;
+  private ledgerAccountsEl: HTMLInputElement | null = null;
 
   constructor(host: SunlightSettingsHost) {
     super(host.app, host as unknown as Plugin);
@@ -103,6 +93,8 @@ export class SunlightSettingTab extends PluginSettingTab {
     }
     this.groupEls.clear();
     this.controls.clear();
+    this.ledgerRulesEl = null;
+    this.ledgerAccountsEl = null;
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("sunlight-settings");
@@ -114,7 +106,7 @@ export class SunlightSettingTab extends PluginSettingTab {
       notice.createSpan({ text: t("core.settings.880883a7") });
     }
 
-    for (const key of ["flags", "capture", "tasks", "automation", "privacy", "docs"] as SectionKey[]) {
+    for (const key of ["flags", "capture", "tasks", "ledger", "automation", "privacy", "docs"] as SectionKey[]) {
       const group = containerEl.createDiv({ cls: "sl-settings-group" });
       group.dataset.group = key;
       this.groupEls.set(key, group);
@@ -182,6 +174,11 @@ export class SunlightSettingTab extends PluginSettingTab {
       if (!docsEnabled(this.host.settings)) {
         return;
       }
+    } else if (key === "ledger") {
+      // B2：`ledger.*` → `flags.lifeOs`（C-03 §6 映射）。
+      if (this.host.settings.flags.lifeOs !== true) {
+        return;
+      }
     } else if (key !== "privacy" && key !== "flags" && !this.host.settings.flags[key]) {
       return;
     }
@@ -198,6 +195,8 @@ export class SunlightSettingTab extends PluginSettingTab {
       this.renderTasks(group);
     } else if (key === "automation") {
       this.renderAutomation(group);
+    } else if (key === "ledger") {
+      this.renderLedger(group);
     } else if (key === "docs") {
       renderDocsSettings(group, this.host.settings);
     } else {
@@ -208,7 +207,7 @@ export class SunlightSettingTab extends PluginSettingTab {
   private renderFlags(group: HTMLElement): void {
     for (const flag of DOMAIN_FLAGS) {
       const enabled = this.host.settings.flags[flag] === true;
-      const setting = new Setting(group).setName(t(FLAG_LABELS[flag])).setClass("sl-flag-row");
+      const setting = new Setting(group).setName(t(DOMAIN_TITLE_KEYS[flag])).setClass("sl-flag-row");
       // A3：false 行仍保留开关（可点开），但不写 data-flag，改写到 data-flag-off。
       // 故 [data-flag="tasks"]=0 与「每 flag 一行」同时成立；[data-flag] 计数=开启数。
       if (enabled) {
@@ -260,9 +259,86 @@ export class SunlightSettingTab extends PluginSettingTab {
     this.addToggle(group, "automation.updateLastModified", "更新最后修改时间", "写入 frontmatter");
   }
 
+  /** B2：账本分类规则 textarea + 默认分类 + 默认账户 + 预算币种（`ledger.*` → `flags.lifeOs`）。 */
+  private renderLedger(group: HTMLElement): void {
+    const ledger = this.host.settings.ledger;
+    const rulesSetting = new Setting(group)
+      .setName(t("core.settings.dac93dd9"))
+      .setDesc(t("core.settings.99a954a6"));
+    rulesSetting.settingEl.dataset.setting = "ledger.rules";
+    const statusEl = rulesSetting.settingEl.createDiv({ cls: "sl-settings-status" });
+    rulesSetting.addTextArea((area) => {
+      area.setValue(serializeLedgerRules(ledger.rules, ledger.amountRanges));
+      area.setDisabled(this.host.readOnly);
+      area.inputEl.rows = 6;
+      area.onChange(async (raw) => {
+        if (this.host.readOnly) {
+          return;
+        }
+        const parsed = parseLedgerRulesText(raw);
+        if (parsed.issues.length > 0) {
+          statusEl.setText(t("core.settings.e369ecda", { v0: parsed.issues.length }));
+          statusEl.addClass("sl-settings-error");
+          return;
+        }
+        statusEl.setText("");
+        statusEl.removeClass("sl-settings-error");
+        ledger.rules = parsed.rules;
+        ledger.amountRanges = parsed.amountRanges;
+        await this.host.saveSettings();
+      });
+      this.ledgerRulesEl = area.inputEl;
+    });
+
+    this.addText(
+      group,
+      "ledger.defaultCategory",
+      t("core.settings.37461d38"),
+      t("core.settings.774c5f0f"),
+      32,
+    );
+
+    const accountsSetting = new Setting(group)
+      .setName(t("core.settings.a8f02ce4"))
+      .setDesc(t("core.settings.e4c1fe68"));
+    accountsSetting.settingEl.dataset.setting = "ledger.accounts";
+    accountsSetting.addText((text) => {
+      text.setValue(ledger.accounts.join(", "));
+      text.setDisabled(this.host.readOnly);
+      text.onChange(async (raw) => {
+        if (this.host.readOnly) {
+          return;
+        }
+        this.host.settings.ledger.accounts = raw
+          .split(/[,，]/)
+          .map((item) => item.trim())
+          .filter((item) => item.length > 0 && item.length <= 64);
+        await this.host.saveSettings();
+      });
+      this.ledgerAccountsEl = text.inputEl;
+    });
+
+    this.addDropdown(
+      group,
+      "ledger.budgetCurrency",
+      t("core.settings.ffcc2715"),
+      t("core.settings.6667624b"),
+      { CNY: "CNY", USD: "USD", EUR: "EUR" },
+    );
+  }
+
   private renderPrivacy(group: HTMLElement): void {
     this.addToggle(group, "privacy.networkEnabled", "允许联网", "总开关；关闭时 Oura 强制关闭");
     this.addOuraToggle(group);
+    // B4：天气城市（`""` = 不取天气、0 请求；设置页允许清空并立即落盘）。
+    this.addText(
+      group,
+      "privacy.weatherCity",
+      t("core.settings.5c1d9a34"),
+      t("core.settings.9b2f7e10"),
+      64,
+      { allowEmpty: true, placeholder: t("core.settings.3a7d2c68") },
+    );
   }
 
   /**
@@ -413,15 +489,25 @@ export class SunlightSettingTab extends PluginSettingTab {
     });
   }
 
-  private addText(group: HTMLElement, key: string, name: string, desc: string, maxLength: number): void {
+  private addText(
+    group: HTMLElement,
+    key: string,
+    name: string,
+    desc: string,
+    maxLength: number,
+    options: { allowEmpty?: boolean; placeholder?: string } = {},
+  ): void {
     const setting = new Setting(group).setName(name).setDesc(desc);
     setting.settingEl.dataset.setting = key;
     setting.addText((text) => {
       text.setValue(this.readText(key));
       text.setDisabled(this.host.readOnly);
+      if (options.placeholder !== undefined) {
+        text.inputEl.placeholder = options.placeholder;
+      }
       text.onChange(async (raw) => {
         const value = raw.trim();
-        if (value.length === 0 || value.length > maxLength) {
+        if ((options.allowEmpty !== true && value.length === 0) || value.length > maxLength) {
           return;
         }
         this.writePath(key, value);
@@ -481,6 +567,15 @@ export class SunlightSettingTab extends PluginSettingTab {
       } else {
         (tracked.el as HTMLInputElement).value = this.readText(key);
       }
+    }
+    if (this.ledgerRulesEl !== null) {
+      this.ledgerRulesEl.value = serializeLedgerRules(
+        this.host.settings.ledger.rules,
+        this.host.settings.ledger.amountRanges,
+      );
+    }
+    if (this.ledgerAccountsEl !== null) {
+      this.ledgerAccountsEl.value = this.host.settings.ledger.accounts.join(", ");
     }
   }
 

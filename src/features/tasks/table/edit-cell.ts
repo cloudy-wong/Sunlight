@@ -27,6 +27,19 @@ export type TaskPriority = (typeof TASK_PRIORITY_VALUES)[number];
 export const EDITABLE_FIELDS = ["status", "priority", "due"] as const;
 export type EditableField = (typeof EDITABLE_FIELDS)[number];
 
+/**
+ * U3 · 物理键鼠编辑：相邻可编辑列（Tab/Shift+Tab 移动）。
+ * 顺序固定为 EDITABLE_FIELDS 的 status→priority→due；两端返回 null（不环绕）。
+ */
+export function adjacentEditableField(field: EditableField, dir: 1 | -1): EditableField | null {
+  const index = EDITABLE_FIELDS.indexOf(field);
+  const next = index + dir;
+  if (next < 0 || next >= EDITABLE_FIELDS.length) {
+    return null;
+  }
+  return EDITABLE_FIELDS[next] ?? null;
+}
+
 export type CellEditCode =
   | "EDIT-DUE-INVALID"
   | "EDIT-STATUS-ENUM"

@@ -2,7 +2,7 @@
 
 > Copy for the Obsidian community plugin directory. All text is English-only.
 > Character limits: short description 200, long description 1000, categories 3.
-> Drafted for `0.9.7`; keep in sync with `manifest.json`.
+> Drafted for `0.9.8`; keep in sync with `manifest.json`.
 
 ## Short description
 

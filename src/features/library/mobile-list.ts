@@ -399,7 +399,7 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     star.setAttribute("data-path", model.path);
     star.setAttribute("data-value", String(model.nextRatingValue));
     star.setAttribute("data-rating", String(model.rating));
-    star.setAttribute("aria-label", `当前评分 ${model.ratingLabel}，点击改为 ${model.nextRatingValue}`);
+    star.setAttribute("aria-label", t("features.library.5d08222d", { v0: model.ratingLabel, v1: model.nextRatingValue }));
     star.setText(`★ ${model.ratingLabel}`);
     star.style.flex = `0 0 ${TOUCH_TARGET_SIZE}px`;
     star.style.width = `${TOUCH_TARGET_SIZE}px`;

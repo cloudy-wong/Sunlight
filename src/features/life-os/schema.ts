@@ -40,6 +40,7 @@ export const LIFE_LIMITS = {
   weatherMaxCodeUnits: 32,
   categoryMaxCodeUnits: 32,
   accountMaxCodeUnits: 64,
+  merchantMaxCodeUnits: 64,
   amountDecimals: 2,
   currencies: ["CNY", "USD", "EUR"] as const,
   directions: ["in", "out"] as const,
@@ -91,6 +92,7 @@ export interface LedgerFrontmatter {
   currency?: LifeCurrency;
   category?: string;
   account?: string;
+  merchant?: string;
   date?: string;
   direction?: LifeDirection;
   [unknownKey: string]: unknown;
@@ -292,6 +294,9 @@ export function validateLedger(fm: Record<string, unknown>): ValidationResult<Le
   }
   if ("account" in fm && fm.account !== undefined && !isOneLineText(fm.account, LIFE_LIMITS.accountMaxCodeUnits)) {
     pushError(errors, "account", "LIFE-E03", `account 必须是单行文本且 ≤${LIFE_LIMITS.accountMaxCodeUnits} 码元`);
+  }
+  if ("merchant" in fm && fm.merchant !== undefined && !isOneLineText(fm.merchant, LIFE_LIMITS.merchantMaxCodeUnits)) {
+    pushError(errors, "merchant", "LIFE-E03", `merchant 必须是单行文本且 ≤${LIFE_LIMITS.merchantMaxCodeUnits} 码元`);
   }
   if ("date" in fm && fm.date !== undefined && !isValidStrictIsoDate(fm.date)) {
     pushError(errors, "date", "LIFE-E03", "date 必须是真实日历日 YYYY-MM-DD");

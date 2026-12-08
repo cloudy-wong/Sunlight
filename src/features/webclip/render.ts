@@ -178,8 +178,9 @@ export function resolveSelector(doc: ClipDomDocument, expression: string, pageUr
 
 function fallbackBody(doc: ClipDomDocument, excerptSelector: string): string {
   if (excerptSelector.length > 0) {
-    const node = doc.querySelector(excerptSelector);
-    const text = node === null ? "" : normalizeClipText(node.textContent ?? "");
+    // 选择器可能是 `meta[...]@content` / `::next-text` 等扩展语法；必须走 resolveSelector，
+    // 不能把整串直接交给 querySelector（站点模板 body 缺失时会 SyntaxError）。
+    const text = firstNonEmpty(resolveSelector(doc, excerptSelector, ""));
     if (text.length > 0) {
       return text;
     }

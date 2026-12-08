@@ -117,6 +117,20 @@ async function loadExistingKeys(vault: CaptureVaultLike, folder: string): Promis
   return map;
 }
 
+/**
+ * 复用库内已存在目录的实际大小写（Windows/dev-vault：设置 `Inbox/Sunlight`，磁盘是 `inbox/Sunlight`）。
+ * 逐段做大小写不敏感匹配；不存在的段保留调用方写法，由 `ensureCaptureFolder` 创建。
+ */
+export function resolveFolderCase(folder: string, existingFolders: readonly string[]): string {
+  let current = "";
+  for (const segment of folder.split("/").filter((part) => part.length > 0)) {
+    const candidate = current.length === 0 ? segment : `${current}/${segment}`;
+    const match = existingFolders.find((path) => path.toLowerCase() === candidate.toLowerCase());
+    current = match ?? candidate;
+  }
+  return current.length === 0 ? folder : current;
+}
+
 function clampChunk(chunk: number | undefined): number {
   const value = Math.floor(chunk ?? IMPORT_CHUNK_SIZE);
   if (!Number.isFinite(value) || value < 1) {
@@ -148,14 +162,43 @@ export async function writeParsedClipboard(
     let newlyWritten = 0;
     let deduped = 0;
     const captureFailed: string[] = [];
+    // 同一次导入里的重复 URL 只抓一次：captureFromUri 的 state 是逐调用新建的，
+    // 不能依赖它看到上一秒刚写的文件（Windows 大小写/索引延迟会写出 .md 与 -1.md）。
+    const seen = new Map<string, { ok: boolean; path?: string }>();
     for (const entry of parsed.entries) {
+      let key: string | null = null;
+      try {
+        key = dedupeKey(entry.url);
+      } catch {
+        key = null;
+      }
+      if (key !== null) {
+        const prior = seen.get(key);
+        if (prior !== undefined) {
+          if (prior.ok) {
+            if (prior.path !== undefined) {
+              paths.push(prior.path);
+            }
+            deduped += 1;
+          } else {
+            captureFailed.push(entry.url);
+          }
+          continue;
+        }
+      }
       const result = await options.urlCapture(entry.url);
       if (!result.ok) {
         captureFailed.push(entry.url);
+        if (key !== null) {
+          seen.set(key, { ok: false });
+        }
         continue;
       }
       if (result.path !== undefined) {
         paths.push(result.path);
+      }
+      if (key !== null) {
+        seen.set(key, { ok: true, ...(result.path === undefined ? {} : { path: result.path }) });
       }
       if (result.deduped === true) {
         deduped += 1;
@@ -304,7 +347,13 @@ export function captureVaultOf(app: { vault: ObsidianVaultLike }): CaptureVaultL
     },
     exists: (path) => {
       const file = vault.getAbstractFileByPath(path);
-      return file !== null && file !== undefined;
+      if (file !== null && file !== undefined) {
+        return true;
+      }
+      // Obsidian 的 getAbstractFileByPath 对路径大小写敏感；vault.create 在 Windows 上不敏感。
+      // 用 getMarkdownFiles 的大小写不敏感比较兜底，避免选到“看似不存在、实际已存在”的文件名。
+      const lower = path.toLowerCase();
+      return (vault.getMarkdownFiles?.() ?? []).some((entry) => entry.path.toLowerCase() === lower);
     },
     listMarkdown: (folder) => {
       const root = folder.replace(/\/+$/, "");
@@ -313,7 +362,9 @@ export function captureVaultOf(app: { vault: ObsidianVaultLike }): CaptureVaultL
         .filter((file) => {
           const cut = file.path.lastIndexOf("/");
           const parent = cut === -1 ? "" : file.path.slice(0, cut);
-          return parent === root;
+          // Windows/dev-vault 常见大小写差异（设置 Inbox/Sunlight，实际 inbox/Sunlight）；
+          // 去重扫描必须大小写不敏感，否则同一 URL 会被重复写入。
+          return parent.toLowerCase() === root.toLowerCase();
         })
         .map((file) => file.path)
         .sort();

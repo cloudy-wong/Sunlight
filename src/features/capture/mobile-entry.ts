@@ -18,6 +18,17 @@ export const CAPTURE_ACTION_ATTR = "data-capture-action" as const;
 export const CAPTURE_ENTRY_SIZE = 56 as const;
 export const CAPTURE_ACTION_MIN_SIZE = 48 as const;
 
+/**
+ * ui-gap/B · FAB 层级修复：原值 10001/10002 浮在 Obsidian 模态层之上
+ * （P-71 真机已知缺陷：设置页等模态打开时 FAB 仍可点）。
+ * Obsidian 1.15.1 实测（CDP）：body 上 `--layer-modal: 50`，`.modal-container` 用该值；
+ * 另 --layer-status-bar=15、--layer-sidedock=10、--layer-cover=5。
+ * 面板取 modal−10（=40）、FAB 取 modal−9（=41）：低于模态层、高于状态栏/停靠层，
+ * 且「FAB 高于面板」的现状语义不变（面板 10001 < FAB 10002 → 40 < 41）。
+ */
+export const CAPTURE_PANEL_Z_INDEX = "calc(var(--layer-modal, 50) - 10)" as const;
+export const CAPTURE_ENTRY_Z_INDEX = "calc(var(--layer-modal, 50) - 9)" as const;
+
 export type MobileCaptureKind = "uri" | "clipboard" | "import";
 export type MobileCaptureRunner = (kind: MobileCaptureKind) => void;
 
@@ -80,7 +91,7 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
   panel.id = PANEL_ID;
   panel.setAttribute(CAPTURE_PANEL_ATTR, "capture");
   panel.setAttribute("role", "dialog");
-  panel.setAttribute("aria-label", "采集面板");
+  panel.setAttribute("aria-label", t("features.capture.e0bf88c1"));
   panel.hidden = true;
   styleButton(
     panel,
@@ -99,7 +110,7 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
       "background:var(--background-primary)",
       "border:1px solid var(--background-modifier-border)",
       "box-shadow:0 -4px 24px rgba(0,0,0,0.18)",
-      "z-index:10001",
+      `z-index:${CAPTURE_PANEL_Z_INDEX}`,
     ].join(";"),
   );
   const hint = doc.createElement("div");
@@ -118,8 +129,8 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
   entry.type = "button";
   entry.textContent = t("features.capture.c3f8933d");
   entry.setAttribute(CAPTURE_ENTRY_ATTR, "capture");
-  entry.setAttribute("aria-label", "采集");
-  entry.setAttribute("title", "采集");
+  entry.setAttribute("aria-label", t("features.capture.c3f8933d"));
+  entry.setAttribute("title", t("features.capture.c3f8933d"));
   const size = CAPTURE_ENTRY_SIZE;
   styleButton(
     entry,
@@ -138,7 +149,7 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
       "font-size:14px",
       "font-weight:700",
       "cursor:pointer",
-      "z-index:10002",
+      `z-index:${CAPTURE_ENTRY_Z_INDEX}`,
       "box-shadow:0 6px 18px rgba(0,0,0,0.24)",
       "touch-action:manipulation",
     ].join(";"),

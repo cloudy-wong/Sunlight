@@ -10,7 +10,7 @@ export interface StatusBarHost {
 export function createStatusBar(plugin: Plugin, host: StatusBarHost): HTMLElement {
   const el = plugin.addStatusBarItem();
   el.addClass("sl-status");
-  el.setAttr("aria-label", "Sunlight");
+  el.setAttr("aria-label", t("core.view-kit.bf7a6a33"));
   updateStatusBar(el, host);
   return el;
 }

@@ -7,6 +7,8 @@ import {
   createDefaultSettings,
   type AppliedRecord,
   type DomainFlag,
+  type LedgerAmountRange,
+  type LedgerRule,
   type SunlightSettings,
 } from "./schema";
 
@@ -41,7 +43,11 @@ const KNOWN_TOP_KEYS = new Set([
   "automation",
   "privacy",
   "journal",
+  "ledger",
 ]);
+
+/** B2：C-03 §1 的 ledger 五键；嵌套未识别键按 ST03 丢弃并计 warning。 */
+const KNOWN_LEDGER_KEYS = new Set(["rules", "amountRanges", "defaultCategory", "accounts", "budgetCurrency"]);
 
 /** P-35：C-08 §1 的 automation 四键；嵌套未识别键按 ST03 丢弃并计 warning。 */
 const KNOWN_AUTOMATION_KEYS = new Set(["folderTemplates", "formatOnSave", "updateLastModified", "lastApplied"]);
@@ -54,6 +60,10 @@ const isDomainFlag = (value: string): value is DomainFlag =>
 
 const isSafeFolder = (value: string): boolean =>
   value.length > 0 && value.length <= 128 && !value.startsWith("/") && !value.includes("..");
+
+/** B2：单行文本长度校验（C-03 §1 的 `match`/`category`/`accounts` 上限）。 */
+const isOneLineText = (value: unknown, maxCodeUnits: number): value is string =>
+  typeof value === "string" && !/[\r\n]/.test(value) && value.length <= maxCodeUnits;
 
 /**
  * 纯函数：同一输入连续调用两次，第二次 changed=false，且 settings 深度相等。
@@ -236,6 +246,18 @@ export function migrateSettings(raw: unknown): MigrateResult {
     changed = true;
     warnings.push("ST02 privacy.networkEnabled=false 否决 privacy.ouraEnabled=true");
   }
+  // B4 / C-03 §1 + §4.6：天气城市（`""` = 不取天气）。缺键补默认、不升 schemaVersion；
+  // 非字符串回默认并记 ST02（合法值原样保留，设置页负责 trim/长度）。
+  const weatherCity =
+    typeof rawPrivacy.weatherCity === "string"
+      ? rawPrivacy.weatherCity
+      : (() => {
+          changed = true;
+          if (rawPrivacy.weatherCity !== undefined) {
+            warnings.push("ST02 privacy.weatherCity 不是字符串，回默认空串");
+          }
+          return "";
+        })();
 
   // P-39 / C-03 §7.2：日记段可选键；老配置缺段补默认，非法值回默认并记 ST02。
   const journalFolder =
@@ -259,6 +281,110 @@ export function migrateSettings(raw: unknown): MigrateResult {
           return "YYYY-MM-DD" as const;
         })();
 
+  // B2 / C-03 §1 + §4.6：账本段（2026-12-07 用户授权）。老 data.json 缺段补默认、schemaVersion 不升；
+  // 规则逐条校验，非法项丢弃并计 ST02（不整段回默认，免得一条坏规则吃掉全部用户规则）。
+  const rawLedger = isRecord(raw.ledger) ? raw.ledger : {};
+  if (raw.ledger === undefined) {
+    changed = true;
+  } else if (!isRecord(raw.ledger)) {
+    changed = true;
+    warnings.push("ST02 ledger 不是对象，整段回默认");
+  }
+  for (const key of Object.keys(rawLedger)) {
+    if (!KNOWN_LEDGER_KEYS.has(key)) {
+      changed = true;
+      warnings.push(`ST03 丢弃未识别键 ledger.${key}`);
+    }
+  }
+
+  const ledgerRules: LedgerRule[] = [];
+  if (Array.isArray(rawLedger.rules)) {
+    rawLedger.rules.forEach((item, index) => {
+      const valid =
+        isRecord(item) &&
+        (item.kind === "merchant" || item.kind === "keyword") &&
+        isOneLineText(item.match, 32) &&
+        item.match.trim().length > 0 &&
+        isOneLineText(item.category, 32) &&
+        item.category.trim().length > 0;
+      if (!valid) {
+        changed = true;
+        warnings.push(`ST02 ledger.rules[${index}] 非法，已丢弃`);
+        return;
+      }
+      ledgerRules.push({
+        kind: item.kind as LedgerRule["kind"],
+        match: item.match as string,
+        category: item.category as string,
+      });
+    });
+  } else if (rawLedger.rules !== undefined) {
+    changed = true;
+    warnings.push("ST02 ledger.rules 不是数组，回默认 []");
+  }
+
+  const ledgerAmountRanges: LedgerAmountRange[] = [];
+  if (Array.isArray(rawLedger.amountRanges)) {
+    rawLedger.amountRanges.forEach((item, index) => {
+      const min = isRecord(item) ? item.min : undefined;
+      const max = isRecord(item) ? item.max : undefined;
+      const category = isRecord(item) ? item.category : undefined;
+      const valid =
+        typeof min === "number" &&
+        Number.isFinite(min) &&
+        min >= 0 &&
+        (max === null || (typeof max === "number" && Number.isFinite(max) && max >= min)) &&
+        isOneLineText(category, 32) &&
+        category.trim().length > 0;
+      if (!valid) {
+        changed = true;
+        warnings.push(`ST02 ledger.amountRanges[${index}] 非法，已丢弃`);
+        return;
+      }
+      ledgerAmountRanges.push({ min: min as number, max: max as number | null, category: category as string });
+    });
+  } else if (rawLedger.amountRanges !== undefined) {
+    changed = true;
+    warnings.push("ST02 ledger.amountRanges 不是数组，回默认 []");
+  }
+
+  const ledgerDefaultCategory =
+    isOneLineText(rawLedger.defaultCategory, 32) && rawLedger.defaultCategory.trim().length > 0
+      ? rawLedger.defaultCategory
+      : (() => {
+          changed = true;
+          if (rawLedger.defaultCategory !== undefined) {
+            warnings.push("ST02 ledger.defaultCategory 非法，回默认 未分类");
+          }
+          return "未分类";
+        })();
+
+  const ledgerAccounts: string[] = [];
+  if (Array.isArray(rawLedger.accounts)) {
+    rawLedger.accounts.forEach((item, index) => {
+      if (!isOneLineText(item, 64) || item.trim().length === 0) {
+        changed = true;
+        warnings.push(`ST02 ledger.accounts[${index}] 非法，已丢弃`);
+        return;
+      }
+      ledgerAccounts.push(item);
+    });
+  } else if (rawLedger.accounts !== undefined) {
+    changed = true;
+    warnings.push("ST02 ledger.accounts 不是数组，回默认 []");
+  }
+
+  const ledgerBudgetCurrency: "CNY" | "USD" | "EUR" =
+    rawLedger.budgetCurrency === "CNY" || rawLedger.budgetCurrency === "USD" || rawLedger.budgetCurrency === "EUR"
+      ? rawLedger.budgetCurrency
+      : (() => {
+          changed = true;
+          if (rawLedger.budgetCurrency !== undefined) {
+            warnings.push("ST02 ledger.budgetCurrency 非法，回默认 CNY");
+          }
+          return "CNY" as const;
+        })();
+
   const settings: SunlightSettings = {
     schemaVersion: SETTINGS_SCHEMA_VERSION,
     flags,
@@ -278,8 +404,15 @@ export function migrateSettings(raw: unknown): MigrateResult {
       updateLastModified: boolField(rawAutomation.updateLastModified, true, "automation.updateLastModified"),
       lastApplied,
     },
-    privacy: { networkEnabled, ouraEnabled },
+    privacy: { networkEnabled, ouraEnabled, weatherCity },
     journal: { folder: journalFolder, dateFormat: journalDateFormat },
+    ledger: {
+      rules: ledgerRules,
+      amountRanges: ledgerAmountRanges,
+      defaultCategory: ledgerDefaultCategory,
+      accounts: ledgerAccounts,
+      budgetCurrency: ledgerBudgetCurrency,
+    },
   };
 
   return { settings, changed, warnings };

@@ -170,6 +170,11 @@ export interface FolderTemplateEngineDeps {
   cal?: AutomationClock;
   emit?: (line: AutomationEventLine) => void;
   onStatus?: (line: string) => void;
+  /**
+   * B4：`{{weather}}` 的真实取值（可选异步）。只在模板确实含该占位时调用；
+   * 未注入 / 抛错 / 返回空串都按空串渲染，不阻断模板套用、不改 AU 错误码语义。
+   */
+  weather?: () => Promise<string>;
 }
 
 export interface FolderTemplateEngine {
@@ -349,7 +354,10 @@ export function noteTitle(path: string): string {
 
 export const KNOWN_PLACEHOLDERS = ["date", "title", "weather"] as const;
 
-/** `{{date}}`/`{{title}}` 有来源；`{{weather}}` 本卡未接来源 → 空串；其余原样保留并计 AU04。 */
+/**
+ * `{{date}}`/`{{title}}` 有来源；`{{weather}}` 默认空串，引擎在注入 `deps.weather` 且模板含
+ * `{{weather}}` 时用真实值覆盖；其余原样保留并计 AU04。
+ */
 export function templateVariables(path: string, today: string): Record<string, string> {
   return { date: noteDate(path, today), title: noteTitle(path), weather: "" };
 }
@@ -699,7 +707,20 @@ export function createFolderTemplateEngine(deps: FolderTemplateEngineDeps): Fold
     } catch (error) {
       return errorOutcome(path, template, "AU01", `模板读取失败：${String(error)}`);
     }
-    const rendered = renderTemplate(templateText, templateVariables(path, cal.today()));
+    const vars = templateVariables(path, cal.today());
+    // B4：只在模板真的含 `{{weather}}` 时求值；未开网/城市为空由 provider 自身返回空串（0 请求）。
+    if (deps.weather !== undefined && /\{\{\s*weather\s*\}\}/.test(templateText)) {
+      try {
+        const weather = await deps.weather();
+        vars.weather = typeof weather === "string" ? weather : "";
+      } catch (error) {
+        vars.weather = "";
+        console.warn(
+          `[sunlight] 天气获取失败，{{weather}} 按空串渲染：${error instanceof Error ? error.message : String(error)}`,
+        );
+      }
+    }
+    const rendered = renderTemplate(templateText, vars);
     if (rendered.warnings.length > 0) {
       stats.warnings += rendered.warnings.length;
       for (const warning of rendered.warnings) {
@@ -877,6 +898,12 @@ export function createFolderTemplateEngine(deps: FolderTemplateEngineDeps): Fold
 export interface AutomationPluginHost {
   app: App;
   settings: { automation: AutomationSettingsLike };
+  /**
+   * B4：`{{weather}}` 的真实取值来源，由 main.ts（装配层）跨域注入。
+   * 缺省 / 抛错 / 返回空串都按空串渲染，不阻断模板套用、不改 AU 错误码语义；
+   * 只在模板确实含 `{{weather}}` 时调用。
+   */
+  weatherProvider?: () => Promise<string>;
   saveSettings(): Promise<void>;
   registerEvent(eventRef: EventRef): void;
 }
@@ -897,6 +924,7 @@ export function attachFolderTemplates(host: AutomationPluginHost): FolderTemplat
     vault: host.app.vault as unknown as VaultLike,
     settings: () => host.settings.automation,
     save: () => host.saveSettings(),
+    ...(host.weatherProvider === undefined ? {} : { weather: host.weatherProvider }),
   });
 
   let chain: Promise<unknown> = Promise.resolve();

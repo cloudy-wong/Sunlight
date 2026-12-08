@@ -1,6 +1,6 @@
-// Sunlight · 工作台卡片 → 域入口（v1.1-completeness P0c）
+// Sunlight · 工作台卡片 → 域入口（v1.1-completeness P0c；U1：research 接 open-sources）
 //
-// 卡片可点击的单一映射：每个域对应一条已注册命令；没有命令的域（automation/research）
+// 卡片可点击的单一映射：每个域对应一条已注册命令；没有命令的域（automation）
 // 回退为「打开该域作用域的工作台」（WorkbenchViewState.flag，C-02）。
 // 只做纯映射，DOM 事件在 workbench.ts 里接。
 
@@ -28,7 +28,7 @@ export const DOMAIN_ACTIONS: Record<DomainFlag, DomainAction> = {
   projects: { flag: "projects", commandId: "open-project-panel" },
   automation: { flag: "automation", commandId: null },
   library: { flag: "library", commandId: "open-library" },
-  research: { flag: "research", commandId: null },
+  research: { flag: "research", commandId: "open-sources" },
   docs: { flag: "docs", commandId: "open-doc" },
   lifeOs: { flag: "lifeOs", commandId: "open-lifeos" },
   crm: { flag: "crm", commandId: "open-followup" },

@@ -1,21 +1,35 @@
+import en from "./en.json";
 import zhCN from "./zh-CN.json";
 
 export type I18nParams = Record<string, unknown>;
 type Pack = Record<string, string>;
 
 /** 已注册语言包；`zh-CN` 是原文（base）语言，任何 locale 缺 key 都回退到它。 */
-const packs: Record<string, Pack> = { "zh-CN": zhCN as Pack };
+const packs: Record<string, Pack> = { "zh-CN": zhCN as Pack, en: en as Pack };
 const warnings: string[] = [];
 const warned = new Set<string>();
 let locale = "zh-CN";
 
-/** 切换当前 locale（目前只有 `zh-CN`；保留给 v1.1 的运行时）。 */
+/** 切换当前 locale（目前有 `zh-CN` 与 `en`；运行时入口见 main.ts 的 setLocale(detectLocale())）。 */
 export function setLocale(next: string): void {
   locale = next;
 }
 
 export function currentLocale(): string {
   return locale;
+}
+
+/**
+ * 从平台语言探测 locale：Obsidian 全局 `moment.locale()` 以 `en` 开头 → `"en"`，
+ * 否则 → `"zh-CN"`；`moment` 不存在（单测/非 Obsidian 宿主）时回退 `"zh-CN"`。
+ */
+export function detectLocale(): string {
+  const momentHolder = globalThis as { moment?: { locale?: () => string } };
+  const raw = momentHolder.moment?.locale?.();
+  if (typeof raw === "string" && raw.toLowerCase().startsWith("en")) {
+    return "en";
+  }
+  return "zh-CN";
 }
 
 /** 测试/后续语言包用：注册一个新 locale 的包。 */

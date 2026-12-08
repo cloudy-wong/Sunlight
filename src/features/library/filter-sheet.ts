@@ -208,7 +208,7 @@ export function buildFilterSheet(initial: FilterState, options: FilterSheetOptio
   header.createDiv({ cls: "sl-filter-title", text: t("features.library.dcce9a14") });
   const closeButton = header.createEl("button", { cls: "sl-filter-close touch-target", text: t("features.library.6c14bd7f") });
   closeButton.setAttribute("data-action", "filter-close");
-  closeButton.setAttribute("aria-label", "关闭筛选面板");
+  closeButton.setAttribute("aria-label", t("features.library.19934ea7"));
   closeButton.addEventListener("click", () => {
     options.onClose?.();
   });

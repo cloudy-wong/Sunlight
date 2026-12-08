@@ -37,6 +37,7 @@ import {
   EDITABLE_FIELDS,
   TASK_PRIORITY_VALUES,
   TASK_STATUS_VALUES,
+  adjacentEditableField,
   commitCellEdit,
   type EditableField,
 } from "./edit-cell";
@@ -312,6 +313,25 @@ export function createUndoApply(app: App, bus: EventBus): UndoApply {
 
 function isEditableField(field: string): field is EditableField {
   return (EDITABLE_FIELDS as readonly string[]).includes(field);
+}
+
+/**
+ * U3 · 编辑器键盘行为决策（纯函数，单测覆盖）：
+ * Enter=提交；Escape=取消；Tab/Shift+Tab=提交后移动到相邻可编辑列；其余键不拦截。
+ */
+export type CellEditorKeyAction = "commit" | "cancel" | "commit-next" | "commit-prev" | null;
+
+export function cellEditorKeyAction(key: string, shiftKey: boolean): CellEditorKeyAction {
+  if (key === "Enter") {
+    return "commit";
+  }
+  if (key === "Escape") {
+    return "cancel";
+  }
+  if (key === "Tab") {
+    return shiftKey ? "commit-prev" : "commit-next";
+  }
+  return null;
 }
 
 export class TaskTableView extends ItemView {
@@ -718,7 +738,14 @@ export class TaskTableView extends ItemView {
       input.value = original;
       editor = input;
     }
+    let finishing = false;
     const finish = async (commit: boolean): Promise<void> => {
+      // U3：cell.empty() 移除聚焦中的编辑器会触发 blur→change → 第二个 finish。
+      // 用 finishing 标志去重，保证一次编辑只提交/取消一次（否则会双写并打乱 Tab 推进）。
+      if (finishing) {
+        return;
+      }
+      finishing = true;
       const value = editor.value;
       cell.empty();
       delete cell.dataset["editing"];
@@ -754,8 +781,37 @@ export class TaskTableView extends ItemView {
       if (!(event instanceof KeyboardEvent)) {
         return;
       }
-      if (event.key === "Escape") {
+      const action = cellEditorKeyAction(event.key, event.shiftKey);
+      if (action === "cancel") {
         void finish(false);
+        return;
+      }
+      if (action === "commit") {
+        // 值没变时按取消语义关闭（不写库），避免无谓的重复写。
+        void (editor.value === original ? finish(false) : finish(true));
+        return;
+      }
+      if (action === "commit-next" || action === "commit-prev") {
+        // U3：Tab/Shift+Tab 提交当前编辑后移动到相邻可编辑单元格（不把焦点丢出表格）。
+        event.preventDefault();
+        void (async () => {
+          if (editor.value === original) {
+            await finish(false);
+          } else {
+            await finish(true);
+          }
+          const dir: 1 | -1 = action === "commit-next" ? 1 : -1;
+          const nextField = adjacentEditableField(field, dir);
+          if (nextField === null) {
+            return;
+          }
+          // finish(true) 成功路径会 renderRows 重建 DOM：这里重新查询行/单元格。
+          const row = this.bodyEl?.querySelector(`[data-row][data-path="${path}"]`) as HTMLElement | null;
+          const nextCell = row?.querySelector(`[data-cell="${nextField}"]`) as HTMLElement | null;
+          if (nextCell !== null) {
+            this.beginEdit(nextCell, path, nextField);
+          }
+        })();
       }
     });
     editor.focus();

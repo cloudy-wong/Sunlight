@@ -95,6 +95,39 @@ export interface AutomationSettings {
 export interface PrivacySettings {
   networkEnabled: boolean;
   ouraEnabled: boolean;
+  /**
+   * B4 / C-03 §1（2026-12-07 用户授权）：手填城市（内置表）或 `lat,lon`。
+   * `""` = 不取天气（不发请求）；老 data.json 缺键时迁移补空串、`schemaVersion` 不升。
+   */
+  weatherCity: string;
+}
+
+/** B2 / C-03 §1：账本自动分类的一条规则（`merchant` 精确 / `keyword` 包含）。 */
+export interface LedgerRule {
+  kind: "merchant" | "keyword";
+  match: string;
+  category: string;
+}
+
+/** B2 / C-03 §1：金额区间；`max: null` = 无上限，端点都含。 */
+export interface LedgerAmountRange {
+  min: number;
+  max: number | null;
+  category: string;
+}
+
+/**
+ * B2 / C-03 §1（2026-12-07 用户授权）：账本段。老 `data.json` 缺段时迁移补默认，
+ * `schemaVersion` 不升（键级兼容，同 `journal` 段先例）。
+ */
+export interface LedgerSettings {
+  rules: LedgerRule[];
+  amountRanges: LedgerAmountRange[];
+  defaultCategory: string;
+  /** 账目表单的账户下拉候选（`C-03` §1：每项 ≤64 码元）。 */
+  accounts: string[];
+  /** 预算默认币种；不参与跨币种换算。 */
+  budgetCurrency: "CNY" | "USD" | "EUR";
 }
 
 /**
@@ -108,7 +141,7 @@ export interface JournalSettings {
   dateFormat: "YYYY-MM-DD";
 }
 
-/** 五段 + 日记段：flags / capture / tasks / automation / privacy / journal + 字面量版本号。 */
+/** 六段 + 日记段 + 账本段：flags / capture / tasks / automation / privacy / journal / ledger + 字面量版本号。 */
 export interface SunlightSettings {
   schemaVersion: 1;
   flags: Record<DomainFlag, boolean>;
@@ -117,6 +150,7 @@ export interface SunlightSettings {
   automation: AutomationSettings;
   privacy: PrivacySettings;
   journal: JournalSettings;
+  ledger: LedgerSettings;
 }
 
 /** C-03 §1 默认值：首次运行写进 data.json 的就是这一份。 */
@@ -126,8 +160,9 @@ export const DEFAULT_SETTINGS: SunlightSettings = {
   capture: { dedupeWindowDays: 30, defaultFolder: "Inbox/Sunlight" },
   tasks: { tablePageSize: 200, dependencyShift: "workday", undoDepth: 50, boardGroupBy: "status" },
   automation: { folderTemplates: {}, formatOnSave: true, updateLastModified: true, lastApplied: {} },
-  privacy: { networkEnabled: false, ouraEnabled: false },
+  privacy: { networkEnabled: false, ouraEnabled: false, weatherCity: "" },
   journal: { folder: "Journal", dateFormat: "YYYY-MM-DD" },
+  ledger: { rules: [], amountRanges: [], defaultCategory: "未分类", accounts: [], budgetCurrency: "CNY" },
 };
 
 /** 每次都给新对象：禁止多个入口共享同一个 flags 引用（A3 三处门控同一份对象）。 */
@@ -140,5 +175,6 @@ export function createDefaultSettings(): SunlightSettings {
     automation: { ...DEFAULT_SETTINGS.automation, folderTemplates: {}, lastApplied: {} },
     privacy: { ...DEFAULT_SETTINGS.privacy },
     journal: { ...DEFAULT_SETTINGS.journal },
+    ledger: { ...DEFAULT_SETTINGS.ledger, rules: [], amountRanges: [], accounts: [] },
   };
 }
