@@ -5,6 +5,7 @@
 import { Modal, Notice, PluginSettingTab, Setting, type Plugin } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "./schema";
 import { DOMAIN_TITLE_KEYS } from "../view-kit/domain-copy";
+import { renderTemplateEditor } from "../../features/automation/template-editor";
 import { docsEnabled, renderDocsSettings } from "../../features/docs/doc-schema";
 import { parseLedgerRulesText, serializeLedgerRules } from "../../features/life-os/ledger-rules";
 import {
@@ -249,11 +250,14 @@ export class SunlightSettingTab extends PluginSettingTab {
   }
 
   private renderAutomation(group: HTMLElement): void {
-    const setting = new Setting(group).setName(t("core.settings.26e72372")).setDesc(t("core.settings.5a66732a"));
-    setting.settingEl.dataset.setting = "automation.folderTemplates";
-    setting.settingEl.createSpan({
-      cls: "sl-settings-value",
-      text: t("core.settings.cfe5d3f7", { v0: Object.keys(this.host.settings.automation.folderTemplates).length }),
+    // ui-domains/E：文件夹模板在设置页直接编辑（与工作台 automation 面板同一编辑器）。
+    const editorGroup = group.createDiv({ cls: "sl-settings-editor-host" });
+    renderTemplateEditor(editorGroup, {
+      // 审计 E-F1：不缓存引用——saveSettings 会整体替换 settings，这里每次现取。
+      getFolderTemplates: () => this.host.settings.automation.folderTemplates,
+      saveSettings: () => this.host.saveSettings(),
+      exists: (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+      readOnly: this.host.readOnly,
     });
     this.addToggle(group, "automation.formatOnSave", "保存时格式化", "检测到 Linter 时默认关闭");
     this.addToggle(group, "automation.updateLastModified", "更新最后修改时间", "写入 frontmatter");

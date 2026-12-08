@@ -1415,6 +1415,89 @@ body.theme-dark {
   min-width: 240px;
 }
 
+/* ui-domains/E · 文件夹模板编辑器（工作台面板与设置页共用）。只动 sl-template-editor-* 新类。 */
+.sl-template-editor-list {
+  display: flex;
+  flex-direction: column;
+  gap: calc(var(--sunlight-gap) / 2);
+}
+
+.sl-template-editor-empty {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+}
+
+.sl-template-editor-row {
+  align-items: baseline;
+  border-bottom: 1px solid var(--sunlight-border);
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sunlight-gap);
+  padding-bottom: 4px;
+}
+
+.sl-template-editor-folder {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+
+.sl-template-editor-template {
+  color: var(--sunlight-muted);
+  font-family: var(--font-monospace);
+  font-size: var(--font-ui-small);
+  overflow-wrap: anywhere;
+}
+
+.sl-template-editor-missing {
+  color: var(--text-error);
+  font-size: var(--font-ui-small);
+}
+
+.sl-template-editor-remove {
+  margin-left: auto;
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 10px;
+}
+
+.sl-template-editor-form {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sunlight-gap);
+  margin-top: calc(var(--sunlight-gap) / 2);
+}
+
+.sl-template-editor-form-title {
+  flex-basis: 100%;
+  font-weight: 600;
+}
+
+.sl-template-editor-form input {
+  min-height: 44px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.sl-template-editor-form input[data-field="folder"] {
+  flex: 0 1 180px;
+}
+
+.sl-template-editor-form input[data-field="template"] {
+  flex: 1 1 220px;
+}
+
+.sl-template-editor-add {
+  min-height: 44px;
+  min-width: 44px;
+  padding: 0 12px;
+}
+
+.sl-template-editor-status {
+  color: var(--sunlight-muted);
+  font-size: var(--font-ui-small);
+  min-height: 1.4em;
+}
+
 /* ui-gap/A · 查询块 / Bases 移动端布局（此前 sl-query-* 与 sl-bases-* 规则数为 0）。
    只在既有内联样式（结果表 6×120px、result 容器 overflow-x:auto）之上补：
    - 外层容器兜底 overflow-x:auto，页面级不产生横向滚动（375/390 验收 A1）；

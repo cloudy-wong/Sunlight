@@ -2,7 +2,7 @@
 import { ItemView, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "../settings/schema";
 import { renderSafe } from "../../error-boundary";
-import { buildAutomationPanelModel, renderAutomationPanel } from "./automation-panel";
+import { renderAutomationPanel } from "./automation-panel";
 import { runDomainAction } from "./domain-actions";
 import { DOMAIN_DESC_KEYS, DOMAIN_TITLE_KEYS } from "./domain-copy";
 import { t } from "../i18n/index";
@@ -18,6 +18,10 @@ export async function loadDeferredLeaf(leaf: WorkspaceLeaf): Promise<void> {
 
 export interface WorkbenchHost {
   settings: SunlightSettings;
+  /** 落盘入口（生产 = 插件 saveSettings）；缺省时编辑器只改内存。 */
+  saveSettings?(): Promise<void>;
+  /** 只读模式（settings schemaVersion 过高）：编辑器禁用。 */
+  readOnly?: boolean;
 }
 
 export interface WorkbenchViewState {
@@ -188,6 +192,8 @@ export class WorkbenchView extends ItemView {
     if (!this.bodyEl) {
       return;
     }
+    // 幂等渲染：setState/重渲染前清空，避免同一 body 叠加两份面板（ui-domains/E 实测）。
+    this.bodyEl.empty();
     // 临时探针（A4）：只由 CDP 置 globalThis.__SL_PROBE_RENDER_ERROR__=true 触发，生产路径永不命中。
     if ((globalThis as Record<string, unknown>).__SL_PROBE_RENDER_ERROR__ === true) {
       throw new Error("probe");
@@ -211,25 +217,16 @@ export class WorkbenchView extends ItemView {
       return;
     }
 
-    // U2：automation 域进入真实面板（只读规则列表 + 空态去设置 + AU05/保存钩子页脚）。
+    // U2 + ui-domains/E：automation 域进入文件夹模板编辑器（添加/删除规则、AU01 校验、
+    // 保存走插件 saveSettings；AU05/保存钩子页脚说明）。
     if (this.state.flag === "automation") {
-      renderAutomationPanel(
-        body,
-        buildAutomationPanelModel(
-          this.host.settings,
-          (path) => this.app.vault.getAbstractFileByPath(path) !== null,
-        ),
-        {
-          openSettings: () => {
-            const setting = (this.app as unknown as {
-              setting?: { open(): void; openTabById(id: string): void };
-            }).setting;
-            setting?.open();
-            // manifest.json 的插件 id = "sunlight"（审计 U2 low-1：与 manifest 保持一致，勿随改名漂移）。
-            setting?.openTabById("sunlight");
-          },
-        },
-      );
+      renderAutomationPanel(body, {
+        // 审计 E-F1：getter 每次现取最新 settings（saveSettings 会整体替换对象，禁捕获引用）。
+        getFolderTemplates: () => this.host.settings.automation.folderTemplates,
+        saveSettings: () => this.host.saveSettings?.(),
+        exists: (path) => this.app.vault.getAbstractFileByPath(path) !== null,
+        readOnly: this.host.readOnly,
+      });
       return;
     }
 

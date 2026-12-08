@@ -2,6 +2,14 @@
 
 Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 Release tag 逐字一致（不带 `v`）。
 
+## 0.9.9 · 2026-12-08 · 工作台 Bases 查询反馈与自动化文件夹模板编辑器
+
+- **Bases 查询反馈闭环（ui-domains/F）**：`运行查询` 在无活动笔记 / 无查询块 / 语法错误时给出明确提示（此前静默失败）；编译成功后自动打开生成的 Bases 结果视图（`Bases/Tasks-done.base`）。
+- **自动化文件夹模板编辑器（ui-domains/E）**：工作台「自动化」面板与设置页都能直接添加 / 删除文件夹模板（AU01 校验、Windows 反斜杠归一、44px 触控、保存落盘 `data.json`）——此前模板只能手改 `data.json`。
+- **修复**：工作台重渲染不再叠加重复面板（`renderBody` 幂等）；编辑器经 getter 读最新 settings（`saveSettings` 深拷贝替换后，增删不再写丢）。
+- **测试**：单测全绿（相关 39/39；0.9.8 全量 1220 基线）；`pnpm verify` / `pnpm build` / `git diff --check` / i18n-guard 通过；两批各经独立审计 pass（E 批两轮）。
+- **不变**：仍为离线优先、默认不联网；最低 Obsidian 1.10.2；写 PDF 本体与 Oura 直连仍 deferred。
+
 ## 0.9.8 · 2026-12-08 · 移动端布局收口、采集层级、工作台文案与英文包
 
 - **查询块 / Bases 移动端布局（ui-gap/A）**：补齐 `.sl-query-*` / `.sl-bases-*` 样式——375/390px 无横向溢出；「改 status」按钮小屏整行、命中区 ≥44px、与状态文本不重叠；Bases 表列宽不互相挤压、溢出在容器内横向滚动；1440px 桌面布局不变。
