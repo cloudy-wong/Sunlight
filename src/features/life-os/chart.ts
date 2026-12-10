@@ -16,23 +16,20 @@
  */
 import type { SeriesPoint } from "./trend";
 import { t } from "../../core/i18n/index";
+import { CHART_GRID_COLOR, CHART_MUTED_COLOR, METRIC_COLORS } from "../../ui/palette";
 
 /** 三条趋势的 metric（与 P-63 的 `TrendMetric` 同值，本卡不新增字段名）。 */
 export type ChartMetric = "sleep_hours" | "exercise_min" | "spend";
 
-/** design token §1：三条折线各一色。 */
-export const SERIES_COLORS: Record<string, string> = {
-  sleep_hours: "#3b76c4",
-  exercise_min: "#3f9c5a",
-  spend: "#c4663b",
-};
+/** design token §1：三条折线各一色（唯一色板见 src/ui/palette.ts；此处仅为兼容旧引用）。 */
+export const SERIES_COLORS: Readonly<Record<string, string>> = METRIC_COLORS;
 
 /** design token §1/§3：坐标轴与刻度文字。 */
-const GRID_COLOR = "#e4e4e7";
-const MUTED_COLOR = "#6b7280";
+const GRID_COLOR = CHART_GRID_COLOR;
+const MUTED_COLOR = CHART_MUTED_COLOR;
 /** P-71 · A3：SVG 文本填充走设计 token（暗色主题下 MUTED_COLOR 在深底上只有 3.5:1，不达标）。
  *  属性仍写 MUTED_COLOR 供单测/静态检查读；样式覆盖用 var(--sl-color-muted) 让暗色生效。 */
-const MUTED_FILL_TOKEN = "var(--sl-color-muted, #6b7280)";
+const MUTED_FILL_TOKEN = "var(--sl-ink-2, #5b6270)";
 const TICK_FONT_SIZE = 11;
 
 /** design token §2：`chart-width` / `chart-plot-height` / `chart-axis-height`。 */

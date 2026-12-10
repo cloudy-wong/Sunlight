@@ -45,6 +45,7 @@ import {
 } from "./mobile-import";
 import { compareClipsByClippedAt, renderClipFrontmatter } from "./schema";
 import { t } from "../../core/i18n/index";
+import { mountViewHeader } from "../../ui/view-header";
 
 export const WEB_CLIP_VIEW_TYPE = "sunlight-webclip";
 export const WEB_CLIP_OPEN_COMMAND_ID = "open-webclip";
@@ -216,6 +217,7 @@ export class WebclipView extends ItemView {
       root.style.maxWidth = "100%";
       root.style.boxSizing = "border-box";
       root.style.overflowX = "hidden";
+      mountViewHeader(root, t("features.webclip.ae2169fd"));
       this.renderHeader(root);
       this.renderList(root);
     } catch (error) {
@@ -230,16 +232,16 @@ export class WebclipView extends ItemView {
     const header = root.createEl("div", { cls: "sl-clip-header" });
     header.style.display = "flex";
     header.style.flexWrap = "wrap";
-    header.style.gap = "8px";
+    header.style.gap = "var(--sl-gap-inline)";
     header.style.alignItems = "center";
     header.style.width = "100%";
     header.style.boxSizing = "border-box";
-    header.style.padding = "8px 0";
+    header.style.padding = "var(--sl-gap-inline) 0";
 
     const label = header.createEl("label", { cls: "sl-clip-template-label", text: t("features.webclip.256724a9") });
     label.style.display = "flex";
     label.style.alignItems = "center";
-    label.style.gap = "6px";
+    label.style.gap = "var(--sl-gap-stack)";
     label.style.minWidth = "0";
 
     const select = header.createEl("select", {
@@ -259,9 +261,7 @@ export class WebclipView extends ItemView {
         option.selected = true;
       }
     }
-    select.style.height = `${CLIP_TOUCH_TARGET_PX}px`;
-    select.style.minHeight = `${CLIP_TOUCH_TARGET_PX}px`;
-    select.style.fontSize = "16px";
+    // R2-V6：控件高/字号由 styles.css 给（桌面 30 / 触控 44），这里不再写死。
     select.style.boxSizing = "border-box";
     select.style.maxWidth = "100%";
     select.addEventListener("change", () => {
@@ -274,10 +274,6 @@ export class WebclipView extends ItemView {
       text: t("features.webclip.669d0d26"),
       attr: { "data-clip-capture": "1", "aria-label": t("features.webclip.669d0d26") },
     });
-    capture.style.height = `${CLIP_TOUCH_TARGET_PX}px`;
-    capture.style.minHeight = `${CLIP_TOUCH_TARGET_PX}px`;
-    capture.style.minWidth = `${CLIP_TOUCH_TARGET_PX}px`;
-    capture.style.fontSize = "16px";
     capture.style.boxSizing = "border-box";
     capture.style.touchAction = "manipulation";
     capture.addEventListener("click", () => {
@@ -292,28 +288,19 @@ export class WebclipView extends ItemView {
     list.style.boxSizing = "border-box";
     list.style.overflowWrap = "anywhere";
 
-    const headerRow = list.createEl("div", { cls: "sl-clip-list-head", attr: { "data-clip-row": "head" } });
-    headerRow.style.display = "grid";
-    headerRow.style.gridTemplateColumns = "minmax(0,2fr) minmax(0,1fr)";
-    headerRow.style.gap = "8px";
-    headerRow.style.width = "100%";
-    for (const text of ["标题", "站点模板"]) {
-      headerRow.createEl("div", { cls: "sl-clip-list-head-cell", text });
-    }
-
     if (this.rows.length === 0) {
       list.createEl("p", { cls: "sl-clip-empty", text: t("features.webclip.f89d7f0e") });
       return;
     }
+    // R2-B6：每条一张卡片，标题/模板分级放在卡片内（不再依赖单一表头）。
     for (const row of this.rows) {
       const rowEl = list.createEl("div", { cls: "sl-clip-row", attr: { "data-clip-row": row.path } });
-      rowEl.style.display = "grid";
-      rowEl.style.gridTemplateColumns = "minmax(0,2fr) minmax(0,1fr)";
-      rowEl.style.gap = "8px";
-      rowEl.style.width = "100%";
-      rowEl.style.padding = "6px 0";
+      rowEl.title = row.path;
       rowEl.createEl("div", { cls: "sl-clip-row-title", text: row.title });
-      rowEl.createEl("div", { cls: "sl-clip-row-template", text: row.siteTemplate });
+      rowEl.createEl("div", {
+        cls: "sl-clip-row-template",
+        text: `${t("features.webclip.256724a9")} · ${row.siteTemplate}`,
+      });
     }
   }
 }

@@ -108,7 +108,7 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
       "padding:12px",
       "border-radius:16px",
       "background:var(--background-primary)",
-      "border:1px solid var(--background-modifier-border)",
+      "border:1px solid var(--sl-line-2, #e6e8eb)",
       "box-shadow:0 -4px 24px rgba(0,0,0,0.18)",
       `z-index:${CAPTURE_PANEL_Z_INDEX}`,
     ].join(";"),

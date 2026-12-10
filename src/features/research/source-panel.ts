@@ -14,6 +14,7 @@ import { ItemView, MarkdownView, type App, type WorkspaceLeaf } from "obsidian";
 import { t } from "../../core/i18n/index";
 import { attachCitationDrag, type EditorLike } from "./cite-drag";
 import { parseSourceNote, type SourceNote } from "./source-schema";
+import { mountViewHeader } from "../../ui/view-header";
 
 export const SOURCES_VIEW_TYPE = "sunlight-sources";
 export const SOURCES_COMMAND_ID = "open-sources";
@@ -98,6 +99,7 @@ export class SourcesView extends ItemView {
     const root = this.contentEl;
     root.empty();
     root.addClass("sl-sources");
+    mountViewHeader(root, t("features.research.1ac84f5e"));
     this.listEl = root;
     const rows = collectSourceRows(this.app as unknown as SourceAppLike);
     if (rows.length === 0) {
@@ -108,20 +110,16 @@ export class SourcesView extends ItemView {
       const item = root.createDiv({ cls: "sl-source-item" });
       item.setAttribute("data-cite-source", row.note.citekey);
       item.setAttribute("draggable", "true");
-      item.style.padding = "6px 8px";
-      item.style.borderBottom = "1px solid var(--background-modifier-border, #eee)";
-      item.style.cursor = "grab";
       item.title = `${row.path} · @${row.note.citekey}`;
-      const title = item.createDiv({
+      // R2-V：视觉一律在 styles.css（卡片面/线/字级），此处只给语义类名，不再写内联样式。
+      item.createDiv({
+        cls: "sl-source-title",
         text: row.note.title !== undefined && row.note.title.length > 0 ? row.note.title : row.note.citekey,
       });
-      title.style.fontSize = "13px";
-      title.style.fontWeight = "600";
-      const meta = item.createDiv({
+      item.createDiv({
+        cls: "sl-source-meta",
         text: `@${row.note.citekey} · ${row.note.authors.join(", ")} · ${row.note.year}`,
       });
-      meta.style.fontSize = "11px";
-      meta.style.color = "var(--text-muted, #888)";
       item.addEventListener("click", () => {
         void this.app.workspace.openLinkText(row.path, "", false);
       });

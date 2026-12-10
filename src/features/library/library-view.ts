@@ -32,7 +32,6 @@ import {
 } from "./filter-sheet";
 import {
   MOBILE_ROW_HEIGHT,
-  TOUCH_TARGET_SIZE,
   applyRating,
   isNarrowViewport,
   mobileWindowBounds,
@@ -44,6 +43,7 @@ import {
   type MobileListStats,
 } from "./mobile-list";
 import { t } from "../../core/i18n/index";
+import { mountViewHeader } from "../../ui/view-header";
 
 export const LIBRARY_VIEW_TYPE = "sunlight-library";
 export const LIBRARY_COMMAND_ID = "open-library";
@@ -158,14 +158,13 @@ export class LibraryView extends ItemView {
     this.shellEl.style.height = "100%";
     this.shellEl.style.overflow = "hidden";
     this.shellEl.style.position = "relative";
+    mountViewHeader(this.shellEl, t("features.library.fe3416b5"));
     this.summaryEl = this.shellEl.createDiv({ cls: "sl-library-summary" });
     this.toolbarEl = this.shellEl.createDiv({ cls: "sl-library-toolbar" });
     const filterButton = this.toolbarEl.createEl("button", { cls: "sl-library-filter touch-target", text: t("features.library.dcce9a14") });
     filterButton.setAttribute("data-action", "filter");
     filterButton.setAttribute("aria-label", t("features.library.35dd92c7"));
-    filterButton.style.minWidth = `${TOUCH_TARGET_SIZE}px`;
-    filterButton.style.minHeight = `${TOUCH_TARGET_SIZE}px`;
-    filterButton.style.boxSizing = "border-box";
+    // R2-V5：触控 44 由 `.touch-target` 类给；桌面降到控件高（styles.css 里按断点覆盖）。
     filterButton.addEventListener("click", () => this.toggleFilterSheet());
     this.chipEl = this.toolbarEl.createDiv({ cls: "sl-filter-chip" });
     this.chipEl.setAttribute("data-filter-chip", "1");
@@ -343,7 +342,12 @@ export class LibraryView extends ItemView {
     this.scrollTop = Math.max(0, top);
     this.viewportH = this.measureViewport();
     const stats = renderLibrary(
-      { viewportH: this.viewportH, scrollTop: this.scrollTop, mount: this.mountAdapter() },
+      {
+        viewportH: this.viewportH,
+        scrollTop: this.scrollTop,
+        columns: this.columnsForWidth(),
+        mount: this.mountAdapter(),
+      },
       this.visible,
     );
     this.lastDesktopStats = {
@@ -354,6 +358,20 @@ export class LibraryView extends ItemView {
       totalHeight: stats.window.totalHeight,
     };
     this.publishStats();
+  }
+
+  /** R2-B2：宽度 → 列数（≥1100 三列、≥760 两列、其余单列；移动端恒单列）。 */
+  private columnsForWidth(): number {
+    const width = this.measureViewportWidth();
+    if (width >= 1100) {
+      return 3;
+    }
+    return width >= 760 ? 2 : 1;
+  }
+
+  private measureViewportWidth(): number {
+    const el = this.bodyEl as unknown as { clientWidth?: number } | null;
+    return Math.max(0, Math.floor(el?.clientWidth ?? 0));
   }
 
   private mountAdapter(): RowMount {
@@ -367,14 +385,19 @@ export class LibraryView extends ItemView {
         }
         el.dataset["row"] = String(row.index + 1);
         el.dataset["path"] = data?.path ?? "";
+        const perLine = this.columnsForWidth();
+        const column = perLine === 1 ? 0 : row.index % perLine;
         el.style.position = "absolute";
-        el.style.left = "0";
-        el.style.right = "0";
+        el.style.left = perLine === 1 ? "0" : `${(column * 100) / perLine}%`;
+        el.style.right = "auto";
+        el.style.width = perLine === 1 ? "100%" : `${100 / perLine}%`;
         el.style.height = `${DEFAULT_ROW_HEIGHT}px`;
         el.style.top = `${row.top}px`;
+        el.toggleClass("is-multi", perLine > 1);
+        el.addClass("is-desktop");
         if (data !== undefined && data.flagged) {
           el.addClass("is-flagged");
-          el.style.color = "#d33";
+          el.style.color = "var(--sl-ink-danger, #b42318)";
         }
         // P1d：桌面行可点击打开笔记（原先只能看）。
         el.addEventListener("click", () => {

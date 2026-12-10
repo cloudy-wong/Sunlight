@@ -105,8 +105,8 @@ function createChip(doc: DocumentLike, token: CiteToken, position: number): Elem
     style.display = "inline-block";
     style.minHeight = `${CITATION_MIN_HEIGHT_PX}px`;
     style.lineHeight = `${CITATION_MIN_HEIGHT_PX}px`;
-    style.padding = "0 4px";
-    style.borderRadius = "4px";
+    style.padding = "0 var(--sl-gap-stack)";
+    style.borderRadius = "var(--sl-radius-xs, 4px)";
     style.cursor = "pointer";
     style.verticalAlign = "middle";
     style.maxWidth = "100%";

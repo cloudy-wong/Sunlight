@@ -53,6 +53,8 @@ export const BOARD_VIEW_TYPE = "sunlight-task-board";
 export const BOARD_COMMAND_ID = "open-task-board";
 /** 与 virtual-list 的默认行高一致；卡片摘要 3 行刚好放进 44px。 */
 export const BOARD_ROW_HEIGHT = DEFAULT_ROW_HEIGHT;
+/** 卡片与下一张卡之间留 4px（行高仍按 44 虚拟化，只缩卡片本体高度）。 */
+export const BOARD_CARD_GAP = 4;
 export const BOARD_OVERSCAN = DEFAULT_OVERSCAN;
 
 /* ------------------------------------------------------------------ *
@@ -590,10 +592,9 @@ export class BoardView extends ItemView {
     countEl.dataset.count = column.key;
     countEl.setText(String(column.rows.length));
     const bodyEl = rootEl.createDiv({ cls: "sl-board-column-body" });
-    bodyEl.style.setProperty("position", "relative");
+    // R2 整改：列体高度由 flex 分配（整板 100% 高），不再用 calc(100vh - 150px)
+    // —— 那个魔法数会让整板高于视口、页面级滚动，滚动时列头与卡片错位。
     bodyEl.style.setProperty("overflow-y", "auto");
-    bodyEl.style.setProperty("max-height", "calc(100vh - 150px)");
-    bodyEl.style.setProperty("min-height", "120px");
     const canvasEl = bodyEl.createDiv({ cls: "sl-board-canvas" });
     canvasEl.style.setProperty("position", "relative");
     const layerEl = canvasEl.createDiv({ cls: "sl-board-layer" });
@@ -682,7 +683,7 @@ export class BoardView extends ItemView {
     el.style.setProperty("position", "absolute");
     el.style.setProperty("left", "0");
     el.style.setProperty("right", "0");
-    el.style.setProperty("height", `${BOARD_ROW_HEIGHT}px`);
+    el.style.setProperty("height", `${BOARD_ROW_HEIGHT - BOARD_CARD_GAP}px`);
     el.style.setProperty("top", `${virtualRow.top}px`);
     el.draggable = boardDragMode(Platform.isMobile) === "drag" && this.session?.groupBy === "status";
     const summary = summarize(row);

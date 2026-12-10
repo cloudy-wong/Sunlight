@@ -159,7 +159,7 @@
   "features.crm.8f26f1be": "Last {v0}",
   "features.crm.9bc7bb4c": "All contacted",
   "features.crm.d28f1c3b": "Never contacted",
-  "features.crm.df27820d": "{v0} · {v1} overdue · {v2} {v3} · today {v4}{v5}",
+  "features.crm.df27820d": "{v0} overdue · {v1} {v2} · today {v3}{v4}",
   "features.crm.eaa756dd": "Every {v0} days",
   "features.crm.fefd3e38": "Not a contact: block {v0}",
   "features.docs.007ace05": "0 pages",
@@ -224,7 +224,7 @@
   "features.library.19934ea7": "Close filter panel",
   "features.library.2305ee3c": "Games",
   "features.library.236c3bdf": "Papers",
-  "features.library.270f619c": "Library · {v0} total · {v1} shown{v2}",
+  "features.library.270f619c": "{v0} total · {v1} shown{v2}",
   "features.library.2f58566c": "Rating",
   "features.library.35dd92c7": "Open filter panel",
   "features.library.4359051d": "Reading",
@@ -432,5 +432,11 @@
   "features.webclip.dc05d26d": "Clip clipboard",
   "features.webclip.eed995f8": "Sunlight: clipped {v0}",
   "features.webclip.f0e243fa": "Author & date",
-  "features.webclip.f89d7f0e": "No clips yet. Copy a page URL in your browser, then run \"Sunlight: Clip clipboard\"."
+  "features.webclip.f89d7f0e": "No clips yet. Copy a page URL in your browser, then run \"Sunlight: Clip clipboard\".",
+  "features.tasks.1d791b47": "Task table",
+  "features.tasks.92a93bcb": "Gantt",
+  "features.webclip.ae2169fd": "Web clips",
+  "features.projects.1761c390": "Project panel",
+  "features.library.fe3416b5": "Library",
+  "features.docs.6a640a8b": "Slides"
 }

@@ -55,6 +55,8 @@ export interface ProjectPanelRow {
   due: string;
   dueValid: boolean;
   start: string;
+  /** R2-B4：任务简介（frontmatter `description` → `summary`，截 80 字；无则不显示）。 */
+  description: string;
   /** 分组 key：P0–P3 或 `INVALID`（带码行沉底）。 */
   group: string;
   codes: ProjectRowCode[];
@@ -130,6 +132,9 @@ export interface PanelState {
   width: number;
   mobile: boolean;
   onStatusChange?: (path: string, next: string) => void;
+  /** R2-C1：视图内可切换的项目名（已排序，含当前项）；空数组不出选择器。 */
+  projects?: readonly string[];
+  onProjectChange?: (name: string) => void;
 }
 
 export interface ProjectPanelOptions {
@@ -184,6 +189,8 @@ interface ProjectRecord {
   path: string;
   name: string;
   status: string | null;
+  /** 文件 mtime（无显式目标时按它选「最近修改的项目」）。 */
+  mtime: number;
 }
 
 /** 项目反查：`basename(路径)` 唯一解析（与 P-32 聚合的 resolver 同口径）。 */
@@ -198,7 +205,7 @@ function projectRecords(index: VaultIndex): Map<string, ProjectRecord> {
     const key = projectKey(path);
     if (!byKey.has(key)) {
       const status = typeof frontmatter.status === "string" ? frontmatter.status : null;
-      byKey.set(key, { path, name: basenameOf(path), status });
+      byKey.set(key, { path, name: basenameOf(path), status, mtime: 0 });
     }
   }
   return byKey;
@@ -265,6 +272,7 @@ export function projectTaskRows(index: VaultIndex, project: string, includeClose
       due,
       dueValid,
       start: typeof frontmatter.start === "string" ? frontmatter.start : "",
+      description: descriptionOf(frontmatter),
       group: invalid ? "INVALID" : priority,
       codes,
       invalid,
@@ -272,6 +280,15 @@ export function projectTaskRows(index: VaultIndex, project: string, includeClose
   }
   rows.sort(compareRows);
   return rows;
+}
+
+/** R2-B4：简介只读 frontmatter（不读正文，避免面板聚合退化为 42k 次读盘）。 */
+function descriptionOf(frontmatter: Record<string, unknown>): string {
+  const raw = frontmatter.description ?? frontmatter.summary;
+  if (typeof raw !== "string") {
+    return "";
+  }
+  return raw.trim().slice(0, 80);
 }
 
 function emptyTextFor(project: string, projectFound: boolean): string {
@@ -621,6 +638,10 @@ export class ProjectPanelView extends ItemView {
         model: this.model,
         width: viewport.width,
         mobile,
+        projects: this.projectNames(),
+        onProjectChange: (name) => {
+          this.setProject(name);
+        },
         onStatusChange: (path, next) => {
           void this.setTaskStatus(path, next);
         },
@@ -759,8 +780,27 @@ export class ProjectPanelView extends ItemView {
         return { name: basenameOf(active.path) };
       }
     }
-    const first = [...records.values()].sort((left, right) => (left.path < right.path ? -1 : 1))[0];
-    return { name: first?.name ?? "" };
+    // 没有显式目标、活动笔记也不是项目：取「最近修改的项目」，比按路径取第一个更接近用户意图。
+    const recent = [...records.values()].sort((left, right) => {
+      if (right.mtime !== left.mtime) {
+        return right.mtime - left.mtime;
+      }
+      return left.path < right.path ? -1 : 1;
+    })[0];
+    return { name: recent?.name ?? "" };
+  }
+
+  /** R2-C1：项目选择器的候选（按名字排序；当前项目即使无记录也保留，避免下拉回跳）。 */
+  private projectNames(): string[] {
+    const names = new Set<string>();
+    for (const record of this.projectRecords().values()) {
+      names.add(record.name);
+    }
+    const current = this.model?.project ?? this.state.project;
+    if (current !== "") {
+      names.add(basenameOf(current));
+    }
+    return [...names].sort((left, right) => (left < right ? -1 : left > right ? 1 : 0));
   }
 
   private projectRecords(): Map<string, ProjectRecord> {
@@ -776,6 +816,7 @@ export class ProjectPanelView extends ItemView {
           path: file.path,
           name: basenameOf(file.path),
           status: typeof frontmatter.status === "string" ? frontmatter.status : null,
+          mtime: file.stat.mtime,
         });
       }
     }

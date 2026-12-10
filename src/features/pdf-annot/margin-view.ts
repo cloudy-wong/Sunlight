@@ -21,7 +21,7 @@
  * 它注销 scroll 监听、取消未执行的 rAF、断开 ResizeObserver、清空 DOM 与节点池，并把计数写进
  * `marginDiagnostics()`（`.sl-margin-note` 归零、监听数归零、断开数 +1）。
  */
-import { ItemView, Notice, Platform, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
+import { ItemView, MarkdownRenderer, Notice, Platform, type App, type WorkspaceLeaf, type ViewStateResult } from "obsidian";
 import type { AnnotationFm } from "./anchor";
 import {
   PDF_ANNOT_VIEW_TYPE,
@@ -34,7 +34,8 @@ import {
 import { measureOverlap, rectOf, type OverlapReport, type Rect, type RectReadable } from "./overlap-check";
 import { BODY_GAP_PX, MIN_TOUCH_PX, measureHitAreas, type HitAreaReport } from "./hit-area";
 import { t } from "../../core/i18n/index";
-import { findPdfSelection, hasDomSelection, cachedPdfSelection, clearPdfSelectionCache, installPdfSelectionCache, revealPdfPage, findActivePdfLeaf, type PdfSelection, type PdfSelectionHost } from "./selection";
+import { pickPdfFile } from "../../ui/file-picker";
+import { findPdfSelection, hasDomSelection, cachedPdfSelection, clearPdfSelectionCache, installPdfSelectionCache, findActivePdfLeaf, openPdfAtPage, type PdfSelection, type PdfSelectionHost } from "./selection";
 import { PdfAnnotationModal } from "./annotation-modal";
 
 // 布局常量对外复用（单测/证据脚本按同一份阈值断言，不另抄一份数字）。
@@ -48,6 +49,8 @@ import {
   type AnchorScrollHost,
   type AnchorScrollResult,
 } from "./scroll-to-anchor";
+
+import { mountViewHeader } from "../../ui/view-header";
 
 /* ------------------------------------------------------------------------- */
 /* 常量：布局与阈值（工单 §3「布局不变量」/「虚拟化与预算」逐字）              */
@@ -359,6 +362,15 @@ export interface MarginMountOptions {
   onLocate?: (model: MarginNoteModel) => void;
   /** 首帧回调（A2 的「首条批注 rAF 后可见」）。 */
   onFirstPaint?: (ms: number, notes: number) => void;
+  /** R2-C3：视图自持 PDF 目标——状态行右侧的「当前目标 + 选择 PDF + 全部」。 */
+  target?: MarginTargetBar;
+}
+
+export interface MarginTargetBar {
+  /** 当前 PDF 路径；null = 全部标注。 */
+  pdfPath: string | null;
+  onPick?: () => void;
+  onShowAll?: () => void;
 }
 
 export interface SweepOverlapResult {
@@ -473,11 +485,30 @@ export function mountMarginView(
   COUNTERS.an05 = built.an05;
 
   el.empty();
+  mountViewHeader(el, t("features.pdf-annot.2ae88365"));
   const root = el.createDiv({ cls: "sl-margin" });
   const status = root.createDiv({ cls: "sl-margin-status" });
-  status.setText(
+  const statusText = status.createEl("span", { cls: "sl-margin-status-text" });
+  statusText.setText(
     t("features.pdf-annot.85d2b6cb", { v0: built.models.length, v1: state.totalPages, v2: built.an05, v3: built.approx_count > 0 ? ` · approx ${built.approx_count}` : "" }),
   );
+  if (options.target !== undefined) {
+    const bar = status.createDiv({ cls: "sl-margin-target" });
+    const label = bar.createEl("span", { cls: "sl-margin-target-path" });
+    label.setText(options.target.pdfPath === null ? t("features.library.778fc8f9") : options.target.pdfPath);
+    const pick = bar.createEl("button", { cls: "sl-margin-target-pick", text: t("features.life-os.21a6f5a8") });
+    pick.setAttribute("data-margin-pick", "1");
+    if (options.target.onPick !== undefined) {
+      pick.addEventListener("click", () => options.target?.onPick?.());
+    }
+    if (options.target.pdfPath !== null) {
+      const all = bar.createEl("button", { cls: "sl-margin-target-all", text: t("features.library.778fc8f9") });
+      all.setAttribute("data-margin-all", "1");
+      if (options.target.onShowAll !== undefined) {
+        all.addEventListener("click", () => options.target?.onShowAll?.());
+      }
+    }
+  }
   const scrollEl = root.createDiv({ cls: "sl-margin-scroll" });
   const grid = scrollEl.createDiv({ cls: "sl-margin-grid" });
   const leftRail = grid.createDiv({ cls: "sl-margin-rail" });
@@ -945,6 +976,12 @@ export class MarginView extends ItemView {
   private readonly host: MarginViewHost;
   private state: MarginViewState = defaultMarginViewState();
   private unmount: MarginUnmount | null = null;
+  /** R2-C3：「全部标注」选中后保持 null，不再回落到活动 PDF。 */
+  private showAll = false;
+  /** R2 整改：中间的内嵌 PDF（Obsidian 原生 embed，不弹新窗口）；批注点击只改页。 */
+  private pdfHostEl: HTMLElement | null = null;
+  private pdfTarget = "";
+  private pdfRenderToken = 0;
   private skeletonEl: HTMLElement | null = null;
   private statusEl: HTMLElement | null = null;
 
@@ -1021,6 +1058,42 @@ export class MarginView extends ItemView {
     return this.unmount?.controls ?? null;
   }
 
+  /**
+   * 在中间正文格挂 Obsidian 原生 PDF 嵌入（`![[x.pdf#page=N]]`）。
+   * 不新开标签：app:// iframe 在 Electron 子框里是黑屏（跨源且 PDF 插件不渲染），
+   * 原生 embed 才能拿到真正的 PDF.js 画布；换页只重新渲染嵌入，不碰工作区。
+   */
+  private mountPdfFrame(pdfPath: string | null, page = 1): void {
+    const body = this.contentEl.querySelector(".sl-margin-body");
+    const host = this.pdfHostEl !== null && this.pdfHostEl.isConnected ? this.pdfHostEl : null;
+    const target = pdfPath === null ? "" : `${pdfPath}#${Math.max(1, page)}`;
+    if (host !== null && this.pdfTarget === target) {
+      return;
+    }
+    if (body === null || pdfPath === null) {
+      host?.remove();
+      this.pdfHostEl = null;
+      this.pdfTarget = "";
+      return;
+    }
+    const container = host ?? body.createDiv({ cls: "sl-margin-pdf" });
+    this.pdfHostEl = container;
+    container.empty();
+    this.pdfTarget = target;
+    const token = (this.pdfRenderToken += 1);
+    void MarkdownRenderer.render(
+      this.host.app,
+      `![[${pdfPath}#page=${Math.max(1, page)}&height=1600]]`,
+      container,
+      "",
+      this,
+    ).then(() => {
+      if (token !== this.pdfRenderToken) {
+        container.empty();
+      }
+    });
+  }
+
   private render(): void {
     if (this.unmount !== null) {
       this.unmount();
@@ -1028,31 +1101,63 @@ export class MarginView extends ItemView {
     }
     this.contentEl.empty();
     this.skeletonEl = null;
+    // 重渲染会清空 DOM：旧宿主已脱离，必须让 mountPdfFrame 重新建。
+    this.pdfHostEl = null;
+    this.pdfTarget = "";
     try {
       const pdfPaths = vaultPdfPaths(this.host.app);
-      const resolvedPdfPath =
-        this.state.pdfPath ??
-        findActivePdfLeaf(this.host.app as unknown as PdfSelectionHost)?.pdfPath ??
-        null;
-      if (this.state.pdfPath === null && resolvedPdfPath !== null) {
+      const resolvedPdfPath = this.showAll
+        ? null
+        : this.state.pdfPath ??
+          findActivePdfLeaf(this.host.app as unknown as PdfSelectionHost)?.pdfPath ??
+          null;
+      if (!this.showAll && this.state.pdfPath === null && resolvedPdfPath !== null) {
         this.state.pdfPath = resolvedPdfPath;
       }
       const read = readVaultAnnotations(this.host.app, {
         pdfPath: resolvedPdfPath ?? undefined,
         pdfPaths,
       });
+      // R2-B3：「全部标注」下每条批注属于不同 PDF，点击时按它自己的 pdf_path 打开/定位。
+      const pdfPathById = new Map(read.anns.map((annotation) => [annotation.annotation_id, annotation.pdf_path]));
       this.unmount = mountMarginView(this.contentEl, read.anns, {
         zoom: this.state.zoom,
         isMobile: platformIsMobile(),
         viewWidth: readWidth(this.contentEl as unknown as { clientWidth?: number }) || 800,
         pdfPages: undefined,
         pdfExists: (path) => pdfPaths.has(path),
+        target: {
+          pdfPath: resolvedPdfPath,
+          onPick: () => {
+            pickPdfFile(this.host.app, t("features.life-os.21a6f5a8"), (file) => {
+              this.showAll = false;
+              this.state.pdfPath = file.path;
+              this.render();
+            });
+          },
+          onShowAll: () => {
+            this.showAll = true;
+            this.state.pdfPath = null;
+            this.render();
+          },
+        },
         onRevealPdf: (model) => {
-          if (resolvedPdfPath !== null && !model.dangling) {
-            void revealPdfPage(this.host.app as unknown as PdfSelectionHost, resolvedPdfPath, model.page);
+          if (model.dangling) {
+            return;
           }
+          const pdfPath = pdfPathById.get(model.id) ?? resolvedPdfPath;
+          if (pdfPath === null || pdfPath === undefined || pdfPath === "") {
+            return;
+          }
+          // R2 整改：优先在中间预览里跳页；仅当预览不可用时才打开独立 PDF 叶。
+          if (this.pdfHostEl !== null) {
+            this.mountPdfFrame(pdfPath, model.page);
+            return;
+          }
+          void openPdfAtPage(this.host.app as unknown as PdfSelectionHost, pdfPath, model.page);
         },
       });
+      this.mountPdfFrame(resolvedPdfPath, 1);
       const controls = this.unmount.controls;
       if (this.state.scrollTop > 0) {
         controls.scrollHost().setScrollTop(this.state.scrollTop);

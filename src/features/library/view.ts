@@ -32,6 +32,8 @@ export interface LibraryRenderHost {
   readonly scrollTop: number;
   readonly rowHeight?: number;
   readonly overscan?: number;
+  /** R2-B2：宽屏多列。缺省 1 = 旧版单列（窗口按行数算，行为不变）。 */
+  readonly columns?: number;
   readonly mount: RowMount;
 }
 
@@ -55,14 +57,20 @@ export interface LibraryRenderStats {
 export function renderLibrary(host: LibraryRenderHost, rows: readonly LibraryRow[]): LibraryRenderStats {
   const rowHeight = host.rowHeight ?? LIBRARY_ROW_HEIGHT;
   const overscan = host.overscan ?? DEFAULT_OVERSCAN;
-  const win = computeWindow(rows.length, host.scrollTop, host.viewportH, rowHeight, overscan);
+  const perLine = Math.max(1, Math.floor(host.columns ?? 1));
+  // 虚拟化的单位是「行」（一行可放 N 项）：单列时 lineCount = rows.length，与旧实现一致。
+  const lineCount = perLine === 1 ? rows.length : Math.ceil(rows.length / perLine);
+  const win = computeWindow(lineCount, host.scrollTop, host.viewportH, rowHeight, overscan);
   const mounted: VirtualRow[] = [];
-  for (let index = win.start; index < win.end; index += 1) {
-    const row = rows[index];
-    if (row === undefined) {
-      continue;
+  for (let line = win.start; line < win.end; line += 1) {
+    for (let column = 0; column < perLine; column += 1) {
+      const index = line * perLine + column;
+      const row = rows[index];
+      if (row === undefined) {
+        continue;
+      }
+      mounted.push({ key: row.path, index, top: line * rowHeight - win.offsetY });
     }
-    mounted.push({ key: row.path, index, top: index * rowHeight - win.offsetY });
   }
   const stats = mountVirtualRows(host.mount, mounted, win);
   return { total: rows.length, window: win, mounted, mount: stats, domRows: stats.mounted };

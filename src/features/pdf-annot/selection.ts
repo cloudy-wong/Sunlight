@@ -523,6 +523,52 @@ export interface PdfRevealResult {
   reason: "scrolled" | "no-leaf" | "no-viewer" | "bad-page";
 }
 
+/** R2-B3：定位结果额外带「是否为此新开了 PDF 叶」。 */
+export interface PdfOpenResult extends PdfRevealResult {
+  opened: boolean;
+}
+
+/** R2-B3：打开/复用 PDF 叶并滚到指定页；没有 PDF 叶时先开再用 revealPdfPage 定位。 */
+export async function openPdfAtPage(
+  app: PdfSelectionHost | null | undefined,
+  pdfPath: string,
+  page: number,
+): Promise<PdfOpenResult> {
+  if (pdfPath === "") {
+    return { revealed: false, reason: "no-leaf", opened: false };
+  }
+  if (!Number.isFinite(page) || page < 1) {
+    return { revealed: false, reason: "bad-page", opened: false };
+  }
+  const workspace = app?.workspace as
+    | (NonNullable<PdfSelectionHost["workspace"]> & {
+        getLeaf?(newLeaf?: boolean): (PdfLeafLike & { setViewState?(state: unknown): Promise<void> }) | null;
+      })
+    | null
+    | undefined;
+  if (workspace === null || workspace === undefined) {
+    return { revealed: false, reason: "no-leaf", opened: false };
+  }
+  const existing = (workspace.getLeavesOfType?.("pdf") ?? []).find(
+    (candidate) => (candidate.view?.file?.path ?? "") === pdfPath,
+  );
+  if (existing !== undefined) {
+    const result = await revealPdfPage(app, pdfPath, page);
+    return { ...result, opened: false };
+  }
+  const leaf = workspace.getLeaf?.(true) ?? null;
+  if (leaf === null || leaf.setViewState === undefined) {
+    return { revealed: false, reason: "no-leaf", opened: false };
+  }
+  await leaf.setViewState({ type: "pdf", active: true, state: { file: pdfPath } });
+  // 等布局把 PDF 叶挂上再滚页；否则 scrollPageIntoView 打在尚未挂载的 viewer 上。
+  await new Promise<void>((resolve) => {
+    setTimeout(resolve, 200);
+  });
+  const result = await revealPdfPage(app, pdfPath, page);
+  return { ...result, opened: true };
+}
+
 /** 从 PDF leaf 取 PDF.js viewer；取不到返回 null（不抛、不猜别的 leaf）。 */
 export function pdfViewerOf(leaf: PdfLeafLike | null | undefined): PdfJsViewerLike | null {
   const view = leaf?.view as

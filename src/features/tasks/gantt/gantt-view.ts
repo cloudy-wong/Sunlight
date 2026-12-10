@@ -50,6 +50,8 @@ import {
 import type { SameSourceRow } from "../../../core/view-kit/row-snapshot";
 import { exportSnapshot } from "./export-snapshot";
 import { t } from "../../../core/i18n/index";
+import { statusColor } from "../../../ui/palette";
+import { mountViewHeader } from "../../../ui/view-header";
 
 export const GANTT_VIEW_TYPE = "sunlight-gantt";
 export const GANTT_COMMAND_ID = "open-gantt";
@@ -258,6 +260,9 @@ export class GanttView extends ItemView {
   private lastEdit: GanttStats["lastEdit"] = null;
   private applyShiftsEl: HTMLButtonElement | null = null;
   private applying = false;
+  /** R2-3 时间筛选：会话内状态，不写入 C-02 的 4 字段视图状态（不改变持久化契约）。 */
+  private filterStart: string | null = null;
+  private filterEnd: string | null = null;
 
   constructor(leaf: WorkspaceLeaf, host: GanttViewHost) {
     super(leaf);
@@ -289,6 +294,7 @@ export class GanttView extends ItemView {
     const openedIso = new Date().toISOString();
     this.contentEl.empty();
     this.shellEl = this.contentEl.createDiv({ cls: "sl-gantt" });
+    mountViewHeader(this.shellEl, t("features.tasks.92a93bcb"));
     this.shellEl.style.display = "flex";
     this.shellEl.style.flexDirection = "column";
     this.shellEl.style.height = "100%";
@@ -420,20 +426,20 @@ export class GanttView extends ItemView {
       row.dataset["ganttSkeleton"] = "1";
       row.dataset["row"] = String(index + 1);
       const label = row.createDiv({ cls: "sl-gantt-skeleton-label" });
-      label.style.height = "10px";
+      label.style.height = "var(--sl-space-3)";
       label.style.width = `${60 + ((index * 37) % 120)}px`;
-      label.style.background = "var(--background-modifier-border, #ddd)";
-      label.style.borderRadius = "3px";
+      label.style.background = "var(--sl-line-2, #e6e8eb)";
+      label.style.borderRadius = "var(--sl-radius-xs, 4px)";
       const bar = row.createDiv({ cls: "sl-gantt-skeleton-bar" });
-      bar.style.height = "10px";
+      bar.style.height = "var(--sl-space-3)";
       bar.style.width = `${90 + ((index * 53) % 160)}px`;
       bar.style.marginLeft = `${24 + ((index * 41) % 140)}px`;
-      bar.style.background = "var(--background-modifier-border, #ddd)";
-      bar.style.borderRadius = "3px";
+      bar.style.background = "var(--sl-line-2, #e6e8eb)";
+      bar.style.borderRadius = "var(--sl-radius-xs, 4px)";
       row.style.height = `${GANTT_ROW_HEIGHT}px`;
       row.style.display = "flex";
       row.style.alignItems = "center";
-      row.style.gap = "8px";
+      row.style.gap = "var(--sl-gap-inline)";
     }
     this.skeletonEl = skeleton;
     this.skeletonRows = skeleton.querySelectorAll("[data-gantt-skeleton]").length;
@@ -457,32 +463,67 @@ export class GanttView extends ItemView {
     header.style.display = "flex";
     header.style.flexDirection = "column";
     header.style.gap = "0";
-    header.style.padding = "4px 0 0";
-    header.style.borderBottom = "1px solid var(--background-modifier-border, #ddd)";
+    header.style.padding = "var(--sl-gap-stack) 0 0";
+    header.style.borderBottom = "1px solid var(--sl-line-2, #e6e8eb)";
     const controls = header.createDiv({ cls: "sl-gantt-controls" });
     controls.style.display = "flex";
     controls.style.alignItems = "center";
-    controls.style.gap = "8px";
-    controls.style.padding = "0 8px 4px";
+    controls.style.gap = "var(--sl-gap-inline)";
+    controls.style.padding = "0 var(--sl-gap-inline) var(--sl-gap-stack)";
     const range = controls.createDiv({ cls: "sl-gantt-range" });
     range.dataset["ganttRange"] = "1";
-    range.style.fontSize = "12px";
-    range.style.minWidth = "180px";
+    range.style.fontSize = "var(--sl-text-meta)";
+    range.style.minWidth = "11.25rem";
     for (const zoom of ["day", "week", "quarter"] as const) {
       const button = controls.createEl("button", { cls: "sl-gantt-zoom", text: zoom });
       button.dataset["zoom"] = zoom;
-      button.style.fontSize = "12px";
+      button.style.fontSize = "var(--sl-text-meta)";
       button.addEventListener("click", () => {
         void this.setViewState({ ...this.state, zoom });
       });
     }
+    // R2-3：时间筛选（会话内；日期为空表示该端不限）。
+    const filter = controls.createDiv({ cls: "sl-gantt-filter" });
+    const startInput = filter.createEl("input", {
+      cls: "sl-gantt-filter-start",
+      attr: { type: "date", "aria-label": "Filter start" },
+    });
+    startInput.dataset["ganttFilterStart"] = "1";
+    const endInput = filter.createEl("input", {
+      cls: "sl-gantt-filter-end",
+      attr: { type: "date", "aria-label": "Filter end" },
+    });
+    endInput.dataset["ganttFilterEnd"] = "1";
+    const applyFilter = filter.createEl("button", {
+      cls: "sl-gantt-filter-apply",
+      text: t("features.library.dcce9a14"),
+    });
+    applyFilter.dataset["ganttFilterApply"] = "1";
+    applyFilter.addEventListener("click", () => {
+      this.filterStart = startInput.value === "" ? null : startInput.value;
+      this.filterEnd = endInput.value === "" ? null : endInput.value;
+      this.reloadModel();
+      this.paint(this.scrollTop, true);
+    });
+    const clearFilter = filter.createEl("button", { cls: "sl-gantt-filter-clear", text: "×" });
+    clearFilter.dataset["ganttFilterClear"] = "1";
+    clearFilter.setAttribute("aria-label", "Clear filter");
+    clearFilter.addEventListener("click", () => {
+      this.filterStart = null;
+      this.filterEnd = null;
+      startInput.value = "";
+      endInput.value = "";
+      this.reloadModel();
+      this.paint(this.scrollTop, true);
+    });
+
     // G6-08 C：显式「应用顺延」——点击先弹确认，确认后才把 bar.shifted 写回 start。
     const applyButton = controls.createEl("button", {
       cls: "sl-gantt-apply-shifts",
       text: t("features.tasks.21b4feaf", { v0: 0 }),
     });
     applyButton.dataset["ganttApplyShifts"] = "1";
-    applyButton.style.fontSize = "12px";
+    applyButton.style.fontSize = "var(--sl-text-meta)";
     applyButton.disabled = true;
     applyButton.addEventListener("click", () => this.requestApplyShifts());
     this.applyShiftsEl = applyButton;
@@ -490,7 +531,7 @@ export class GanttView extends ItemView {
     const ticks = header.createDiv({ cls: "sl-gantt-ticks" });
     ticks.style.position = "relative";
     ticks.style.overflow = "hidden";
-    ticks.style.height = "22px";
+    ticks.style.height = "var(--sl-space-6)";
     ticks.style.width = "100%";
     const ticksLayer = ticks.createDiv({ cls: "sl-gantt-ticks-layer" });
     ticksLayer.style.position = "absolute";
@@ -501,8 +542,8 @@ export class GanttView extends ItemView {
     this.ticksEl = ticksLayer;
 
     this.bannerEl = this.shellEl.createDiv({ cls: "sl-gantt-banner" });
-    this.bannerEl.style.padding = "2px 8px";
-    this.bannerEl.style.fontSize = "12px";
+    this.bannerEl.style.padding = "var(--sl-pad-control-y) var(--sl-pad-control-x)";
+    this.bannerEl.style.fontSize = "var(--sl-text-meta)";
 
     // 左列（行首标签）与右列（时间轴）分离：标签不随水平滚动跑掉，条也不会被白色标签盖住。
     const body = this.shellEl.createDiv({ cls: "sl-gantt-body" });
@@ -513,8 +554,9 @@ export class GanttView extends ItemView {
     body.style.overflow = "hidden";
     const labels = body.createDiv({ cls: "sl-gantt-labels" });
     labels.style.position = "relative";
-    labels.style.flex = `0 0 ${LABEL_WIDTH}px`;
-    labels.style.width = `${LABEL_WIDTH}px`;
+    // R2-V6：宽度走 token（窄屏 120），不再写死 180 —— 375 下 180 会把时间轴挤到 79px。
+    labels.style.flex = `0 0 var(--sl-gantt-label-w, ${LABEL_WIDTH}px)`;
+    labels.style.width = `var(--sl-gantt-label-w, ${LABEL_WIDTH}px)`;
     labels.style.overflow = "hidden";
     const labelsLayer = labels.createDiv({ cls: "sl-gantt-labels-layer" });
     labelsLayer.style.position = "absolute";
@@ -596,7 +638,25 @@ export class GanttView extends ItemView {
         depends_on: toDependencyList(frontmatter["depends_on"]),
       });
     }
-    return rows;
+    const startBound = this.filterStart;
+    const endBound = this.filterEnd;
+    if (startBound === null && endBound === null) {
+      return rows;
+    }
+    return rows.filter((row) => {
+      const start = row.start ?? row.due;
+      const due = row.due ?? row.start;
+      if (start === undefined || due === undefined) {
+        return false;
+      }
+      if (startBound !== null && due < startBound) {
+        return false;
+      }
+      if (endBound !== null && start > endBound) {
+        return false;
+      }
+      return true;
+    });
   }
 
   private reloadModel(): void {
@@ -672,10 +732,10 @@ export class GanttView extends ItemView {
       tick.style.position = "absolute";
       tick.style.left = `${LABEL_WIDTH + daysBetween(rangeStart, cursor) * model.dayWidth}px`;
       tick.style.top = "0";
-      tick.style.fontSize = "10px";
-      tick.style.color = "var(--text-muted, #888)";
-      tick.style.borderLeft = "1px solid var(--background-modifier-border, #ddd)";
-      tick.style.paddingLeft = "3px";
+      tick.style.fontSize = "var(--sl-text-micro)";
+      tick.style.color = "var(--sl-ink-2, #5b6270)";
+      tick.style.borderLeft = "1px solid var(--sl-line-2, #e6e8eb)";
+      tick.style.paddingLeft = "var(--sl-space-1)";
       tick.setText(cursor.slice(5));
       cursor = addDays(cursor, 7);
     }
@@ -693,7 +753,7 @@ export class GanttView extends ItemView {
       // A6：顶部 DEPS-CYCLE，条按原 start 画，视图继续渲染。
       banner.dataset["ganttDepsCycle"] = "1";
       banner.setText(t("features.tasks.afd73999", { v0: model.cycle.cycle.join(" → ") }));
-      banner.style.color = "var(--text-error, #d33)";
+      banner.style.color = "var(--sl-ink-danger, #b42318)";
       banner.setAttr("role", "alert");
       return;
     }
@@ -713,7 +773,7 @@ export class GanttView extends ItemView {
       parts.push(t("features.tasks.1c37522c", { v0: shifted }), t("features.tasks.e3e8be03", { v0: blocked }));
     }
     banner.setText(parts.join(" · "));
-    banner.style.color = "var(--text-muted, #888)";
+    banner.style.color = "var(--sl-ink-2, #5b6270)";
     banner.removeAttribute("role");
   }
 
@@ -727,7 +787,7 @@ export class GanttView extends ItemView {
     this.layerEl.style.width = `${model.canvasWidth}px`;
     // 竖网格：每 DAYW 一天一条淡线；quarter 档太密不画。
     if (model.dayWidth >= 8) {
-      this.canvasEl.style.backgroundImage = `repeating-linear-gradient(to right, var(--background-modifier-border, #eee) 0 1px, transparent 1px ${model.dayWidth}px)`;
+      this.canvasEl.style.backgroundImage = `repeating-linear-gradient(to right, var(--sl-line-2, #e6e8eb) 0 1px, transparent 1px ${model.dayWidth}px)`;
     } else {
       this.canvasEl.style.backgroundImage = "";
     }
@@ -792,7 +852,7 @@ export class GanttView extends ItemView {
     marker.setAttribute("orient", "auto");
     const head = document.createElementNS(ns, "path");
     head.setAttribute("d", "M0,0 L6,3 L0,6 Z");
-    head.setAttribute("fill", "var(--text-muted, #888)");
+    head.setAttribute("fill", "var(--sl-ink-2, #5b6270)");
     marker.appendChild(head);
     defs.appendChild(marker);
     svg.appendChild(defs);
@@ -833,7 +893,7 @@ export class GanttView extends ItemView {
       const path = document.createElementNS(ns, "path");
       path.setAttribute("d", arrow.d);
       path.setAttribute("fill", "none");
-      path.setAttribute("stroke", "var(--text-muted, #888)");
+      path.setAttribute("stroke", "var(--sl-ink-2, #5b6270)");
       path.setAttribute("stroke-width", "1.2");
       path.setAttribute("marker-end", "url(#sl-gantt-arrowhead)");
       path.setAttribute("opacity", "0.75");
@@ -909,14 +969,14 @@ export class GanttView extends ItemView {
     label.style.width = `${LABEL_WIDTH}px`;
     label.style.height = `${GANTT_ROW_HEIGHT}px`;
     label.style.lineHeight = `${GANTT_ROW_HEIGHT}px`;
-    label.style.padding = "0 6px";
+    label.style.padding = "0 var(--sl-space-3)";
     label.style.boxSizing = "border-box";
-    label.style.fontSize = "12px";
+    label.style.fontSize = "var(--sl-text-meta)";
     label.style.overflow = "hidden";
     label.style.textOverflow = "ellipsis";
     label.style.whiteSpace = "nowrap";
-    label.style.borderBottom = "1px solid var(--background-modifier-border, #f0f0f0)";
-    label.style.color = bar.blocked ? "var(--text-muted, #888)" : "var(--text-normal, #222)";
+    label.style.borderBottom = "1px solid var(--sl-line-2, #e6e8eb)";
+    label.style.color = bar.blocked ? "var(--sl-ink-2, #5b6270)" : "var(--sl-ink-1, #1f1f1f)";
     return label;
   }
 
@@ -931,7 +991,7 @@ export class GanttView extends ItemView {
     row.style.top = `${top}px`;
     row.style.height = `${GANTT_ROW_HEIGHT}px`;
     row.style.width = `${this.model?.canvasWidth ?? 0}px`;
-    row.style.borderBottom = "1px solid var(--background-modifier-border, #f0f0f0)";
+    row.style.borderBottom = "1px solid var(--sl-line-2, #e6e8eb)";
     if (bar.issues.length > 0) {
       row.dataset["issue"] = bar.issues.join(",");
     }
@@ -955,15 +1015,15 @@ export class GanttView extends ItemView {
     barEl.style.top = `${BAR_TOP}px`;
     barEl.style.left = `${bar.x}px`;
     barEl.style.width = `${Math.max(bar.w, 1)}px`;
-    barEl.style.borderRadius = "3px";
-    barEl.style.background = statusColor(bar.status);
+    barEl.style.borderRadius = "var(--sl-radius-xs, 4px)";
+    barEl.style.background = statusColor(bar.status, bar.path);
     barEl.style.opacity = bar.blocked ? "0.55" : "1";
     if (bar.issues.includes("DEP-MISSING")) {
       // 边界表第 4 行：条尾虚线（前置已删，按原 start 画）。
-      barEl.style.borderRight = "2px dashed var(--text-error, #d33)";
+      barEl.style.borderRight = "2px dashed var(--sl-ink-danger, #b42318)";
     }
     if (bar.issues.includes("BAR-BAD-RANGE") || bar.issues.includes("BAR-BAD-DATE")) {
-      barEl.style.outline = "1px dashed var(--text-error, #d33)";
+      barEl.style.outline = "1px dashed var(--sl-ink-danger, #b42318)";
     }
 
     const handle = document.createElement("div");
@@ -973,7 +1033,7 @@ export class GanttView extends ItemView {
     handle.style.position = "absolute";
     handle.style.right = "0";
     handle.style.top = "0";
-    handle.style.width = "8px";
+    handle.style.width = "var(--sl-gap-inline)";
     handle.style.height = "100%";
     handle.style.cursor = "ew-resize";
     handle.style.background = "rgba(0,0,0,0.18)";
@@ -988,9 +1048,9 @@ export class GanttView extends ItemView {
       mark.style.position = "absolute";
       mark.style.left = `${bar.x + bar.w + 4}px`;
       mark.style.top = `${BAR_TOP}px`;
-      mark.style.fontSize = "10px";
+      mark.style.fontSize = "var(--sl-text-micro)";
       mark.style.lineHeight = `${BAR_HEIGHT}px`;
-      mark.style.color = "var(--text-muted, #888)";
+      mark.style.color = "var(--sl-ink-2, #5b6270)";
       row.appendChild(mark);
     }
     return row;
@@ -1296,21 +1356,6 @@ function toDependencyList(value: unknown): string[] {
   return value.filter((item): item is string => typeof item === "string");
 }
 
-function statusColor(status: string): string {
-  if (status === "done") {
-    return "#3f9c5a";
-  }
-  if (status === "doing") {
-    return "#3b76c4";
-  }
-  if (status === "blocked") {
-    return "#c4663b";
-  }
-  if (status === "cancelled") {
-    return "#9a9a9a";
-  }
-  return "#6b8fb5";
-}
 
 /** `querySelector` 里的路径转义（路径含 `/`、`.` 时也能命中）。 */
 function cssEscape(value: string): string {

@@ -25,6 +25,7 @@ import { BUDGET_FOLDER } from "./budget";
 import { monthlyReport, type ReportBudget } from "./report";
 import { trend, type TrendMetric, type TrendRecord } from "./trend";
 import { t } from "../../core/i18n/index";
+import { CHART_MUTED_COLOR, METRIC_COLORS } from "../../ui/palette";
 
 export const LIFEOS_VIEW_TYPE = "sunlight-lifeos";
 /** 命令面板里显示为「Sunlight: 打开 Life OS」。 */
@@ -79,12 +80,6 @@ const METRIC_LABELS: Record<LifeOsMetric, string> = {
   sleep_hours: "features.life-os.e6e01d20",
   exercise_min: "features.life-os.36382bbf",
   spend: "features.life-os.165e724c",
-};
-
-const METRIC_COLORS: Record<LifeOsMetric, string> = {
-  sleep_hours: "#3b76c4",
-  exercise_min: "#3f9c5a",
-  spend: "#c4663b",
 };
 
 /** 本地日历日（与 `C-07` §1 同口径：只读本地年月日，不用 `toISOString()`）。 */
@@ -456,7 +451,7 @@ export class LifeOsView extends ItemView {
     for (const item of this.series) {
       const entry = legend.createDiv({ cls: "sl-lifeos-legend-item", attr: { "data-legend": item.metric } });
       const swatch = entry.createSpan({ cls: "sl-lifeos-swatch" });
-      swatch.style.background = METRIC_COLORS[item.metric as LifeOsMetric] ?? "#6b7280";
+      swatch.style.background = METRIC_COLORS[item.metric as LifeOsMetric] ?? CHART_MUTED_COLOR;
       const metricLabelKey = METRIC_LABELS[item.metric as LifeOsMetric] as string | undefined;
       entry.createSpan({ text: metricLabelKey === undefined ? item.metric : t(metricLabelKey) });
     }

@@ -22,6 +22,8 @@ import { docsEnabled, parseDocStructure, parseFrontmatter, type SlideBlock } fro
 import { ScrollFrameCoalescer } from "../../core/view-kit/virtual-list";
 import { checklistFilesForDeck, openPublishChecklist } from "./publish-checklist";
 import { t } from "../../core/i18n/index";
+import { pickMarkdownFile } from "../../ui/file-picker";
+import { mountViewHeader } from "../../ui/view-header";
 
 export const SLIDES_VIEW_TYPE = "sunlight-slides";
 export const SLIDES_COMMAND_ID = "open-slides";
@@ -420,6 +422,8 @@ export interface SlidesDiagnostics {
 let lastOpen: SlidesOpenRecord | null = null;
 /** 本次 `openSlides` 的总耗时（onOpen 可能早于 setViewState 返回，先记下再回填）。 */
 let pendingOpenTotalMs: number | null = null;
+/** 会话内「最后打开的课件」：没给文件、活动笔记也不是 md 时用它，避免空白视图。 */
+let lastDeckFile = "";
 /** 会话内「每个文件最后停留页」：关闭视图再打开时恢复（A6）。 */
 const lastPageByFile = new Map<string, number>();
 
@@ -555,9 +559,12 @@ export class SlidesView extends ItemView {
     root.style.overflow = "hidden";
     this.rootEl = root;
 
+    mountViewHeader(root, t("features.docs.6a640a8b"));
     const scroll = root.createDiv({ cls: "sl-slides-scroll" });
     scroll.style.position = "relative";
-    scroll.style.height = "100%";
+    // R2-V9：页头占一行，舞台按剩余高度铺开（不再写死 100%）
+    scroll.style.height = "auto";
+    scroll.style.flex = "1 1 auto";
     scroll.style.maxWidth = "100%";
     scroll.style.overflowY = "auto";
     scroll.style.overflowX = "hidden";
@@ -587,10 +594,10 @@ export class SlidesView extends ItemView {
       attr: { "data-slide-next": "1", "aria-label": t("features.docs.67a246a3") },
     });
     for (const button of [prev, next]) {
-      button.style.minWidth = "44px";
-      button.style.minHeight = "44px";
-      button.style.width = "44px";
-      button.style.height = "44px";
+      button.style.minWidth = "var(--sl-row-h-touch)";
+      button.style.minHeight = "var(--sl-row-h-touch)";
+      button.style.width = "var(--sl-row-h-touch)";
+      button.style.height = "var(--sl-row-h-touch)";
       button.style.touchAction = "manipulation";
     }
     // 人机交接 ②：发布清单按钮 → 12 行清单（第 9 项 blocked-paid，零网络）。
@@ -599,8 +606,8 @@ export class SlidesView extends ItemView {
       text: t("features.docs.7c26bb30"),
       attr: { "data-publish-checklist": "1", "aria-label": t("features.docs.2f54eee8") },
     });
-    checklistButton.style.minWidth = "44px";
-    checklistButton.style.minHeight = "44px";
+    checklistButton.style.minWidth = "var(--sl-row-h-touch)";
+    checklistButton.style.minHeight = "var(--sl-row-h-touch)";
     checklistButton.addEventListener("click", () => {
       openPublishChecklist(this.app, {
         files: checklistFilesForDeck(this.state.file),
@@ -631,7 +638,7 @@ export class SlidesView extends ItemView {
       this.slides = [];
       this.text = "";
       this.trackEl.empty();
-      this.trackEl.style.height = "0px";
+      this.trackEl.style.height = "0";
 
       const loaded = await this.loadDeck();
       if (!loaded.ok) {
@@ -642,7 +649,7 @@ export class SlidesView extends ItemView {
         return;
       }
       if (this.slides.length === 0) {
-        this.showEmpty(SLIDES_EMPTY_TEXT);
+        this.showEmpty(SLIDES_EMPTY_TEXT, this.loadedFile === "");
         this.updateIndicator(0);
         this.firstFrameMs = performance.now() - openedAt;
         this.restoreMs = performance.now() - (this.openStartedAt || openedAt);
@@ -676,12 +683,25 @@ export class SlidesView extends ItemView {
     this.finishOpen(this.slides.length);
   }
 
-  private showEmpty(text: string): void {
+  private showEmpty(text: string, pick = false): void {
     if (this.rootEl === null) {
       return;
     }
     this.emptyEl?.remove();
     this.emptyEl = this.rootEl.createEl("p", { cls: "sl-slides-empty", text });
+    if (pick) {
+      const button = this.rootEl.createEl("button", {
+        cls: "sl-slides-pick",
+        text: t("features.life-os.21a6f5a8"),
+      });
+      button.setAttribute("data-slides-pick", "1");
+      button.addEventListener("click", () => {
+        pickMarkdownFile(this.app, t("features.life-os.21a6f5a8"), (file) => {
+          this.state = { ...this.state, file: file.path, page: 1 };
+          void this.renderDeck(performance.now());
+        });
+      });
+    }
     this.updateIndicator(0);
   }
 
@@ -766,12 +786,14 @@ export class SlidesView extends ItemView {
   private async loadDeck(): Promise<
     { ok: true } | { ok: false; code: "D001" | "D004"; message: string }
   > {
-    const path = this.state.file.length > 0 ? this.state.file : this.app.workspace.getActiveFile()?.path ?? "";
+    const activePath = this.app.workspace.getActiveFile()?.path ?? "";
+    const path = this.state.file.length > 0 ? this.state.file : activePath.length > 0 ? activePath : lastDeckFile;
     if (path.length === 0) {
       this.loadedFile = "";
       return { ok: true };
     }
     this.loadedFile = path;
+    lastDeckFile = path;
     this.state = { ...this.state, file: path };
     const file = this.app.vault.getAbstractFileByPath(path) as TFile | null;
     if (file === null) {

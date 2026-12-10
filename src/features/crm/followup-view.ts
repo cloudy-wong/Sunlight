@@ -68,6 +68,7 @@ import {
   type FollowupListStats,
 } from "./mobile-list";
 import { t } from "../../core/i18n/index";
+import { mountViewHeader } from "../../ui/view-header";
 
 export const FOLLOWUP_VIEW_TYPE = "sunlight-followup";
 export const FOLLOWUP_COMMAND_ID = "open-followup";
@@ -259,8 +260,9 @@ export class FollowupView extends ItemView {
     shell.style.height = "100%";
     shell.style.minWidth = "0";
     shell.style.overflow = "hidden";
+    // R2-V8：内边距交给 styles.css（原先 4/0 让汇总条文字贴边）
+    mountViewHeader(shell, t("features.crm.291714b2"));
     this.summaryEl = shell.createDiv({ cls: "sl-followup-summary" });
-    this.summaryEl.style.padding = "6px 0";
     const body = shell.createDiv({ cls: "sl-followup-body" });
     body.style.flex = "1 1 auto";
     body.style.minHeight = "0";
@@ -638,7 +640,7 @@ export class FollowupView extends ItemView {
       const list = this.list;
       const suffix = mode === "mobile" ? t("features.crm.6fead5fb") : "";
       this.summaryEl.setText(
-        t("features.crm.df27820d", { v0: FOLLOWUP_COMMAND_NAME, v1: list.due_count, v2: FOLLOWUP_NEVER_LABEL, v3: list.never_count, v4: list.today, v5: suffix }),
+        t("features.crm.df27820d", { v0: list.due_count, v1: FOLLOWUP_NEVER_LABEL, v2: list.never_count, v3: list.today, v4: suffix }),
       );
     }
     this.publishStats();

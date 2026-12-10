@@ -318,7 +318,7 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
   if (models.length === 0) {
     const empty = root.createDiv({ cls: "sl-library-empty", text: MOBILE_EMPTY_TEXT });
     empty.setAttribute("data-empty", MOBILE_EMPTY_CODE);
-    empty.style.padding = "16px 8px";
+    empty.style.padding = "var(--sl-pad-panel) var(--sl-gap-inline)";
     empty.style.textAlign = "center";
     return { rows: 0, covers: coverLoader.stats(), rateButtons: 0, empty: true, total: 0, windowStart: 0, windowEnd: 0 };
   }
@@ -354,7 +354,7 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     rowEl.style.boxSizing = "border-box";
     rowEl.style.display = "flex";
     rowEl.style.alignItems = "center";
-    rowEl.style.gap = "8px";
+    rowEl.style.gap = "var(--sl-gap-inline)";
     rowEl.style.overflow = "hidden";
     if (model.flagged) {
       rowEl.addClass("is-flagged");
@@ -365,7 +365,7 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     cover.style.width = `${MOBILE_COVER_SIZE}px`;
     cover.style.height = `${MOBILE_COVER_SIZE}px`;
     cover.style.boxSizing = "border-box";
-    cover.style.borderRadius = "4px";
+    cover.style.borderRadius = "var(--sl-radius-xs, 4px)";
     cover.style.overflow = "hidden";
     const coverResult = coverLoader.load(model.path);
     if (coverResult.state === "cached" && coverResult.src !== undefined) {

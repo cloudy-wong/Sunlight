@@ -65,6 +65,40 @@ export function buildPanelDom(state: PanelState, doc: Document): HTMLElement {
   root.dataset["panelTotal"] = String(model.total);
   root.dataset["projectFound"] = model.projectFound ? "1" : "0";
 
+  // R2-V7：页面标题层（项目面板是托盘点，标题与状态条分开）
+  const header = doc.createElement("div");
+  header.className = "sl-view-header";
+  const viewTitle = doc.createElement("h2");
+  viewTitle.className = "sl-view-title";
+  viewTitle.textContent = t("features.projects.1761c390");
+  header.appendChild(viewTitle);
+  root.appendChild(header);
+
+  // R2-C1：视图自己持有目标——头部项目选择器，不必先打开项目笔记。
+  if (state.projects !== undefined && state.projects.length > 0) {
+    const picker = doc.createElement("div");
+    picker.className = "project-panel-picker";
+    const select = doc.createElement("select");
+    select.className = "project-panel-select";
+    // 用字面量写属性名：契约扫描器只认源码里的 `data-*` 字符串（dataset 驼峰不漏扫，见 issues）。
+    select.setAttribute("data-project-select", "1");
+    select.setAttribute("aria-label", t("core.settings.22336e6b"));
+    for (const name of state.projects) {
+      const option = doc.createElement("option");
+      option.value = name;
+      option.textContent = name;
+      if (name === model.project) {
+        option.selected = true;
+      }
+      select.appendChild(option);
+    }
+    select.addEventListener("change", () => {
+      state.onProjectChange?.(select.value);
+    });
+    picker.appendChild(select);
+    root.appendChild(picker);
+  }
+
   const status = doc.createElement("div");
   status.className = "project-panel-status";
   status.dataset["panelMs"] = String(model.ms);
@@ -107,7 +141,7 @@ export function buildPanelDom(state: PanelState, doc: Document): HTMLElement {
   if (columns === 2) {
     groups.style.display = "grid";
     groups.style.gridTemplateColumns = "1fr 1fr";
-    groups.style.gap = "8px";
+    groups.style.gap = "var(--sl-gap-inline)";
   } else {
     groups.style.display = "block";
   }
@@ -169,6 +203,12 @@ function buildRow(
   meta.className = "project-panel-row-meta";
   meta.textContent = rowMeta(row);
   main.appendChild(title);
+  if (row.description !== "") {
+    const desc = doc.createElement("span");
+    desc.className = "project-panel-row-desc";
+    desc.textContent = row.description;
+    main.appendChild(desc);
+  }
   main.appendChild(meta);
 
   const select = doc.createElement("select");

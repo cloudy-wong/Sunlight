@@ -48,6 +48,7 @@ import { completeRecurring, isRecurringFrontmatter } from "../recur/complete-rec
 import { orphanIndex } from "../recur/orphan-deps";
 import type { TaskRow } from "../deps/graph";
 import { t } from "../../../core/i18n/index";
+import { mountViewHeader } from "../../../ui/view-header";
 
 export const TASK_TABLE_VIEW_TYPE = "sunlight-task-table";
 export const TASK_TABLE_COMMAND_ID = "open-task-table";
@@ -356,6 +357,9 @@ export class TaskTableView extends ItemView {
   private viewportH = 0;
   private visibleRows: TableRow[] = [];
   private mountedRows: Map<string, MountedRow> = new Map();
+  /** R2-B5：全选复选框与批量按钮（同步「已选 N」与 indeterminate）。 */
+  private selectAllEl: HTMLInputElement | null = null;
+  private batchButtonEl: HTMLButtonElement | null = null;
   private currentWindow: VirtualWindow = { start: 0, end: 0, offsetY: 0, totalHeight: 0 };
   private lastScrollTop = 0;
   private lastFrameMs = 0;
@@ -383,6 +387,8 @@ export class TaskTableView extends ItemView {
   override async onOpen(): Promise<void> {
     this.contentEl.empty();
     this.shellEl = this.contentEl.createDiv({ cls: "sl-task-table" });
+    // R2-V7：页面标题层（与工作台/看板同一「页面」字号）
+    mountViewHeader(this.shellEl, t("features.tasks.1d791b47"));
     this.shellEl.style.setProperty("--sl-row-h", `${this.rowHeight}px`);
     this.bannerEl = this.shellEl.createDiv({ cls: "sl-task-table-banner" });
     this.renderToolbar();
@@ -560,8 +566,16 @@ export class TaskTableView extends ItemView {
     batchButton.addEventListener("click", () => {
       void this.runBatchStatus(batchSelect.value);
     });
+    this.batchButtonEl = batchButton;
+    this.syncSelection();
 
     const header = this.shellEl.createDiv({ cls: "sl-task-table-head" });
+    const selectHead = header.createDiv({ cls: "sl-task-table-cell sl-col-select" });
+    const selectAll = selectHead.createEl("input", { attr: { type: "checkbox" } });
+    selectAll.setAttribute("data-select", "all");
+    selectAll.setAttribute("aria-label", t("features.library.778fc8f9"));
+    selectAll.addEventListener("change", () => this.toggleSelectAll(selectAll.checked));
+    this.selectAllEl = selectAll;
     for (const column of TABLE_COLUMNS) {
       const cell = header.createDiv({ cls: `sl-task-table-cell sl-col-${column.field}` });
       cell.dataset.sort = column.field;
@@ -575,6 +589,39 @@ export class TaskTableView extends ItemView {
     }
     // P-27：操作列（完成即滚动入口），不参与排序。
     header.createDiv({ cls: "sl-task-table-cell sl-col-action", text: t("features.tasks.f3ea6d34") });
+  }
+
+  /** R2-B5：单行勾选；与点击行选中同源，都写 `state.selection`。 */
+  private toggleSelection(path: string, checked: boolean): void {
+    const has = this.state.selection.includes(path);
+    if (checked && !has) {
+      this.state.selection = [...this.state.selection, path];
+    } else if (!checked && has) {
+      this.state.selection = this.state.selection.filter((item) => item !== path);
+    }
+    this.renderRows();
+  }
+
+  /** R2-B5：全选/清空（只作用于当前筛选后可见的行）。 */
+  private toggleSelectAll(checked: boolean): void {
+    this.state.selection = checked ? this.visibleRows.map((row) => row.path) : [];
+    this.renderRows();
+  }
+
+  /** R2-B5：按钮文案带已选数（只拼数字与括号，不引入新文案）。 */
+  private syncSelection(): void {
+    const count = this.state.selection.length;
+    const total = this.visibleRows.length;
+    const button = this.batchButtonEl;
+    if (button !== null) {
+      button.disabled = count === 0;
+      button.setText(`${t("features.tasks.28febba2")} (${count})`);
+    }
+    const all = this.selectAllEl;
+    if (all !== null) {
+      all.checked = total > 0 && count >= total;
+      all.indeterminate = count > 0 && count < total;
+    }
   }
 
   private async runBatchStatus(status: string): Promise<void> {
@@ -686,18 +733,25 @@ export class TaskTableView extends ItemView {
     if (path === undefined) {
       return;
     }
-    const additive = event.ctrlKey || event.metaKey;
-    if (!additive) {
-      this.state.selection = [path];
-    } else if (this.state.selection.includes(path)) {
+    // R2-B5：行点击与复选列同语义（切换该行，不清空其它已选）；表单控件不进入这里。
+    if (target?.closest("input,select,button,textarea") !== null) {
+      return;
+    }
+    if (this.state.selection.includes(path)) {
       this.state.selection = this.state.selection.filter((item) => item !== path);
     } else {
       this.state.selection = [...this.state.selection, path];
     }
     for (const element of Array.from(this.bodyEl?.querySelectorAll("[data-row]") ?? [])) {
       const el = element as HTMLElement;
-      el.toggleClass("is-selected", this.state.selection.includes(el.dataset["path"] ?? ""));
+      const selected = this.state.selection.includes(el.dataset["path"] ?? "");
+      el.toggleClass("is-selected", selected);
+      const box = el.querySelector("[data-select='row']") as HTMLInputElement | null;
+      if (box !== null) {
+        box.checked = selected;
+      }
     }
+    this.syncSelection();
     this.writeStats();
   }
 
@@ -837,6 +891,7 @@ export class TaskTableView extends ItemView {
       computeWindow(this.visibleRows.length, this.lastScrollTop, this.viewportH, this.rowHeight, DEFAULT_OVERSCAN),
     );
     this.writeStats();
+    this.syncSelection();
   }
 
   /** scroll 帧：读一次 pendingScrollTop → 重算窗口 → 按 key=path 差异 patch（单帧 O(Δ)）。 */
@@ -899,6 +954,17 @@ export class TaskTableView extends ItemView {
           el.dataset["error"] = rowError;
           el.toggleClass("is-invalid", true);
         }
+        const selectCell = el.createDiv({ cls: "sl-task-table-cell sl-col-select" });
+        const box = selectCell.createEl("input", { attr: { type: "checkbox" } });
+        box.setAttribute("data-select", "row");
+        box.dataset.path = data?.path ?? "";
+        box.checked = data !== undefined && this.state.selection.includes(data.path);
+        box.addEventListener("click", (event) => event.stopPropagation());
+        box.addEventListener("change", () => {
+          if (data !== undefined) {
+            this.toggleSelection(data.path, box.checked);
+          }
+        });
         for (const column of TABLE_COLUMNS) {
           const cell = el.createDiv({ cls: `sl-task-table-cell sl-col-${column.field}` });
           cell.dataset["cell"] = column.field;
