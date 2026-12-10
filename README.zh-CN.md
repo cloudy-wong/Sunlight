@@ -12,25 +12,25 @@
 <p align="center">
   <code>Obsidian 1.10.2+</code> ·
   <code>MIT</code> ·
-  <code>v0.9.9 alpha</code> ·
+  <code>v0.10.0 alpha</code> ·
   <code>桌面端 + 移动端</code>
 </p>
 
 ---
 
-> **Alpha · 0.9.9** —— 核心流程可用，但设置键、命令与视图名仍可能在小版本内调整。升级前请先备份库。
+> **Alpha · 0.10.0** —— 核心流程可用，但设置键、命令与视图名仍可能在小版本内调整。升级前请先备份库。
 
 ## 界面
 
-![Sunlight 任务表格](docs/assets/table.png)
+<p align="center">
+  <img src="docs/assets/workbench.png" width="860" alt="Sunlight 工作台：14 个功能域">
+</p>
 
-![任务表格演示：按状态筛选](docs/assets/demo.gif)
+| 任务仍是普通笔记 | 客户按逾期天数排序 |
+|---|---|
+| <img src="docs/assets/tasks-table.png" width="420" alt="任务表格读取笔记与属性"> | <img src="docs/assets/crm.png" width="420" alt="客户跟进列表按逾期天数排序"> |
 
-当前 alpha 的任务表格：
-
-- 直接读取库里的普通笔记与属性，不另建数据库；
-- 按状态筛选，切到 `todo` / `doing` / `done` 即可看到行集变化；
-- 单元格就地编辑，改完写回 frontmatter。
+*0.10 界面：工作台把 14 个功能域收在一处；任务表格直接读普通笔记与属性、可在表格里就地筛选；CRM 按「多久没联系」排序。*
 
 Sunlight 把 **14 个功能域**收进同一个 Obsidian 工作台：任务、数据库式查询、日记、项目、研究、PDF 批注、Canvas 与知识采集。它坚持**离线优先**：默认不联网、零遥测；除非你主动开启某个联网功能，否则库内容不会离开你的设备。
 
@@ -65,17 +65,17 @@ Sunlight 按 14 个域组织。其中 7 个默认开启，其余在稳定前需�
 
 ### 社区插件市场
 
-Sunlight 已发布到 Obsidian 社区插件市场。在 **设置 → 第三方插件 → 浏览** 里搜索 **Sunlight** 即可；市场可能滞后于最新版本（当前 **0.9.9**），若显示旧版本，请用 BRAT 或手动安装。
+Sunlight 已发布到 Obsidian 社区插件市场。在 **设置 → 第三方插件 → 浏览** 里搜索 **Sunlight** 即可；市场可能滞后于最新版本（当前 **0.10.0**），若显示旧版本，请用 BRAT 或手动安装。
 
 ### BRAT（alpha 阶段推荐）
 
 1. 安装并启用 [BRAT](https://github.com/TfTHacker/obsidian42-brat)；
 2. 在 BRAT 里添加 `cloudy-wong/Sunlight`；
-3. 选择 `0.9.9` 版本，安装并启用。
+3. 选择 `0.10.0` 版本，安装并启用。
 
 ### 手动安装
 
-1. 从 [0.9.9 Release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.9.9) 下载 `main.js`、`manifest.json`、`styles.css`；
+1. 从 [0.10.0 Release](https://github.com/cloudy-wong/Sunlight/releases/tag/0.10.0) 下载 `main.js`、`manifest.json`、`styles.css`；
 2. 放进 `<你的库>/.obsidian/plugins/sunlight/`；
 3. 重启 Obsidian，在 **设置 → 第三方插件** 里启用 **Sunlight**。
 
@@ -83,9 +83,9 @@ Sunlight 已发布到 Obsidian 社区插件市场。在 **设置 → 第三方�
 
 ### 开发构建
 
-当前开发构建（0.9.9 之后）跟踪最新提交。它以私有 prerelease 交付：
+当前开发构建（0.10.0 之后）跟踪最新提交。它以私有 prerelease 交付：
 
-- `https://github.com/cloudy-wong/Sunlight-dev/releases/tag/dev-0.9.9-20261208`
+- `https://github.com/cloudy-wong/Sunlight-dev/releases/tag/dev-0.10.0-20261208`
 
 需要私有 `cloudy-wong/Sunlight-dev` 仓库权限。不要把它当作公开市场安装包。
 
@@ -96,13 +96,13 @@ Sunlight 已发布到 Obsidian 社区插件市场。在 **设置 → 第三方�
 - **联网是白名单制。** 打开总开关后，只有以下路径：
   - `api.ouraring.com`（HTTPS）：Oura 直连，还需打开 `privacy.ouraEnabled`；本版本默认只支持文件导入；
   - 用户主动发起的网页剪藏：只抓取你确认过的 `http`/`https` URL；
-  - 预留的自定义 HTTPS 主机白名单（默认空；0.9.9 暂无设置项）：用于未来的自建 Life OS 代理/中转；
-  - `api.open-meteo.com`（HTTPS）：日记天气与 `{{weather}}`，仅在 `privacy.weatherCity` 设置后（0.9.9 起）；城市在本地解析（内置表或 `lat,lon`），只发送经纬度与日期。
+  - 预留的自定义 HTTPS 主机白名单（默认空；0.10.0 暂无设置项）：用于未来的自建 Life OS 代理/中转；
+  - `api.open-meteo.com`（HTTPS）：日记天气与 `{{weather}}`，仅在 `privacy.weatherCity` 设置后（0.10.0 起）；城市在本地解析（内置表或 `lat,lon`），只发送经纬度与日期。
 - **关闭方法。** **设置 → Sunlight → 隐私 → 允许联网**；清空天气城市可停止天气请求；关闭后所有出网路径立即归零，无需重启。
 
 完整口径见 [`docs/privacy.md`](docs/privacy.md)。
 
-## 已知限制（0.9.9 alpha）
+## 已知限制（0.10.0 alpha）
 
 - 首个 alpha：API、设置键与视图名可能在小版本内调整；建议先备份库再升级。
 - 运行时 i18n（`t()` + `zh-CN` 语言包）已在 0.9.3 落地；更多语言包计划在 v1.1 提供。
@@ -110,7 +110,7 @@ Sunlight 已发布到 Obsidian 社区插件市场。在 **设置 → 第三方�
 - Obsidian Publish 没有公开部署 API；插件只提供发布清单与本地静态导出，不自动部署。
 - PDF 页边注不改写 PDF 本体；移动端页边注视图的首屏空白问题已在 0.9.3 修复（首屏直接看到第一条批注）。批注副本命令由桌面单测覆盖；真机验证（A5）仍待补。
 - 天气默认关闭。0.9.8 起公开构建包含天气城市设置；打开联网并设置城市后，新建日记与文件夹模板会抓取 open-meteo 天气；城市留空则不发请求。
-- 社区市场可能滞后于最新版本（0.9.9）；BRAT 与手动安装跟随当前版本。
+- 社区市场可能滞后于最新版本（0.10.0）；BRAT 与手动安装跟随当前版本。
 
 ## 开发
 
