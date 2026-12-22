@@ -5,7 +5,8 @@
  * `evalStats.visited = |C| ≤ n`，10k 全扫才会 =10000。没有等值谓词时才退化为候选集=全库。
  * 排序键：`due`/`start` 等 date 字段解析失败 → `sortKey=null`，该行排最后且不抛异常（边界表）。
  */
-import { FIELD_TYPES, collectQueryPredicates, parseQuery, type Ast, type ExprNode, type ParseOptions, type PredNode, type QueryValue, type SortKey } from "./parser";
+import { CORE_FIELD_CATALOG, type FieldCatalog } from "../fields";
+import { collectQueryPredicates, parseQuery, type Ast, type ExprNode, type ParseOptions, type PredNode, type QueryValue, type SortKey } from "./parser";
 import type { QueryError } from "./errors";
 import type { VaultIndex } from "../index/vault-index";
 
@@ -107,12 +108,12 @@ function looseEqual(left: unknown, right: unknown): boolean {
   return String(left).toLowerCase() === String(right).toLowerCase();
 }
 
-function isDateField(field: string): boolean {
-  return FIELD_TYPES[field] === "date";
+function isDateField(field: string, catalog: FieldCatalog = CORE_FIELD_CATALOG): boolean {
+  return catalog.typeOf(field) === "date";
 }
 
-function comparable(left: unknown, right: unknown, field: string): number | null {
-  if (isDateField(field)) {
+function comparable(left: unknown, right: unknown, field: string, catalog: FieldCatalog = CORE_FIELD_CATALOG): number | null {
+  if (isDateField(field, catalog)) {
     if (typeof left !== "string" || typeof right !== "string") {
       return null;
     }
@@ -151,7 +152,7 @@ export function fileFieldValue(field: string, path: string, mtimeMs: number | nu
   return null;
 }
 
-function matchesPredicate(pred: PredNode, row: EvalRow, nowMs: number): boolean {
+function matchesPredicate(pred: PredNode, row: EvalRow, nowMs: number, catalog: FieldCatalog): boolean {
   // P1c：`file.*` 谓词按路径/文件 mtime 求值（倒排里没有 file.* 键，见 equalityCandidates）。
   const values = pred.field.startsWith("file.")
     ? (() => {
@@ -182,7 +183,7 @@ function matchesPredicate(pred: PredNode, row: EvalRow, nowMs: number): boolean 
   if (values.length === 0) {
     return false;
   }
-  const order = comparable(values[0], target, pred.field);
+  const order = comparable(values[0], target, pred.field, catalog);
   if (order === null) {
     return false;
   }
@@ -200,17 +201,17 @@ function matchesPredicate(pred: PredNode, row: EvalRow, nowMs: number): boolean 
   }
 }
 
-function matchesExpr(expr: ExprNode, row: EvalRow, nowMs: number): boolean {
+function matchesExpr(expr: ExprNode, row: EvalRow, nowMs: number, catalog: FieldCatalog): boolean {
   if (expr.kind === "pred") {
-    return matchesPredicate(expr, row, nowMs);
+    return matchesPredicate(expr, row, nowMs, catalog);
   }
   if (expr.kind === "not") {
-    return !matchesExpr(expr.operand, row, nowMs);
+    return !matchesExpr(expr.operand, row, nowMs, catalog);
   }
   if (expr.kind === "and") {
-    return matchesExpr(expr.left, row, nowMs) && matchesExpr(expr.right, row, nowMs);
+    return matchesExpr(expr.left, row, nowMs, catalog) && matchesExpr(expr.right, row, nowMs, catalog);
   }
-  return matchesExpr(expr.left, row, nowMs) || matchesExpr(expr.right, row, nowMs);
+  return matchesExpr(expr.left, row, nowMs, catalog) || matchesExpr(expr.right, row, nowMs, catalog);
 }
 
 /** 把 AND 链拆成合取项（等值倒排只从顶层 AND 取，OR 组不参与候选集裁剪）。 */
@@ -269,7 +270,7 @@ function equalityCandidates(ast: Ast, index: VaultIndex): Set<string> | null {
 }
 
 /** 排序键；date 字段非法 → null（排最后）。`file.*` 取自路径。 */
-export function sortKeyOf(row: EvalRow, field: string): unknown {
+export function sortKeyOf(row: EvalRow, field: string, catalog: FieldCatalog = CORE_FIELD_CATALOG): unknown {
   if (field.startsWith("file.")) {
     return fileFieldValue(field, row.path, row.mtimeMs);
   }
@@ -278,16 +279,16 @@ export function sortKeyOf(row: EvalRow, field: string): unknown {
     return null;
   }
   const value = raw[0];
-  if (isDateField(field)) {
+  if (isDateField(field, catalog)) {
     return typeof value === "string" && isValidLocalDate(value) ? value : null;
   }
   return value;
 }
 
-function compareRows(left: EvalRow, right: EvalRow, keys: SortKey[]): number {
+function compareRows(left: EvalRow, right: EvalRow, keys: SortKey[], catalog: FieldCatalog): number {
   for (const key of keys) {
-    const a = sortKeyOf(left, key.field);
-    const b = sortKeyOf(right, key.field);
+    const a = sortKeyOf(left, key.field, catalog);
+    const b = sortKeyOf(right, key.field, catalog);
     if (a === null && b === null) {
       continue;
     }
@@ -298,7 +299,7 @@ function compareRows(left: EvalRow, right: EvalRow, keys: SortKey[]): number {
     if (b === null) {
       return -1;
     }
-    const order = comparable(a, b, key.field);
+    const order = comparable(a, b, key.field, catalog);
     if (order === null) {
       continue;
     }
@@ -326,7 +327,12 @@ function sumRows(rows: EvalRow[], fields: string[]): Record<string, number> {
 }
 
 /** 对一个已解析 AST 求值；`evalStats.visited` = 候选集大小。 */
-export function evaluate(ast: Ast, index: VaultIndex, nowMs: number = Date.now()): EvalResult {
+export function evaluate(
+  ast: Ast,
+  index: VaultIndex,
+  nowMs: number = Date.now(),
+  registry: FieldCatalog = CORE_FIELD_CATALOG,
+): EvalResult {
   const startedAt = Date.now();
   const candidates = equalityCandidates(ast, index);
   const paths = candidates === null ? index.paths() : [...candidates];
@@ -339,13 +345,13 @@ export function evaluate(ast: Ast, index: VaultIndex, nowMs: number = Date.now()
       continue;
     }
     const row: EvalRow = { path, frontmatter: entry.frontmatter, fields: entry.fields, mtimeMs: entry.mtimeMs ?? null };
-    if (ast.where !== undefined && !matchesExpr(ast.where, row, nowMs)) {
+    if (ast.where !== undefined && !matchesExpr(ast.where, row, nowMs, registry)) {
       continue;
     }
     rows.push(row);
   }
   const sums = sumRows(rows, ast.sum);
-  rows.sort((left, right) => compareRows(left, right, ast.sort));
+  rows.sort((left, right) => compareRows(left, right, ast.sort, registry));
   const limited = rows.slice(0, ast.limit);
   return {
     rows: limited,
@@ -366,11 +372,16 @@ export function evaluateQuery(
   if ("error" in parsed) {
     return { rows: [], evalStats: { ...EMPTY_STATS }, ms: 0, sums: {}, error: parsed.error };
   }
-  return evaluate(parsed.ast, index);
+  return evaluate(parsed.ast, index, Date.now(), options.registry);
 }
 
 /** 线性扫描版（A5 对拍基线）：逐条判全部谓词，不走倒排。 */
-export function evaluateLinear(ast: Ast, index: VaultIndex, nowMs: number = Date.now()): EvalRow[] {
+export function evaluateLinear(
+  ast: Ast,
+  index: VaultIndex,
+  nowMs: number = Date.now(),
+  registry: FieldCatalog = CORE_FIELD_CATALOG,
+): EvalRow[] {
   const rows: EvalRow[] = [];
   for (const path of index.paths()) {
     const entry = index.get(path);
@@ -378,12 +389,12 @@ export function evaluateLinear(ast: Ast, index: VaultIndex, nowMs: number = Date
       continue;
     }
     const row: EvalRow = { path, frontmatter: entry.frontmatter, fields: entry.fields, mtimeMs: entry.mtimeMs ?? null };
-    if (ast.where !== undefined && !matchesExpr(ast.where, row, nowMs)) {
+    if (ast.where !== undefined && !matchesExpr(ast.where, row, nowMs, registry)) {
       continue;
     }
     rows.push(row);
   }
-  rows.sort((left, right) => compareRows(left, right, ast.sort));
+  rows.sort((left, right) => compareRows(left, right, ast.sort, registry));
   return rows.slice(0, ast.limit);
 }
 

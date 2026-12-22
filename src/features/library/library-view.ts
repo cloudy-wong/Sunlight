@@ -18,7 +18,7 @@ import {
   type RowMount,
 } from "../../core/view-kit/virtual-list";
 import { loadDeferredLeaf } from "../../core/view-kit/workbench";
-import { mediaKindGroup, type LibraryFields } from "./schema";
+import { formatRating, mediaKindGroup, type LibraryFields } from "./schema";
 import { buildLibraryRows, computeSortKey, sortLibrary, type LibraryFilter, type LibraryRow } from "./sort-filter";
 import { renderLibrary } from "./view";
 import {
@@ -44,6 +44,7 @@ import {
 } from "./mobile-list";
 import { t } from "../../core/i18n/index";
 import { mountViewHeader } from "../../ui/view-header";
+import { attachLibraryRowOpen, createLibraryRatingControls } from "./row-actions";
 
 export const LIBRARY_VIEW_TYPE = "sunlight-library";
 export const LIBRARY_COMMAND_ID = "open-library";
@@ -318,6 +319,7 @@ export class LibraryView extends ItemView {
       viewportH,
       scrollTop,
       onRate: (path, next) => void this.handleRate(path, next),
+      onOpen: (path) => this.openRow(path),
     });
     // 挂载后把滚动位置写回：否则窗口内容在 4424px 的顶部 spacer 下，视口停在 0 看到空白。
     restoreMobileScrollTop(this.bodyEl, scrollTop);
@@ -399,12 +401,14 @@ export class LibraryView extends ItemView {
           el.addClass("is-flagged");
           el.style.color = "var(--sl-ink-danger, #b42318)";
         }
-        // P1d：桌面行可点击打开笔记（原先只能看）。
-        el.addEventListener("click", () => {
-          if (data !== undefined) {
-            this.openRow(data.path);
-          }
-        });
+        // P1d + T32/I-013：桌面行可点击打开，也可 Tab 聚焦后 Enter/Space 打开。
+        if (data !== undefined) {
+          attachLibraryRowOpen(el, {
+            path: data.path,
+            title: data.title,
+            onOpen: (path) => this.openRow(path),
+          });
+        }
         const title = el.createDiv({ cls: "sl-library-cell sl-col-title" });
         title.setText(data?.title ?? "ROW-BAD-FM");
         const meta = el.createDiv({ cls: "sl-library-cell sl-col-meta" });
@@ -414,20 +418,15 @@ export class LibraryView extends ItemView {
             : `rating ${data.issues.length === 0 ? String(data.fields.rating) : "—"} · ${data.fields.status} · ${mediaKindGroup(data.fields)}`,
         );
         if (data !== undefined) {
-          // P1d：桌面也能改评分（click = +2，右键 = −2），与移动端同一写回路径。
-          const star = meta.createEl("button", { cls: "sl-library-star touch-target" });
-          star.setAttr("data-action", "rate");
-          star.setAttr("data-path", data.path);
-          star.setAttr("data-value", String(nextRating(data.fields.rating)));
-          star.setText("★");
-          star.addEventListener("click", (event: Event) => {
-            event.stopPropagation();
-            void this.handleRate(data.path, nextRating(data.fields.rating));
-          });
-          star.addEventListener("contextmenu", (event: Event) => {
-            event.preventDefault();
-            event.stopPropagation();
-            void this.handleRate(data.path, previousRating(data.fields.rating));
+          // 桌面与移动端共用提升/降低评分控件（可访问名称、aria-pressed、≥44px）。
+          createLibraryRatingControls(el, {
+            path: data.path,
+            title: data.title,
+            rating: data.fields.rating,
+            ratingLabel: formatRating(data.fields),
+            nextRatingValue: nextRating(data.fields.rating),
+            previousRatingValue: previousRating(data.fields.rating),
+            onRate: (path, next) => void this.handleRate(path, next),
           });
         }
         const handle: MountedRowHandle = {

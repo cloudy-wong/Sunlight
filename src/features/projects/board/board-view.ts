@@ -30,9 +30,13 @@ import {
   type VirtualRow,
 } from "../../../core/view-kit/virtual-list";
 import { loadDeferredLeaf } from "../../../core/view-kit/workbench";
+import { applyEnumSymbol } from "../../../core/enums/display";
+import { createDefaultEnumCatalog, type EnumCatalog } from "../../../core/enums";
+import { enumDisplayContext, loadEnumCatalogForApp } from "../../tasks/enums/context";
 import { summarize } from "./card-summary";
 import {
   BOARD_GROUP_BY_VALUES,
+  BOARD_PRIORITY_ORDER,
   BOARD_STATUS_ORDER,
   DEFAULT_BOARD_HIDDEN_COLUMNS,
   UNGROUPED_COLUMN_KEY,
@@ -123,8 +127,11 @@ export function isSameColumnDrop(from: string, to: string): boolean {
 }
 
 /** 状态值 → 实际渲染列 key：未知/缺省/被隐藏的 cancelled 都落在未分组列。 */
-export function boardColumnKeyForStatus(status: string): string {
-  if (status === "" || !(BOARD_STATUS_ORDER as readonly string[]).includes(status)) {
+export function boardColumnKeyForStatus(
+  status: string,
+  statusOrder: readonly string[] = BOARD_STATUS_ORDER,
+): string {
+  if (status === "" || !statusOrder.includes(status)) {
     return UNGROUPED_COLUMN_KEY;
   }
   return DEFAULT_BOARD_HIDDEN_COLUMNS.includes(status) ? UNGROUPED_COLUMN_KEY : status;
@@ -183,6 +190,10 @@ export interface BoardSessionOptions {
   rows: readonly BoardRow[];
   groupBy?: BoardGroupBy;
   hiddenColumns?: readonly string[];
+  /** 状态列顺序（默认内置五值）；由视图层按枚举偏好传入。 */
+  statusOrder?: readonly string[];
+  /** 优先级列顺序（默认内置四值）。 */
+  priorityOrder?: readonly string[];
   port: BoardWritePort;
   capacity?: number;
   now?: () => number;
@@ -211,6 +222,8 @@ export interface BoardDropResult {
 export class BoardSession {
   readonly groupBy: BoardGroupBy;
   readonly hiddenColumns: readonly string[];
+  readonly statusOrder: readonly string[];
+  readonly priorityOrder: readonly string[];
   readonly undoStack: UndoStack;
   private layout: BoardLayout;
   private readonly rowIndex = new Map<string, BoardRow>();
@@ -223,13 +236,19 @@ export class BoardSession {
   constructor(options: BoardSessionOptions) {
     this.groupBy = options.groupBy ?? "status";
     this.hiddenColumns = options.hiddenColumns ?? DEFAULT_BOARD_HIDDEN_COLUMNS;
+    this.statusOrder = options.statusOrder ?? BOARD_STATUS_ORDER;
+    this.priorityOrder = options.priorityOrder ?? BOARD_PRIORITY_ORDER;
     this.port = options.port;
     this.now = options.now ?? (() => Date.now());
     const rows = options.rows.map((row) => ({ ...row }));
     for (const row of rows) {
       this.rowIndex.set(row.path, row);
     }
-    this.layout = buildBoardLayout(rows, this.groupBy, { hiddenColumns: this.hiddenColumns });
+    this.layout = buildBoardLayout(rows, this.groupBy, {
+      hiddenColumns: this.hiddenColumns,
+      statusOrder: this.statusOrder,
+      priorityOrder: this.priorityOrder,
+    });
     this.undoStack = new UndoStack({
       capacity: options.capacity ?? 50,
       apply: (item, entry) => this.applyUndo(item, entry),
@@ -258,7 +277,7 @@ export class BoardSession {
     if (this.groupBy !== "status") {
       return { ok: false, code: "not-a-status-column", path, from, to: targetKey };
     }
-    if (!(BOARD_STATUS_ORDER as readonly string[]).includes(targetKey)) {
+    if (!this.statusOrder.includes(targetKey)) {
       return { ok: false, code: "not-a-status-column", path, from, to: targetKey };
     }
     const to = targetKey;
@@ -345,7 +364,7 @@ export class BoardSession {
     if (this.groupBy === "status") {
       const key = row.status;
       const hidden = this.hiddenColumns.includes(key);
-      if (key !== "" && !hidden && (BOARD_STATUS_ORDER as readonly string[]).includes(key)) {
+      if (key !== "" && !hidden && this.statusOrder.includes(key)) {
         const column = this.layout.columns.find((item) => item.key === key);
         if (column !== undefined) {
           return column;
@@ -398,6 +417,8 @@ export interface BoardStats {
 }
 
 export class BoardView extends ItemView {
+  /** T25：状态/优先级符号显示目录（打开时从偏好读取）。 */
+  private enumCatalog: EnumCatalog = createDefaultEnumCatalog();
   private readonly host: BoardViewHost;
   private readonly bus: EventBus;
   private readonly ownsBus: boolean;
@@ -450,6 +471,7 @@ export class BoardView extends ItemView {
         onUndone: () => this.repaintAll(),
       });
     });
+    this.enumCatalog = await loadEnumCatalogForApp(this.host.app);
     this.reload();
   }
 
@@ -549,10 +571,19 @@ export class BoardView extends ItemView {
       rows,
       groupBy: this.currentGroupBy(),
       hiddenColumns: DEFAULT_BOARD_HIDDEN_COLUMNS,
+      statusOrder: this.enumOrder("status", BOARD_STATUS_ORDER),
+      priorityOrder: this.enumOrder("priority", BOARD_PRIORITY_ORDER),
       port: this.hostPort(),
       capacity: this.host.settings.tasks.undoDepth,
     });
     this.renderBoard();
+  }
+
+  /** 枚举偏好里的值顺序；偏好里找不到定义或定义被清空时回退内置顺序。 */
+  private enumOrder(field: "status" | "priority", fallback: readonly string[]): readonly string[] {
+    const definition = this.enumCatalog.get(field);
+    const values = definition?.values.map((item) => item.value) ?? [];
+    return values.length > 0 ? values : fallback;
   }
 
   private renderBoard(): void {
@@ -569,6 +600,8 @@ export class BoardView extends ItemView {
     header.createEl("h2", { text: t("features.projects.7d2aacfb") });
     header.createEl("span", { cls: "sl-board-groupby", text: t("features.projects.52186b6e", { v0: this.session.groupBy }) });
     this.bannerEl = header.createDiv({ cls: "sl-board-banner" });
+    this.bannerEl.setAttr("role", "status");
+    this.bannerEl.setAttr("aria-live", "polite");
     this.boardEl = this.shellEl.createDiv({ cls: "sl-task-board-columns" });
     for (const column of this.session.model.columns) {
       if (column.isUngrouped && column.rows.length === 0) {
@@ -587,7 +620,18 @@ export class BoardView extends ItemView {
     rootEl.dataset.column = column.key;
     rootEl.dataset.groupby = column.groupBy;
     const head = rootEl.createDiv({ cls: "sl-board-column-head" });
-    head.createSpan({ cls: "sl-board-column-title", text: column.label });
+    const titleEl = head.createSpan({ cls: "sl-board-column-title" });
+    if (
+      !column.isUngrouped &&
+      (column.groupBy === "status" || column.groupBy === "priority")
+    ) {
+      const resolved = applyEnumSymbol(titleEl, column.groupBy, column.key, enumDisplayContext(this.enumCatalog));
+      if (resolved === null) {
+        titleEl.setText(column.label);
+      }
+    } else {
+      titleEl.setText(column.label);
+    }
     const countEl = head.createSpan({ cls: "sl-board-count" });
     countEl.dataset.count = column.key;
     countEl.setText(String(column.rows.length));
@@ -686,8 +730,14 @@ export class BoardView extends ItemView {
     el.style.setProperty("height", `${BOARD_ROW_HEIGHT - BOARD_CARD_GAP}px`);
     el.style.setProperty("top", `${virtualRow.top}px`);
     el.draggable = boardDragMode(Platform.isMobile) === "drag" && this.session?.groupBy === "status";
+    // T32/I-010：键盘可达。Enter/Space 打开任务笔记；左右方向键在状态列间移动卡片。
+    el.tabIndex = 0;
+    el.setAttr("role", "button");
     const summary = summarize(row);
     const flag = cardFlag(row);
+    const accessibleName = [summary.title, summary.meta].filter((part) => part !== "").join("，");
+    el.setAttr("aria-label", accessibleName === "" ? row.path : accessibleName);
+    el.setAttr("title", `${row.path} · Enter 打开 · ←/→ 移动状态`);
     if (flag !== null) {
       el.createDiv({ cls: "sl-board-card-flag", text: flag });
     }
@@ -698,7 +748,56 @@ export class BoardView extends ItemView {
     el.addEventListener("dragstart", (event) => this.onDragStart(event, row.path));
     el.addEventListener("dragend", () => this.clearDragState());
     el.addEventListener("click", (event) => this.onCardClick(event, row.path));
+    el.addEventListener("keydown", (event) => this.onCardKeyDown(event, row.path));
     return handle;
+  }
+
+  private onCardKeyDown(event: KeyboardEvent, path: string): void {
+    if (event.target !== event.currentTarget) {
+      return;
+    }
+    if (event.key === "Enter" || event.key === " ") {
+      event.preventDefault();
+      event.stopPropagation();
+      void this.host.app.workspace.openLinkText(path, "", true);
+      return;
+    }
+    if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+      const target = this.keyboardStatusTarget(path, event.key === "ArrowRight" ? 1 : -1);
+      if (target === null) {
+        return;
+      }
+      event.preventDefault();
+      event.stopPropagation();
+      void this.performDrop(path, target, { focusPath: path });
+    }
+  }
+
+  /** 键盘移动目标：当前可见状态列的相邻列；未分组/未知值落到首列（右）或末列（左）。 */
+  private keyboardStatusTarget(path: string, direction: -1 | 1): string | null {
+    const session = this.session;
+    if (session === null || session.groupBy !== "status") {
+      return null;
+    }
+    const row = session.row(path);
+    if (row === undefined) {
+      return null;
+    }
+    const keys = session.model.columns
+      .filter((column) => !column.isUngrouped && column.groupBy === "status")
+      .map((column) => column.key);
+    if (keys.length === 0) {
+      return null;
+    }
+    const index = keys.indexOf(row.status);
+    const nextIndex =
+      index < 0
+        ? direction > 0
+          ? 0
+          : keys.length - 1
+        : Math.max(0, Math.min(keys.length - 1, index + direction));
+    const next = keys[nextIndex];
+    return next === undefined || next === row.status ? null : next;
   }
 
   private onDragStart(event: DragEvent, path: string): void {
@@ -778,7 +877,11 @@ export class BoardView extends ItemView {
     this.writeStats();
   }
 
-  private async performDrop(path: string, columnKey: string): Promise<void> {
+  private async performDrop(
+    path: string,
+    columnKey: string,
+    options: { focusPath?: string } = {},
+  ): Promise<void> {
     if (this.session === null) {
       return;
     }
@@ -799,7 +902,7 @@ export class BoardView extends ItemView {
     }
     this.setBanner(t("features.projects.1e6a64e8", { v0: result.from || t("features.projects.9e1138c9"), v1: result.to }));
     // 只重绘源/目标两列窗口，不整板重渲染。from 为空/未知/隐藏时源列是未分组。
-    const source = this.views.get(boardColumnKeyForStatus(result.from));
+    const source = this.views.get(boardColumnKeyForStatus(result.from, this.session.statusOrder));
     const target = this.views.get(result.to);
     if (source !== undefined) {
       this.paintColumn(source);
@@ -814,6 +917,18 @@ export class BoardView extends ItemView {
       this.views.delete(UNGROUPED_COLUMN_KEY);
     }
     this.writeStats();
+    if (options.focusPath !== undefined) {
+      this.focusCard(options.focusPath);
+    }
+  }
+
+  /** 重绘后把焦点还给被键盘移动的卡片（虚拟化后需要等一帧）。 */
+  private focusCard(path: string): void {
+    window.requestAnimationFrame(() => {
+      const cards = Array.from(this.contentEl.querySelectorAll<HTMLElement>("[data-card]"));
+      const target = cards.find((card) => card.dataset["path"] === path);
+      target?.focus();
+    });
   }
 
   private setBanner(message: string): void {

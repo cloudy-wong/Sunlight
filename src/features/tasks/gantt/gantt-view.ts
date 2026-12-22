@@ -22,6 +22,10 @@ import { loadDeferredLeaf } from "../../../core/view-kit/workbench";
 import { deriveMutationId, nextMutationId } from "../../../core/mutation/mutation-id";
 import { writeFrontMatter } from "../../../core/mutation/process";
 import type { SunlightSettings } from "../../../core/settings/schema";
+import { applyEnumSymbol } from "../../../core/enums/display";
+import { createDefaultEnumCatalog, type EnumCatalog } from "../../../core/enums";
+import { enumDisplayContext, loadEnumCatalogForApp } from "../enums/context";
+import { applyModalA11y } from "../../../core/a11y/dialog";
 import { buildDag, normalizeDependencyRef, type TaskRow } from "../deps/graph";
 import { topoOrder } from "../deps/topo";
 import { shiftByDependencies, type ShiftedStart } from "../deps/shift";
@@ -227,6 +231,8 @@ interface DragState {
 }
 
 export class GanttView extends ItemView {
+  /** T25：状态符号显示目录（打开时从偏好读取）。 */
+  private enumCatalog: EnumCatalog = createDefaultEnumCatalog();
   private readonly host: GanttViewHost;
   private state: GanttState = defaultGanttState();
   private model: GanttModel | null = null;
@@ -317,6 +323,7 @@ export class GanttView extends ItemView {
       window.setTimeout(resolve, 0);
     });
 
+    this.enumCatalog = await loadEnumCatalogForApp(this.app);
     this.buildChrome();
     this.reloadModel();
     this.paint(0);
@@ -475,8 +482,11 @@ export class GanttView extends ItemView {
     range.style.fontSize = "var(--sl-text-meta)";
     range.style.minWidth = "11.25rem";
     for (const zoom of ["day", "week", "quarter"] as const) {
-      const button = controls.createEl("button", { cls: "sl-gantt-zoom", text: zoom });
+      const label = t(`features.tasks.gantt.zoom.${zoom}`);
+      const button = controls.createEl("button", { cls: "sl-gantt-zoom", text: label });
       button.dataset["zoom"] = zoom;
+      button.setAttribute("aria-label", t("features.tasks.gantt.zoom-aria", { v0: label }));
+      button.setAttribute("aria-pressed", this.state.zoom === zoom ? "true" : "false");
       button.style.fontSize = "var(--sl-text-meta)";
       button.addEventListener("click", () => {
         void this.setViewState({ ...this.state, zoom });
@@ -486,12 +496,12 @@ export class GanttView extends ItemView {
     const filter = controls.createDiv({ cls: "sl-gantt-filter" });
     const startInput = filter.createEl("input", {
       cls: "sl-gantt-filter-start",
-      attr: { type: "date", "aria-label": "Filter start" },
+      attr: { type: "date", "aria-label": t("features.tasks.gantt.filter-start") },
     });
     startInput.dataset["ganttFilterStart"] = "1";
     const endInput = filter.createEl("input", {
       cls: "sl-gantt-filter-end",
-      attr: { type: "date", "aria-label": "Filter end" },
+      attr: { type: "date", "aria-label": t("features.tasks.gantt.filter-end") },
     });
     endInput.dataset["ganttFilterEnd"] = "1";
     const applyFilter = filter.createEl("button", {
@@ -507,7 +517,7 @@ export class GanttView extends ItemView {
     });
     const clearFilter = filter.createEl("button", { cls: "sl-gantt-filter-clear", text: "×" });
     clearFilter.dataset["ganttFilterClear"] = "1";
-    clearFilter.setAttribute("aria-label", "Clear filter");
+    clearFilter.setAttribute("aria-label", t("features.tasks.gantt.filter-clear"));
     clearFilter.addEventListener("click", () => {
       this.filterStart = null;
       this.filterEnd = null;
@@ -691,12 +701,21 @@ export class GanttView extends ItemView {
       return;
     }
     const end = addDays(this.state.rangeStart, Math.max(1, Math.ceil(model.canvasWidth / model.dayWidth)));
-    range.setText(t("features.tasks.b4cec4b3", { v0: this.state.rangeStart, v1: end, v2: this.state.zoom, v3: model.dayWidth }));
+    range.setText(
+      t("features.tasks.b4cec4b3", {
+        v0: this.state.rangeStart,
+        v1: end,
+        v2: t(`features.tasks.gantt.zoom.${this.state.zoom}`),
+        v3: model.dayWidth,
+      }),
+    );
     if (this.headerEl !== null) {
       for (const button of Array.from(this.headerEl.querySelectorAll("[data-zoom]"))) {
         const element = button as HTMLElement;
-        element.toggleClass("is-active", element.dataset["zoom"] === this.state.zoom);
-        element.style.fontWeight = element.dataset["zoom"] === this.state.zoom ? "700" : "400";
+        const active = element.dataset["zoom"] === this.state.zoom;
+        element.toggleClass("is-active", active);
+        element.setAttribute("aria-pressed", active ? "true" : "false");
+        element.style.fontWeight = active ? "700" : "400";
       }
     }
     this.renderTicks(model);
@@ -961,7 +980,20 @@ export class GanttView extends ItemView {
     label.className = "sl-gantt-label";
     label.dataset["label"] = "1";
     label.dataset["path"] = bar.path;
-    label.textContent = bar.issues.length === 0 ? bar.title : `${bar.title} · ${bar.issues.join("/")}`;
+    const labelText = bar.issues.length === 0 ? bar.title : `${bar.title} · ${bar.issues.join("/")}`;
+    if (bar.status.trim() !== "") {
+      const symbolEl = document.createElement("span");
+      symbolEl.className = "sl-gantt-label-symbol";
+      const resolved = applyEnumSymbol(symbolEl, "status", bar.status, enumDisplayContext(this.enumCatalog));
+      if (resolved !== null) {
+        label.appendChild(symbolEl);
+        label.appendChild(document.createTextNode(" " + labelText));
+      } else {
+        label.textContent = labelText;
+      }
+    } else {
+      label.textContent = labelText;
+    }
     label.title = `${bar.path} · ${bar.start} → ${bar.due}${bar.shifted === null ? "" : t("features.tasks.8d51359c", { v0: bar.baseStart })}`;
     label.style.position = "absolute";
     label.style.left = "0";
@@ -1326,6 +1358,7 @@ class ApplyShiftsModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.tasks.6f0743f5"));
+    applyModalA11y(this);
     this.contentEl.createEl("p", { text: t("features.tasks.99bd5888", { v0: this.paths.length }) });
     const list = this.contentEl.createEl("ul");
     // 只列前 20 条，避免大库确认框不可用；总数已在上一行给出。

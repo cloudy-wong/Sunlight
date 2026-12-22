@@ -1,0 +1,21 @@
+{
+  "name": "sunlight",
+  "version": "0.10.0",
+  "private": true,
+  "description": "Sunlight Obsidian plugin build/test toolchain (established during sunlight-maker execution T00).",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "typecheck": "tsc --noEmit -p tsconfig.json",
+    "test": "node scripts/run-tests.mjs",
+    "lint": "node scripts/lint.mjs"
+  },
+  "dependencies": {
+    "pdf-lib": "^1.17.1"
+  },
+  "devDependencies": {
+    "@types/node": "^22.0.0",
+    "esbuild": "^0.28.2",
+    "obsidian": "^1.16.0",
+    "typescript": "^5.9.0"
+  }
+}

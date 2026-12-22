@@ -131,9 +131,11 @@ export function renderTemplateEditor(container: HTMLElement, host: TemplateEdito
   form.createDiv({ cls: "sl-template-editor-form-title", text: t("features.automation.d2fc3228") });
   const folderInput = form.createEl("input", { type: "text" });
   folderInput.setAttr("placeholder", t("features.automation.afd04e37"));
+  folderInput.setAttr("aria-label", t("features.automation.afd04e37"));
   folderInput.dataset.field = "folder";
   const templateInput = form.createEl("input", { type: "text" });
   templateInput.setAttr("placeholder", t("features.automation.c09c67b1"));
+  templateInput.setAttr("aria-label", t("features.automation.c09c67b1"));
   templateInput.dataset.field = "template";
   const add = form.createEl("button", { cls: "sl-template-editor-add", text: t("features.automation.94191ce2") });
   add.setAttr("type", "button");

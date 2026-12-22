@@ -78,6 +78,10 @@ export interface BoardLayout {
 export interface BoardColumnsOptions {
   /** 默认 `["cancelled"]`（A2 的四个状态列）；传 `[]` 可显式显示 cancelled。 */
   hiddenColumns?: readonly string[];
+  /** 状态列顺序；默认用内置五值。视图层传入枚举偏好里的定义顺序（T32/I-002）。 */
+  statusOrder?: readonly string[];
+  /** 优先级列顺序；默认用内置四值。 */
+  priorityOrder?: readonly string[];
 }
 
 export function isBoardGroupBy(value: unknown): value is BoardGroupBy {
@@ -113,9 +117,12 @@ export function columnKeyOf(
   row: BoardRow,
   groupBy: BoardGroupBy,
   hiddenColumns: readonly string[] = DEFAULT_BOARD_HIDDEN_COLUMNS,
+  orders: Pick<BoardColumnsOptions, "statusOrder" | "priorityOrder"> = {},
 ): string {
+  const statusOrder = orders.statusOrder ?? BOARD_STATUS_ORDER;
+  const priorityOrder = orders.priorityOrder ?? BOARD_PRIORITY_ORDER;
   if (groupBy === "status") {
-    if (row.status === "" || !(BOARD_STATUS_ORDER as readonly string[]).includes(row.status)) {
+    if (row.status === "" || !statusOrder.includes(row.status)) {
       return UNGROUPED_COLUMN_KEY;
     }
     if (hiddenColumns.includes(row.status)) {
@@ -124,7 +131,7 @@ export function columnKeyOf(
     return row.status;
   }
   if (groupBy === "priority") {
-    return (BOARD_PRIORITY_ORDER as readonly string[]).includes(row.priority)
+    return priorityOrder.includes(row.priority)
       ? row.priority
       : UNGROUPED_COLUMN_KEY;
   }
@@ -154,8 +161,10 @@ export function columnsFor(
   options: BoardColumnsOptions = {},
 ): BoardColumnDef[] {
   const hidden = options.hiddenColumns ?? DEFAULT_BOARD_HIDDEN_COLUMNS;
+  const statusOrder = options.statusOrder ?? BOARD_STATUS_ORDER;
+  const priorityOrder = options.priorityOrder ?? BOARD_PRIORITY_ORDER;
   if (groupBy === "status") {
-    return BOARD_STATUS_ORDER.filter((status) => !hidden.includes(status)).map((status) => ({
+    return statusOrder.filter((status) => !hidden.includes(status)).map((status) => ({
       key: status,
       label: status,
       groupBy,
@@ -163,7 +172,7 @@ export function columnsFor(
     }));
   }
   if (groupBy === "priority") {
-    return BOARD_PRIORITY_ORDER.map((priority) => ({
+    return priorityOrder.map((priority) => ({
       key: priority,
       label: priority,
       groupBy,
@@ -181,7 +190,7 @@ export function buildBoardLayout(
   options: BoardColumnsOptions = {},
 ): BoardLayout {
   const hidden = options.hiddenColumns ?? DEFAULT_BOARD_HIDDEN_COLUMNS;
-  const groupedColumns: BoardColumn[] = columnsFor(groupBy, rows, { hiddenColumns: hidden }).map((def) => ({
+  const groupedColumns: BoardColumn[] = columnsFor(groupBy, rows, options).map((def) => ({
     ...def,
     rows: [],
   }));
@@ -195,7 +204,7 @@ export function buildBoardLayout(
   const columns = [...groupedColumns, ungrouped];
   const byKey = new Map(columns.map((column) => [column.key, column]));
   for (const row of rows) {
-    const target = byKey.get(columnKeyOf(row, groupBy, hidden)) ?? ungrouped;
+    const target = byKey.get(columnKeyOf(row, groupBy, hidden, options)) ?? ungrouped;
     target.rows.push(row);
   }
   const counts: Record<string, number> = {};

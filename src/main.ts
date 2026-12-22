@@ -4,6 +4,7 @@ import { loadSettings, migrateSettings } from "./core/settings/migrate";
 import { planForSettings, reloadRequiredFlags, type RegistrationPlan } from "./core/settings/gating";
 import { EventBus } from "./core/event-bus/bus";
 import { SunlightSettingTab } from "./core/settings/tab";
+import { PreferenceAdapter, createFilePreferenceStorage } from "./core/prefs";
 import { detectLocale, setLocale, t } from "./core/i18n/index";
 import { createStatusBar, updateStatusBar } from "./core/view-kit/status-bar";
 import { detachViews, openWorkbench, viewRegistrations } from "./core/view-kit/registry";
@@ -73,11 +74,14 @@ export default class SunlightPlugin extends Plugin {
   private canvasQuarantine: CanvasQuarantineAttachment | null = null;
   private webclip: WebclipAttachment | null = null;
   private lifeOs: LifeOsAttachment | null = null;
+  /** T34：表格/设置页共用的偏好适配器（views/enums/customFields）。延迟到 onload 创建，避免加载前摸 adapter。 */
+  prefs?: PreferenceAdapter;
   /** 上一次装配时的 flag 快照：设置页改动后用它算出「需要重载」的域。 */
   private lastFlags: Record<DomainFlag, boolean> | null = null;
 
   override async onload(): Promise<void> {
     await this.applyLoadedSettings();
+    this.prefs = new PreferenceAdapter(createFilePreferenceStorage(this.app.vault.adapter));
     // C 批：读取设置后按平台语言切语言包（en 以 moment.locale() 开头 en 时启用；否则 zh-CN）。
     setLocale(detectLocale());
     // P-65：把真实 requestUrl 注入 NetworkGuard（唯一出网封装）。默认两开关都 false 时它一次都不发。

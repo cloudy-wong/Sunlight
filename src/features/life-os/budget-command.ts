@@ -10,6 +10,7 @@
 import { Modal, Notice, type App } from "obsidian";
 import type { SunlightSettings } from "../../core/settings/schema";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 import { localDate } from "../../core/time/dates";
 import { setBudget, type BudgetHost, type BudgetInput } from "./budget";
 import { LIFE_LIMITS, type LifeCurrency } from "./schema";
@@ -54,6 +55,7 @@ class SetBudgetModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.life-os.283ab6b8"));
+    applyModalA11y(this);
 
     const monthWrap = addField(this.contentEl, t("features.life-os.51d80639"), "month");
     const monthInput = monthWrap.createEl("input", {

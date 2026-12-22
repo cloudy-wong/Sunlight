@@ -12,6 +12,7 @@
  */
 import { Modal, type App, type TFile } from "obsidian";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 
 export type CheckStatus = "pass" | "fail" | "blocked-paid";
 export type CheckTarget =
@@ -309,6 +310,7 @@ export class PublishChecklistModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.docs.7892317e"));
+    applyModalA11y(this);
     const items = buildChecklist({
       files: this.options.files,
       version: this.options.version,

@@ -10,67 +10,17 @@
  *   任一越界 → Q005，error 里带 `observed` 与 `limit`（50000→160000 的修订见 `QA/P-10/run.log` §10 / OPEN-14）。
  */
 import { makeQueryError, suggestFieldNames, type ErrorPosition, type QueryError } from "./errors";
+import { CORE_FIELD_CATALOG } from "../fields";
+import type { CompareOp, FieldCatalog, FieldDefinition, FieldType } from "../fields";
 
-export type CompareOp = "=" | "!=" | ">" | ">=" | "<" | "<=" | "contains" | "in";
-export type FieldType = "string" | "number" | "date" | "string[]" | "number[]";
+export type { CompareOp, FieldType } from "../fields";
 export type SortDir = "asc" | "desc";
 
-/** C-01 §2 字段字典 + C-05 §2 的 file.* 白名单；不在表内 → Q001。 */
-export const FIELD_TYPES: Readonly<Record<string, FieldType>> = {
-  type: "string",
-  schemaVersion: "number",
-  status: "string",
-  priority: "string",
-  due: "date",
-  start: "date",
-  owner: "string",
-  depends_on: "string[]",
-  repeat: "string",
-  estimate_min: "number",
-  area: "string",
-  media_kind: "string",
-  rating: "number",
-  finished_on: "date",
-  creator: "string",
-  year: "number",
-  isbn_or_doi: "string",
-  source_kind: "string",
-  authors: "string[]",
-  doi: "string",
-  url: "string",
-  citekey: "string",
-  read_status: "string",
-  client_kind: "string",
-  last_contact: "date",
-  cadence_days: "number",
-  channel: "string",
-  order_ids: "string[]",
-  last_contact_source: "string",
-  ignored_sources: "string[]",
-  date: "date",
-  weather: "string",
-  sleep_hours: "number",
-  exercise_min: "number",
-  mood: "number",
-  amount: "number",
-  currency: "string",
-  category: "string",
-  account: "string",
-  direction: "string",
-  // C-06 annotation 字段（只做白名单/类型，不重复定义语义）
-  pdf_path: "string",
-  page: "number",
-  rect: "number[]",
-  color: "string",
-  quote: "string",
-  note_path: "string",
-  created: "string",
-  updated: "string",
-  "file.name": "string",
-  "file.path": "string",
-  "file.folder": "string",
-  "file.mtime": "number",
-};
+/**
+ * 兼容导出：旧调用点读字段类型表时仍可用；新代码应直接传入 FieldCatalog。
+ * 实际字段清单位于 `src/core/fields/registry.ts`，这里不再维护第二份硬编码清单。
+ */
+export const FIELD_TYPES: Readonly<Record<string, FieldType>> = CORE_FIELD_CATALOG.types();
 
 export interface ScalarValue {
   kind: "string" | "number" | "date" | "boolean";
@@ -137,6 +87,8 @@ export interface ParseOptions {
   maxSum?: number;
   maxLimit?: number;
   maxN?: number;
+  /** 字段目录；省略时使用内置只读字段目录；自定义字段由调用方传入注册表。 */
+  registry?: FieldCatalog;
 }
 
 /**
@@ -196,22 +148,6 @@ function typeHint(fieldType: FieldType): string[] {
   }
 }
 
-/** Q002 的提示：该字段类型下合法且语义正确的运算符（卡片附录 hint 的现场算法版）。 */
-const KNOWN_FIELDS: readonly string[] = Object.keys(FIELD_TYPES);
-
-function legalOperators(fieldType: FieldType): string[] {
-  switch (fieldType) {
-    case "number":
-    case "date":
-      return ["=", "!=", ">", ">=", "<", "<="];
-    case "string[]":
-    case "number[]":
-      return ["contains", "in", "=", "!="];
-    default:
-      return ["=", "!=", "contains", "in"];
-  }
-}
-
 function tokenPosition(token: Token, blockStartLine: number, snippet: string): ErrorPosition {
   return { line: token.line, col: token.col, offset: token.offset, length: token.length, snippet, blockStartLine };
 }
@@ -259,7 +195,8 @@ function tokenizeLine(line: string, lineNo: number, startOffset: number, blockSt
       index += numberMatch[0].length;
       continue;
     }
-    const identMatch = /^[A-Za-z_][A-Za-z0-9_]*(?:\.[A-Za-z_][A-Za-z0-9_]*)*/.exec(rest);
+    // 字段 key 与注册表校验规则一致：允许中文/其他 Unicode 字母、数字、下划线与连字符，file.* 点分段保留。
+    const identMatch = /^[_\p{L}][_\p{L}\p{N}-]*(?:\.[_\p{L}][_\p{L}\p{N}-]*)*/u.exec(rest);
     if (identMatch !== null) {
       tokens.push({ kind: "ident", text: identMatch[0], line: lineNo, col, offset, length: identMatch[0].length });
       index += identMatch[0].length;
@@ -299,6 +236,7 @@ class ExpressionParser {
     private readonly blockStartLine: number,
     private readonly snippet: string,
     private readonly whereAnchor: ErrorPosition,
+    private readonly catalog: FieldCatalog,
   ) {}
 
   parse(): ExprNode {
@@ -383,15 +321,16 @@ class ExpressionParser {
       const position = fieldToken === undefined ? this.whereAnchor : tokenPosition(fieldToken, this.blockStartLine, this.snippet);
       fail("Q001", "Q001 谓词缺少字段名", position);
     }
-    const fieldType = FIELD_TYPES[fieldToken.text];
-    if (fieldType === undefined) {
+    const definition = this.catalog.get(fieldToken.text);
+    if (definition === undefined) {
       fail(
         "Q001",
-        `Q001 未知字段 \`${fieldToken.text}\`（不在 C-01 字段字典 / file.* 白名单内）`,
+        `Q001 未知字段 \`${fieldToken.text}\`（不在字段注册表内）`,
         tokenPosition(fieldToken, this.blockStartLine, this.snippet),
-        suggestFieldNames(fieldToken.text, KNOWN_FIELDS),
+        suggestFieldNames(fieldToken.text, this.catalog.keys()),
       );
     }
+    const fieldType = definition.type;
     const opToken = this.next();
     const isWordOp = opToken !== undefined && opToken.kind === "ident" && (opToken.text === "contains" || opToken.text === "in");
     if (opToken === undefined || (opToken.kind !== "op" && !isWordOp)) {
@@ -404,7 +343,7 @@ class ExpressionParser {
     }
     const value = this.parseValue();
     const valueToken = this.tokens[this.cursor - 1] ?? opToken;
-    this.checkOperator(fieldToken.text, fieldType, op, opToken);
+    this.checkOperator(fieldToken.text, definition, op, opToken);
     this.checkValue(fieldToken.text, fieldType, op, value, valueToken);
     const predicate: PredNode = {
       kind: "pred",
@@ -491,24 +430,13 @@ class ExpressionParser {
     fail("Q003", `Q003 值字面量不合法 \`${token.text}\``, tokenPosition(token, this.blockStartLine, this.snippet), ["需加引号"]);
   }
 
-  private checkOperator(field: string, fieldType: FieldType, op: CompareOp, opToken: Token): void {
-    if (op === "contains" && (fieldType === "number" || fieldType === "date" || fieldType === "number[]")) {
+  private checkOperator(field: string, definition: FieldDefinition, op: CompareOp, opToken: Token): void {
+    if (!definition.operators.includes(op)) {
       fail(
         "Q002",
-        `Q002 运算符 \`contains\` 不能用于 ${fieldType} 字段 \`${field}\``,
+        `Q002 运算符 \`${op}\` 不能用于 ${definition.type} 字段 \`${field}\``,
         tokenPosition(opToken, this.blockStartLine, this.snippet),
-        legalOperators(fieldType),
-      );
-    }
-    if (
-      (op === ">" || op === ">=" || op === "<" || op === "<=") &&
-      (fieldType === "string[]" || fieldType === "number[]")
-    ) {
-      fail(
-        "Q002",
-        `Q002 运算符 \`${op}\` 不能用于 ${fieldType} 字段 \`${field}\``,
-        tokenPosition(opToken, this.blockStartLine, this.snippet),
-        legalOperators(fieldType),
+        [...definition.operators],
       );
     }
   }
@@ -663,10 +591,16 @@ function parseFrom(tokens: Token[], context: ClauseContext, blockStartLine: numb
   context.fromToken = tokens[0] as Token;
 }
 
-function parseWhere(tokens: Token[], context: ClauseContext, blockStartLine: number, snippet: string): void {
+function parseWhere(
+  tokens: Token[],
+  context: ClauseContext,
+  blockStartLine: number,
+  snippet: string,
+  catalog: FieldCatalog,
+): void {
   const keyword = tokens[0] as Token;
   const anchor = tokenPosition(keyword, blockStartLine, snippet);
-  const parser = new ExpressionParser(tokens.slice(1), blockStartLine, snippet, anchor);
+  const parser = new ExpressionParser(tokens.slice(1), blockStartLine, snippet, anchor, catalog);
   const expr = parser.parse();
   context.ast.where = expr;
   context.whereToken = keyword;
@@ -675,7 +609,13 @@ function parseWhere(tokens: Token[], context: ClauseContext, blockStartLine: num
   context.predicateFields = predicates.map((predicate) => predicate.field);
 }
 
-function parseSort(tokens: Token[], context: ClauseContext, blockStartLine: number, snippet: string): void {
+function parseSort(
+  tokens: Token[],
+  context: ClauseContext,
+  blockStartLine: number,
+  snippet: string,
+  catalog: FieldCatalog,
+): void {
   if (tokens.length < 2) {
     fail("Q001", "Q001 sort 后缺字段", tokenPosition(tokens[0] as Token, blockStartLine, snippet));
   }
@@ -687,8 +627,13 @@ function parseSort(tokens: Token[], context: ClauseContext, blockStartLine: numb
       const position = fieldToken === undefined ? tokenPosition(tokens[0] as Token, blockStartLine, snippet) : tokenPosition(fieldToken, blockStartLine, snippet);
       fail("Q001", "Q001 sort 的键必须是字段名", position);
     }
-    if (FIELD_TYPES[fieldToken.text] === undefined) {
-      fail("Q001", `Q001 未知排序字段 \`${fieldToken.text}\``, tokenPosition(fieldToken, blockStartLine, snippet), suggestFieldNames(fieldToken.text, KNOWN_FIELDS));
+    if (!catalog.has(fieldToken.text)) {
+      fail(
+        "Q001",
+        `Q001 未知排序字段 \`${fieldToken.text}\``,
+        tokenPosition(fieldToken, blockStartLine, snippet),
+        suggestFieldNames(fieldToken.text, catalog.keys()),
+      );
     }
     cursor += 1;
     let dir: SortDir = "asc";
@@ -752,7 +697,13 @@ function parseLimit(tokens: Token[], context: ClauseContext, blockStartLine: num
   context.ast.limit = limit;
 }
 
-function parseSum(tokens: Token[], context: ClauseContext, blockStartLine: number, snippet: string): void {
+function parseSum(
+  tokens: Token[],
+  context: ClauseContext,
+  blockStartLine: number,
+  snippet: string,
+  catalog: FieldCatalog,
+): void {
   if (tokens.length < 2) {
     fail("Q001", "Q001 sum 后缺字段", tokenPosition(tokens[0] as Token, blockStartLine, snippet));
   }
@@ -764,10 +715,16 @@ function parseSum(tokens: Token[], context: ClauseContext, blockStartLine: numbe
       const position = fieldToken === undefined ? tokenPosition(tokens[0] as Token, blockStartLine, snippet) : tokenPosition(fieldToken, blockStartLine, snippet);
       fail("Q001", "Q001 sum 的项必须是字段名", position);
     }
-    const fieldType = FIELD_TYPES[fieldToken.text];
-    if (fieldType === undefined) {
-      fail("Q001", `Q001 未知 sum 字段 \`${fieldToken.text}\``, tokenPosition(fieldToken, blockStartLine, snippet), suggestFieldNames(fieldToken.text, KNOWN_FIELDS));
+    const definition = catalog.get(fieldToken.text);
+    if (definition === undefined) {
+      fail(
+        "Q001",
+        `Q001 未知 sum 字段 \`${fieldToken.text}\``,
+        tokenPosition(fieldToken, blockStartLine, snippet),
+        suggestFieldNames(fieldToken.text, catalog.keys()),
+      );
     }
+    const fieldType = definition.type;
     if (fieldType !== "number") {
       fail(
         "Q002",
@@ -837,6 +794,7 @@ function validateComplexity(
  * 解析一个查询块。`blockStartLine` = 块起始行（默认 1）；错误对象里带块内行号与该起始行。
  */
 export function parseQuery(text: string, blockStartLine: number = 1, options: ParseOptions = {}): ParseResult {
+  const catalog = options.registry ?? CORE_FIELD_CATALOG;
   const context: ClauseContext = {
     ast: {},
     explicitSortFields: [],
@@ -881,16 +839,16 @@ export function parseQuery(text: string, blockStartLine: number = 1, options: Pa
             parseFrom(tokens, context, blockStartLine, line);
             break;
           case "where":
-            parseWhere(tokens, context, blockStartLine, line);
+            parseWhere(tokens, context, blockStartLine, line, catalog);
             break;
           case "sort":
-            parseSort(tokens, context, blockStartLine, line);
+            parseSort(tokens, context, blockStartLine, line, catalog);
             break;
           case "limit":
             parseLimit(tokens, context, blockStartLine, line);
             break;
           case "sum":
-            parseSum(tokens, context, blockStartLine, line);
+            parseSum(tokens, context, blockStartLine, line, catalog);
             break;
         }
       }

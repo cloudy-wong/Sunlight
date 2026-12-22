@@ -30,6 +30,9 @@ import {
 } from "./schema";
 import { ProjectWriteCoordinator, type ProjectWriteOutcome, type ProjectWriteStats } from "./write-coordinator";
 import { buildPanelDom, bodyOverflowPx, isMobilePanel, measurePanelLayout, measureTouchTargets } from "./mobile-panel";
+import { createDefaultEnumCatalog, type EnumCatalog } from "../../core/enums";
+import { enumDisplayContext, loadEnumCatalogForApp } from "../tasks/enums/context";
+import { resolveFieldEnumSymbol } from "../../core/enums/display";
 
 export const PROJECT_PANEL_VIEW_TYPE = "sunlight-project-panel";
 export const PROJECT_PANEL_COMMAND_ID = "open-project-panel";
@@ -135,6 +138,8 @@ export interface PanelState {
   /** R2-C1：视图内可切换的项目名（已排序，含当前项）；空数组不出选择器。 */
   projects?: readonly string[];
   onProjectChange?: (name: string) => void;
+  /** 状态选项来自枚举定义（I-002/I-005）；缺省时回退到内置 status 五值。 */
+  statusOptions?: ReadonlyArray<{ value: string; label: string }>;
 }
 
 export interface ProjectPanelOptions {
@@ -486,6 +491,7 @@ export class ProjectPanelView extends ItemView {
   private unsubscribe: (() => void) | null = null;
   private resizeTimer: number | null = null;
   private lastStats: ProjectPanelStats;
+  private statusCatalog: EnumCatalog = createDefaultEnumCatalog();
 
   constructor(leaf: WorkspaceLeaf, host: ProjectPanelHost) {
     super(leaf);
@@ -514,6 +520,7 @@ export class ProjectPanelView extends ItemView {
 
   override async onOpen(): Promise<void> {
     await loadDeferredLeaf(this.leaf);
+    this.statusCatalog = await loadEnumCatalogForApp(this.host.app);
     this.contentEl.empty();
     this.unsubscribe = this.host.bus.subscribe("sunlight:write", (event) => {
       // C-04：先过 5 秒同 mutationId 窗口；自身回放直接丢弃（不刷新、不反写）。
@@ -645,12 +652,27 @@ export class ProjectPanelView extends ItemView {
         onStatusChange: (path, next) => {
           void this.setTaskStatus(path, next);
         },
+        statusOptions: this.statusOptions(),
       },
       this.contentEl.ownerDocument,
     );
     this.contentEl.empty();
     this.contentEl.appendChild(this.rootEl);
     this.writeStats();
+  }
+
+  /** 状态选项来自枚举定义（顺序/标签/符号与全任务视图一致）；无定义时由渲染层回退内置值。 */
+  private statusOptions(): Array<{ value: string; label: string }> {
+    const def = this.statusCatalog.byField("status");
+    if (def === undefined) {
+      return [];
+    }
+    const context = enumDisplayContext(this.statusCatalog);
+    return def.values.map((item) => {
+      const resolved = resolveFieldEnumSymbol("status", item.value, context);
+      const label = resolved !== null && resolved.resolution.label !== "" ? resolved.resolution.label : item.label;
+      return { value: item.value, label: label === "" ? item.value : label };
+    });
   }
 
   /** P-26 三视图同源：面板侧只读快照（当前项目全部任务，含已关闭行）。 */

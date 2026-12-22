@@ -19,6 +19,7 @@ import {
 } from "./conflict";
 import { CHOICE_LABELS } from "./write-canvas";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 
 /** 弹窗标题（A1 证据断言用）。 */
 export const CONFLICT_MODAL_TITLE = t("features.canvas-room.3718b672");
@@ -139,6 +140,7 @@ export class ConflictModal extends Modal {
   }
 
   override onOpen(): void {
+    applyModalA11y(this, CONFLICT_MODAL_TITLE);
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl("h3", { text: CONFLICT_MODAL_TITLE, cls: "sunlight-conflict-title" });
@@ -222,6 +224,7 @@ export class CanvasErrorModal extends Modal {
   }
 
   override onOpen(): void {
+    applyModalA11y(this, CANVAS_ERROR_TITLE);
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl("h3", { text: CANVAS_ERROR_TITLE, cls: "sunlight-canvas-error-title" });

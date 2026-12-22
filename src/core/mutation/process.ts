@@ -13,6 +13,7 @@
  * 宿主用结构化接口注入 `app.vault` / `app.fileManager` / `app.metadataCache`。
  */
 import { MUTATION_ID_RE } from "./mutation-id";
+import { parseYaml, stringifyYaml } from "obsidian";
 
 export interface FileRefLike {
   readonly path: string;
@@ -22,8 +23,12 @@ export interface FileRefLike {
 export interface MutationVault {
   read(file: FileRefLike): Promise<string>;
   process(file: FileRefLike, fn: (data: string) => string, options?: unknown): Promise<string>;
-  /** 真实 Obsidian 有；只读检测靠写操作抛 EACCES，不靠适配器类型。 */
-  adapter?: unknown;
+  /**
+   * 真实 Obsidian 的 `Vault.read` 会剥掉 UTF-8 BOM，只有 `adapter.read(path)` 返回原始字节文本；
+   * BOM 检测必须走 adapter，缺失时才退回 `read`（仅测试替身/裁剪宿主）。
+   * 只读检测仍靠写操作抛 EACCES，不靠适配器类型。
+   */
+  adapter?: { read?(path: string): Promise<string> };
   /**
    * P-15：平台 API 只接受真正的 `TFile`——`fileManager.processFrontMatter({path}, fn)` 在真实
    * Obsidian 1.15.1 里会静默不落盘（实测：返回成功但磁盘 sha256/mtime 不变）。真实 `Vault` 有这个
@@ -157,6 +162,140 @@ function readFrontmatter(host: MutationHost, path: string): Record<string, unkno
 export interface WriteOptions {
   /** 注入单调时钟（证据/断言用；生产不传）。 */
   now?: () => number;
+  /** 测试可注入 YAML 编解码；生产走 Obsidian 的 parseYaml/stringifyYaml。 */
+  yamlCodec?: FrontmatterYamlCodec;
+}
+
+export interface FrontmatterYamlCodec {
+  parse(text: string): unknown;
+  stringify(value: unknown): string;
+}
+
+const DEFAULT_YAML_CODEC: FrontmatterYamlCodec = {
+  parse: parseYaml,
+  stringify: stringifyYaml,
+};
+
+const UTF8_BOM = "\uFEFF";
+
+function lineAt(text: string, pos: number): { line: string; next: number; end: number } {
+  const nl = text.indexOf("\n", pos);
+  if (nl === -1) {
+    return { line: text.slice(pos).replace(/\r$/, ""), next: text.length, end: text.length };
+  }
+  return { line: text.slice(pos, nl).replace(/\r$/, ""), next: nl + 1, end: nl };
+}
+
+function isFenceLine(line: string, close = false): boolean {
+  return close ? /^(?:---|\.\.\.)[ \t]*$/.test(line) : /^---[ \t]*$/.test(line);
+}
+
+/**
+ * 在文本层面解析/改写 frontmatter（供带 BOM 的 Note 走单次 `Vault.process` 使用）。
+ * 与平台 `processFrontMatter` 语义一致：只改回调里的键，其余键交由 YAML 序列化保留；
+ * 保留开头的 UTF-8 BOM、正文和换行风格。
+ */
+export function applyFrontmatterPatchToText(
+  raw: string,
+  fn: (frontmatter: Record<string, unknown>) => void,
+  codec: FrontmatterYamlCodec = DEFAULT_YAML_CODEC,
+): string {
+  const hasBom = raw.charCodeAt(0) === 0xfeff;
+  const content = hasBom ? raw.slice(1) : raw;
+  const eol = content.includes("\r\n") ? "\r\n" : "\n";
+  const first = lineAt(content, 0);
+
+  let hasFrontmatter = false;
+  let frontmatterText = "";
+  let body = "";
+  if (isFenceLine(first.line)) {
+    let cursor = first.next;
+    while (cursor <= content.length) {
+      const current = lineAt(content, cursor);
+      if (isFenceLine(current.line, true)) {
+        // 闭合围栏从 cursor 处开始，不能把它本身交给 YAML 解析器（真实 YAML 会报
+        // 「Source contains multiple documents」并拒绝整次写）。
+        frontmatterText = content.slice(first.next, cursor);
+        body = content.slice(current.next);
+        hasFrontmatter = true;
+        break;
+      }
+      if (current.next === cursor) {
+        break;
+      }
+      cursor = current.next;
+    }
+  }
+
+  const parsed = hasFrontmatter && frontmatterText.trim().length > 0 ? codec.parse(frontmatterText) : {};
+  const frontmatter: Record<string, unknown> =
+    parsed !== null && typeof parsed === "object" && !Array.isArray(parsed)
+      ? (parsed as Record<string, unknown>)
+      : {};
+  fn(frontmatter);
+
+  const yamlText = codec.stringify(frontmatter).replace(/\r?\n$/, "").replace(/\r?\n/g, eol);
+  const fence = `---${eol}`;
+  const block = yamlText.length > 0 ? `${fence}${yamlText}${eol}---${eol}` : `${fence}---${eol}`;
+  const nextContent = hasFrontmatter ? `${block}${body}` : `${block}${content}`;
+  return hasBom ? `${UTF8_BOM}${nextContent}` : nextContent;
+}
+
+export interface SafeFrontMatterVault {
+  read?(file: FileRefLike): Promise<string>;
+  process(file: FileRefLike, fn: (data: string) => string, options?: unknown): Promise<string>;
+  adapter?: { read?(path: string): Promise<string> };
+}
+
+export interface SafeFrontMatterFileManager {
+  processFrontMatter(
+    file: FileRefLike,
+    fn: (frontmatter: Record<string, unknown>) => void,
+    options?: unknown,
+  ): Promise<void>;
+}
+
+/**
+ * 读取原始文本用于判断 BOM：Obsidian 1.15.1 的 `Vault.read` 会剥 BOM，adapter.read 不会。
+ * 两者都失败时返回 null（调用方按非 BOM 的平台路径处理，保持向后兼容）。
+ */
+async function readForBom(
+  vault: { read?(file: FileRefLike): Promise<string>; adapter?: { read?(path: string): Promise<string> } },
+  file: FileRefLike,
+): Promise<string | null> {
+  if (vault.adapter !== undefined && typeof vault.adapter.read === "function") {
+    try {
+      return await vault.adapter.read(file.path);
+    } catch {
+      // 继续退回 vault.read
+    }
+  }
+  if (typeof vault.read === "function") {
+    try {
+      return await vault.read(file);
+    } catch {
+      return null;
+    }
+  }
+  return null;
+}
+
+/**
+ * 平台 `processFrontMatter` 在 Obsidian 1.15.1 对首字节 BOM 的 Markdown 会生成双 frontmatter。
+ * 检测到 BOM 时改为一次 `Vault.process` 原子改写，并保留 BOM；其余文件保持原平台路径。
+ */
+export async function processFrontMatterSafely(
+  host: { vault: SafeFrontMatterVault; fileManager: SafeFrontMatterFileManager },
+  file: FileRefLike,
+  fn: (frontmatter: Record<string, unknown>) => void,
+  yamlCodec: FrontmatterYamlCodec = DEFAULT_YAML_CODEC,
+): Promise<void> {
+  const raw = await readForBom(host.vault, file);
+  if (raw !== null && raw.charCodeAt(0) === 0xfeff) {
+    await host.vault.process(file, (data) => applyFrontmatterPatchToText(data, fn, yamlCodec));
+    return;
+  }
+  await host.fileManager.processFrontMatter(file, fn);
 }
 
 /**
@@ -178,7 +317,7 @@ export async function writeFrontMatter(
   }
   const before = readFrontmatter(host, path);
   try {
-    await host.fileManager.processFrontMatter(fileRef(host, path), (frontmatter) => {
+    const applyPatch = (frontmatter: Record<string, unknown>): void => {
       for (const [key, value] of Object.entries(patch)) {
         if (value === undefined) {
           delete frontmatter[key];
@@ -186,8 +325,29 @@ export async function writeFrontMatter(
           frontmatter[key] = value;
         }
       }
-    });
-    const after = readFrontmatter(host, path);
+    };
+    const ref = fileRef(host, path);
+    const raw = await readForBom(host.vault, ref);
+    let bomAfter: Record<string, unknown> | null = null;
+    if (raw !== null && raw.charCodeAt(0) === 0xfeff) {
+      await host.vault.process(ref, (data) =>
+        applyFrontmatterPatchToText(
+          data,
+          (frontmatter) => {
+            applyPatch(frontmatter);
+            try {
+              bomAfter = cloneFrontmatter(frontmatter);
+            } catch {
+              bomAfter = null;
+            }
+          },
+          options.yamlCodec ?? DEFAULT_YAML_CODEC,
+        ),
+      );
+    } else {
+      await host.fileManager.processFrontMatter(ref, applyPatch);
+    }
+    const after = bomAfter ?? readFrontmatter(host, path);
     calls.push({ mutationId, path, kind: "frontmatter", ok: true, at });
     return { ok: true, mutationId, bytes: byteLength(JSON.stringify({ before, after })), written: 1, before, after };
   } catch (error) {

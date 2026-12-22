@@ -27,6 +27,7 @@ import {
 } from "./merge";
 import type { OuraDirectDecision } from "./oauth";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 
 /** 命令面板里显示为「Sunlight: 导入 Oura 导出」。 */
 export const OURA_IMPORT_COMMAND_ID = "import-oura";
@@ -226,6 +227,7 @@ class OuraImportModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.life-os.33e9c1a9"));
+    applyModalA11y(this);
     this.contentEl.createEl("p", {
       text: t("features.life-os.d3fa07cd"),
       cls: "sl-oura-import-desc",
@@ -237,6 +239,7 @@ class OuraImportModal extends Modal {
         type: "file",
         accept: ".json,.csv,application/json,text/csv",
         "data-role": "oura-file",
+        "aria-label": t("features.life-os.33e9c1a9"),
       },
       cls: "sl-oura-file-input",
     });

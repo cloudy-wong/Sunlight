@@ -7,6 +7,7 @@
 import { Modal, Notice, type App } from "obsidian";
 import { newProject, type NewProjectResult } from "./project-template";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 
 export const NEW_PROJECT_COMMAND_ID = "new-project";
 
@@ -52,8 +53,10 @@ class NewProjectModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.projects.32b98c60"));
+    applyModalA11y(this);
     const input = this.contentEl.createEl("input", { type: "text" });
     input.setAttr("placeholder", t("features.projects.fc628a90"));
+    input.setAttr("aria-label", t("features.projects.fc628a90"));
     input.addEventListener("input", () => {
       this.value = input.value;
     });

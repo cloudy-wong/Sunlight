@@ -20,6 +20,7 @@ import { formatRating, issueBadges, mediaKindGroup } from "./schema";
 import type { LibraryRow } from "./sort-filter";
 import { matchesFilterState, type FilterState } from "./filter-sheet";
 import { t } from "../../core/i18n/index";
+import { attachLibraryRowOpen, createLibraryRatingControls } from "./row-actions";
 
 export const MOBILE_ROW_HEIGHT = 56;
 /** P1d：10k 全量 DOM 的修复 —— 超过该行数只挂窗口（±10 行缓冲 + 上下 spacer）。 */
@@ -249,6 +250,8 @@ export interface MobileListState {
   readonly networkEnabled?: boolean;
   readonly coverStore?: CoverStore | null;
   readonly onRate?: (path: string, next: number) => void;
+  /** T32/I-013：整行点击/键盘打开笔记（窄屏列表同样可打开）。 */
+  readonly onOpen?: (path: string) => void;
   /** P1d：移动端虚拟窗口输入（视口高 / 滚动位置）；缺省按 600px 视口全量判定。 */
   readonly viewportH?: number;
   readonly scrollTop?: number;
@@ -394,28 +397,27 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     const meta = main.createDiv({ cls: "sl-library-meta" });
     meta.setText(`rating ${model.ratingLabel} · ${model.status} · ${model.kindLabel}`);
 
-    const star = rowEl.createEl("button", { cls: "sl-library-star touch-target" });
-    star.setAttribute("data-action", "rate");
-    star.setAttribute("data-path", model.path);
-    star.setAttribute("data-value", String(model.nextRatingValue));
-    star.setAttribute("data-rating", String(model.rating));
-    star.setAttribute("aria-label", t("features.library.5d08222d", { v0: model.ratingLabel, v1: model.nextRatingValue }));
-    star.setText(`★ ${model.ratingLabel}`);
-    star.style.flex = `0 0 ${TOUCH_TARGET_SIZE}px`;
-    star.style.width = `${TOUCH_TARGET_SIZE}px`;
-    star.style.height = `${TOUCH_TARGET_SIZE}px`;
-    star.style.minWidth = `${TOUCH_TARGET_SIZE}px`;
-    star.style.minHeight = `${TOUCH_TARGET_SIZE}px`;
-    star.style.padding = "0";
-    star.style.boxSizing = "border-box";
-    star.addEventListener("click", () => {
-      state.onRate?.(model.path, model.nextRatingValue);
+    // T32/I-013：窄屏行也可点击/Tab+Enter 打开；评分用共享的提升/降低按钮（≥44px）。
+    attachLibraryRowOpen(rowEl, {
+      path: model.path,
+      title: model.title,
+      onOpen: state.onOpen ?? (() => undefined),
     });
-    // P1d：右键/长按等价操作 = −2（不再只能 +2）。
-    star.addEventListener("contextmenu", (event: Event) => {
-      event.preventDefault();
-      state.onRate?.(model.path, previousRating(model.rating));
+    const controls = createLibraryRatingControls(rowEl, {
+      path: model.path,
+      title: model.title,
+      rating: model.rating,
+      ratingLabel: model.ratingLabel,
+      nextRatingValue: model.nextRatingValue,
+      previousRatingValue: previousRating(model.rating),
+      onRate: state.onRate,
     });
+    controls.increase.style.flex = `0 0 ${TOUCH_TARGET_SIZE}px`;
+    controls.increase.style.width = `${TOUCH_TARGET_SIZE}px`;
+    controls.increase.style.height = `${TOUCH_TARGET_SIZE}px`;
+    controls.decrease.style.width = `${TOUCH_TARGET_SIZE}px`;
+    controls.decrease.style.height = `${TOUCH_TARGET_SIZE}px`;
+    controls.decrease.style.flex = `0 0 ${TOUCH_TARGET_SIZE}px`;
     rateButtons += 1;
   }
 

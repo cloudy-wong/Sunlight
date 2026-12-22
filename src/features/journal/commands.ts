@@ -11,7 +11,9 @@
  */
 import { Modal, Notice, Platform, normalizePath, type App, type TFile } from "obsidian";
 import type { SunlightSettings } from "../../core/settings/schema";
+import { applyModalA11y } from "../../core/a11y/dialog";
 import { setStatusBarMessage } from "../../core/view-kit/status-bar";
+import { processFrontMatterSafely } from "../../core/mutation/process";
 import {
   DAILY_TEMPLATE_PATH,
   JOURNAL_COMMAND_IDS,
@@ -57,6 +59,7 @@ export class JournalFieldsModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.journal.3ff00913"));
+    applyModalA11y(this);
     this.contentEl.addClass("sunlight-journal-fields");
     renderJournalRows(this.contentEl, this.rows);
   }
@@ -112,7 +115,11 @@ export function createObsidianJournalHost(
       if (file === null) {
         throw new Error(`ENOENT: ${path}`);
       }
-      await app.fileManager.processFrontMatter(file, fn);
+      await processFrontMatterSafely(
+        { vault: app.vault, fileManager: app.fileManager },
+        file,
+        fn,
+      );
     },
     async open(path: string): Promise<void> {
       const file = fileAt(app, path);

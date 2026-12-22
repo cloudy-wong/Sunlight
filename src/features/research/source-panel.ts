@@ -10,9 +10,9 @@
  *
  * 门控：只在 `flags.research=true` 时由 registry 注册视图与命令（C-03 §4.4）。
  */
-import { ItemView, MarkdownView, type App, type WorkspaceLeaf } from "obsidian";
+import { ItemView, MarkdownView, Notice, type App, type WorkspaceLeaf } from "obsidian";
 import { t } from "../../core/i18n/index";
-import { attachCitationDrag, type EditorLike } from "./cite-drag";
+import { attachCitationDrag, insertCitation, type EditorLike } from "./cite-drag";
 import { parseSourceNote, type SourceNote } from "./source-schema";
 import { mountViewHeader } from "../../ui/view-header";
 
@@ -110,21 +110,97 @@ export class SourcesView extends ItemView {
       const item = root.createDiv({ cls: "sl-source-item" });
       item.setAttribute("data-cite-source", row.note.citekey);
       item.setAttribute("draggable", "true");
-      item.title = `${row.path} · @${row.note.citekey}`;
+      // T32/I-011：键盘可达。Enter/Space 打开来源笔记；插入引用同时提供按钮（触控 44px）。
+      item.tabIndex = 0;
+      item.setAttribute("role", "button");
+      const displayTitle =
+        row.note.title !== undefined && row.note.title.length > 0 ? row.note.title : row.note.citekey;
+      item.setAttribute("aria-label", `${displayTitle}，@${row.note.citekey}`);
+      item.title = `${row.path} · @${row.note.citekey} · Enter 打开`;
       // R2-V：视觉一律在 styles.css（卡片面/线/字级），此处只给语义类名，不再写内联样式。
       item.createDiv({
         cls: "sl-source-title",
-        text: row.note.title !== undefined && row.note.title.length > 0 ? row.note.title : row.note.citekey,
+        text: displayTitle,
       });
       item.createDiv({
         cls: "sl-source-meta",
         text: `@${row.note.citekey} · ${row.note.authors.join(", ")} · ${row.note.year}`,
       });
+      const insertButton = item.createEl("button", {
+        cls: "sl-source-insert",
+        text: t("features.research.source.insert"),
+      });
+      insertButton.setAttribute("type", "button");
+      insertButton.setAttribute("aria-label", t("features.research.source.insert-aria", { v0: row.note.citekey }));
+      insertButton.addEventListener("click", (event) => {
+        event.preventDefault();
+        event.stopPropagation();
+        void this.insertFromButton(row.note.citekey);
+      });
+      insertButton.addEventListener("keydown", (event) => event.stopPropagation());
       item.addEventListener("click", () => {
         void this.app.workspace.openLinkText(row.path, "", false);
       });
+      item.addEventListener("keydown", (event) => {
+        if (event.target !== item) {
+          return;
+        }
+        if (event.key === "Enter" || event.key === " ") {
+          event.preventDefault();
+          event.stopPropagation();
+          void this.app.workspace.openLinkText(row.path, "", false);
+        }
+      });
     }
     this.bindDrag();
+  }
+
+  /** 键盘/触控插入入口：用最近 Markdown 编辑器的光标行插入 `@citekey`，随后重建参考文献。 */
+  private async insertFromButton(citekey: string): Promise<void> {
+    const editor = this.dropEditor;
+    if (editor === null) {
+      new Notice(t("features.research.ad2664f1"));
+      return;
+    }
+    const line = editor.getCursor?.().line ?? 0;
+    const result = insertCitation(editor, citekey, line);
+    if (!result.ok) {
+      new Notice(
+        result.reason === "duplicate"
+          ? t("features.research.source.duplicate", { v0: citekey })
+          : t("features.research.source.insert-failed"),
+      );
+      return;
+    }
+    new Notice(t("features.research.source.inserted", { v0: citekey }));
+    await this.afterInsert(citekey);
+  }
+
+  /** 插入成功后激活目标笔记、等待落盘、重建参考文献块；拖拽与按钮共用。 */
+  private async afterInsert(citekey: string): Promise<void> {
+    const leaf = this.dropLeaf;
+    const path =
+      (leaf?.view as unknown as { file?: { path?: string } } | undefined)?.file?.path ??
+      this.app.workspace.getActiveFile()?.path ??
+      null;
+    if (leaf !== null) {
+      this.app.workspace.setActiveLeaf(leaf, { focus: true });
+    }
+    const adapter = this.app.vault.adapter as unknown as { read(path: string): Promise<string> };
+    for (let attempt = 0; attempt < 25 && path !== null; attempt += 1) {
+      await new Promise((resolve) => window.setTimeout(resolve, 100));
+      try {
+        if ((await adapter.read(path)).includes(`@${citekey}`)) {
+          break;
+        }
+      } catch {
+        // 文件尚未落盘：继续轮询。
+      }
+    }
+    const commands = (
+      this.app as unknown as { commands: { executeCommandById(id: string): boolean } }
+    ).commands;
+    commands.executeCommandById(`sunlight:update-reference-block`);
   }
 
   /** 记住最近一个 Markdown 视图的落点与 editor；活动 leaf 是面板时不清空。 */
@@ -172,31 +248,7 @@ export class SourcesView extends ItemView {
         isActive: () => this.dropEditor !== null,
         isMarkdown: () => this.dropEditor !== null,
         afterInsert: async ({ citekey }) => {
-          // 拖入成功后把该笔记设为活动 leaf；等编辑器内容落盘（含 @citekey）后再重建参考文献。
-          // 直接立即执行命令会读到旧磁盘内容（无引用）而 no-op。
-          const leaf = this.dropLeaf;
-          const path =
-            (leaf?.view as unknown as { file?: { path?: string } } | undefined)?.file?.path ??
-            this.app.workspace.getActiveFile()?.path ??
-            null;
-          if (leaf !== null) {
-            this.app.workspace.setActiveLeaf(leaf, { focus: true });
-          }
-          const adapter = this.app.vault.adapter as unknown as { read(path: string): Promise<string> };
-          for (let attempt = 0; attempt < 25 && path !== null; attempt += 1) {
-            await new Promise((resolve) => window.setTimeout(resolve, 100));
-            try {
-              if ((await adapter.read(path)).includes(`@${citekey}`)) {
-                break;
-              }
-            } catch {
-              // 文件尚未落盘：继续轮询。
-            }
-          }
-          const commands = (
-            this.app as unknown as { commands: { executeCommandById(id: string): boolean } }
-          ).commands;
-          commands.executeCommandById(`sunlight:update-reference-block`);
+          await this.afterInsert(citekey);
         },
       },
     });

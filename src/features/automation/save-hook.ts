@@ -25,8 +25,15 @@ import {
   type FormatResult,
 } from "./format-rules";
 import { WriteGuard } from "./write-guard";
+import { processFrontMatterSafely } from "../../core/mutation/process";
 
 export const SAVE_HOOK_SOURCE = "feature.automation.save-hook";
+const UTF8_BOM = "\uFEFF";
+
+/** 平台 `cachedRead` 会剥 BOM，但 `vault.process` 回调拿到的是原始文本（含 BOM）。 */
+function stripBom(text: string): string {
+  return text.charCodeAt(0) === 0xfeff ? text.slice(1) : text;
+}
 
 /** 保存钩子只声明本卡用到的平台面；单测用 mock 实现同一形状。 */
 export interface SaveFileLike {
@@ -35,6 +42,8 @@ export interface SaveFileLike {
 
 export interface SaveVaultLike {
   cachedRead(file: SaveFileLike): Promise<string>;
+  read?(file: SaveFileLike): Promise<string>;
+  adapter?: { read?(path: string): Promise<string> };
   process(file: SaveFileLike, fn: (data: string) => string): Promise<string>;
 }
 
@@ -242,7 +251,7 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
     // 1) 读当前正文。读不到（文件已删/只读）→ 记一次错误，不让保存流程崩。
     let before: string;
     try {
-      before = await deps.vault.cachedRead(file);
+      before = stripBom(await deps.vault.cachedRead(file));
     } catch (error) {
       stats.errors += 1;
       record("AU02");
@@ -289,15 +298,17 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
       mutationId = guard.beginWrite(path);
       try {
         after = await deps.vault.process(file, (data) => {
-          if (data === before) {
-            return formatted.text;
+          const bom = data.charCodeAt(0) === 0xfeff ? UTF8_BOM : "";
+          const current = stripBom(data);
+          if (current === before) {
+            return `${bom}${formatted.text}`;
           }
           // 读与写之间文件又被改过：以最新内容为准再格式化一次（仍 O(L)）。
-          const latest = formatNote(data);
+          const latest = formatNote(current);
           formatted = latest;
-          return latest.text;
+          return `${bom}${latest.text}`;
         });
-        wrote = after !== before;
+        wrote = stripBom(after) !== before;
       } catch (error) {
         guard.abortWrite(path, mutationId);
         const code = classifyWriteError(error);
@@ -358,9 +369,13 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
         } else {
           const id = guard.beginWrite(path, nowMs);
           try {
-            await deps.fileManager.processFrontMatter(file, (frontmatter) => {
-              frontmatter[LAST_UPDATED_KEY] = clock.iso(nowMs);
-            });
+            await processFrontMatterSafely(
+              { vault: deps.vault, fileManager: deps.fileManager },
+              file,
+              (frontmatter) => {
+                frontmatter[LAST_UPDATED_KEY] = clock.iso(nowMs);
+              },
+            );
             lastUpdatedWritten = true;
             stats.lastUpdated += 1;
             lastUpdatedAt.set(path, nowMs);
@@ -387,7 +402,7 @@ export function createSaveHook(deps: SaveHookDeps): SaveHook {
       }
     }
 
-    remember(path, wrote ? after : before);
+    remember(path, wrote ? stripBom(after) : before);
     stats.processed += 1;
     log({
       name: "sunlight:format",

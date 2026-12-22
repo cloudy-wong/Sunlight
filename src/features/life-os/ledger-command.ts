@@ -11,6 +11,7 @@ import { Modal, Notice, type App } from "obsidian";
 import type { SunlightSettings } from "../../core/settings/schema";
 import { localDate } from "../../core/time/dates";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 import { classifyLedger } from "./classify";
 import {
   LEDGER_FOLDER,
@@ -61,6 +62,7 @@ class NewLedgerEntryModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.life-os.2a15bfa0"));
+    applyModalA11y(this);
     const ledger = this.settings.ledger;
 
     const dateWrap = addField(this.contentEl, t("features.life-os.b6fed9af"), "date");

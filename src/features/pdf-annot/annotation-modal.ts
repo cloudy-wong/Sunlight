@@ -8,6 +8,7 @@
  */
 import { Modal, Notice, type App } from "obsidian";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 import {
   createAnnotation,
   type AnnotationCreateHost,
@@ -78,6 +79,7 @@ export class PdfAnnotationModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(PDF_ANNOTATION_MODAL_TITLE);
+    applyModalA11y(this);
     this.contentEl.empty();
     this.contentEl.addClass("sl-pdf-annotation-modal");
     this.colorButtons.clear();

@@ -4,6 +4,7 @@
  */
 import { Modal, type App } from "obsidian";
 import { t } from "../../core/i18n/index";
+import { applyModalA11y } from "../../core/a11y/dialog";
 import type { ApplyResult } from "./batch-notes";
 import { previewText } from "./batch-command";
 
@@ -20,6 +21,7 @@ export class BatchNotesConfirmModal extends Modal {
 
   override onOpen(): void {
     this.titleEl.setText(t("features.pdf-annot.229862f5"));
+    applyModalA11y(this);
     this.contentEl.createEl("p", { text: previewText(this.preview) });
     const row = this.contentEl.createDiv({ cls: "modal-button-container" });
     row.createEl("button", { cls: "mod-cta", text: t("features.pdf-annot.28febba2") }).addEventListener("click", () => {

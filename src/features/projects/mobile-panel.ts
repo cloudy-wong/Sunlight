@@ -155,7 +155,7 @@ export function buildPanelDom(state: PanelState, doc: Document): HTMLElement {
     section.appendChild(head);
     const rows = model.rows.filter((row) => row.group === group.key);
     for (const row of rows) {
-      section.appendChild(buildRow(row, doc, state.onStatusChange));
+      section.appendChild(buildRow(row, doc, state.onStatusChange, state.statusOptions));
     }
     groups.appendChild(section);
   }
@@ -170,7 +170,7 @@ export function buildPanelDom(state: PanelState, doc: Document): HTMLElement {
     head.textContent = `INVALID · ${invalidRows.length}`;
     section.appendChild(head);
     for (const row of invalidRows) {
-      section.appendChild(buildRow(row, doc, state.onStatusChange));
+      section.appendChild(buildRow(row, doc, state.onStatusChange, state.statusOptions));
     }
     groups.appendChild(section);
   }
@@ -182,6 +182,7 @@ function buildRow(
   row: ProjectPanelRow,
   doc: Document,
   onStatusChange: PanelState["onStatusChange"],
+  statusOptions?: PanelState["statusOptions"],
 ): HTMLElement {
   const el = doc.createElement("div");
   el.className = "project-panel-row";
@@ -214,15 +215,23 @@ function buildRow(
   const select = doc.createElement("select");
   select.className = "touch-target project-panel-status-select";
   select.dataset["path"] = row.path;
+  select.setAttribute("aria-label", t("features.projects.row-status-aria", { v0: shortTitle(row.path) }));
   select.style.minWidth = `${TOUCH_TARGET_SIZE}px`;
   select.style.minHeight = `${TOUCH_TARGET_SIZE}px`;
-  for (const status of TASK_STATUS_VALUES) {
+  const options =
+    statusOptions !== undefined && statusOptions.length > 0
+      ? [...statusOptions]
+      : TASK_STATUS_VALUES.map((status) => ({ value: status, label: status }));
+  if (row.status !== "" && !options.some((item) => item.value === row.status)) {
+    options.push({ value: row.status, label: row.status });
+  }
+  for (const entry of options) {
     const option = doc.createElement("option");
-    option.value = status;
-    option.textContent = status;
+    option.value = entry.value;
+    option.textContent = entry.label;
     select.appendChild(option);
   }
-  select.value = isTaskStatus(row.status) ? row.status : "todo";
+  select.value = isTaskStatus(row.status) ? row.status : row.status !== "" ? row.status : (options[0]?.value ?? "");
   select.addEventListener("change", () => {
     onStatusChange?.(row.path, select.value);
   });

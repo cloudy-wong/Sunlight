@@ -16,6 +16,7 @@ import {
   validateTaskFrontmatter,
   type TaskStatus,
   type TaskValidationError,
+  type TaskValidationOptions,
 } from "./schema";
 
 /** C-01 §5.1：v1 键名 → v2 键名（只在迁移层出现，不自造第三套键名）。 */
@@ -148,12 +149,12 @@ export function migrateV1ToV2(frontmatter: unknown): TaskMigrationResult {
  * 写盘计划：迁移 + 校验。只有 `ok:true` 才允许调用方写盘（C-01 §5.3 / §6，卡面「校验与写盘分离」）。
  * 未来版本 → `{ok:false, reason:"future-version"}`，磁盘零改动。
  */
-export function planTaskWrite(frontmatter: unknown): TaskWritePlan {
+export function planTaskWrite(frontmatter: unknown, options: TaskValidationOptions = {}): TaskWritePlan {
   const migration = migrateV1ToV2(frontmatter);
   if (!migration.ok) {
     return migration;
   }
-  const validation = validateTaskFrontmatter(migration.frontmatter);
+  const validation = validateTaskFrontmatter(migration.frontmatter, options);
   if (!validation.ok) {
     return { ok: false, reason: "invalid-frontmatter", errors: validation.errors };
   }

@@ -10,6 +10,7 @@
  * 纯函数、不 import obsidian：Node 单测与 Obsidian 渲染进程注入跑同一份代码。
  * 错误码空间取自卡面接口契约：bad-date / unknown-enum / wrong-type / future-version / missing-schemaVersion。
  */
+import type { EnumCatalog } from "../../core/enums";
 
 /** 当前 schema 版本（C-01 §1.2：`schemaVersion` 当前为 2）。 */
 export const TASK_SCHEMA_VERSION = 2 as const;
@@ -56,6 +57,14 @@ export interface TaskValidationError {
 
 export type TaskValidationResult = { ok: true } | { ok: false; errors: TaskValidationError[] };
 
+/**
+ * T11：可选注入枚举目录。不传时行为与旧硬编码完全一致（旧校验不被强制改写）；
+ * 传入后 status / priority 接受目录中对应枚举（缺失该枚举时回退默认种子）。
+ */
+export interface TaskValidationOptions {
+  readonly enumCatalog?: EnumCatalog;
+}
+
 /** 严格 `YYYY-MM-DD`：只认 4 位年 + 2 位月 + 2 位日，且必须是真实存在的日期（0001-01-01…9999-12-31）。 */
 const STRICT_DATE_RE = /^(\d{4})-(\d{2})-(\d{2})$/;
 
@@ -100,11 +109,27 @@ export function isTaskPriority(value: unknown): value is TaskPriority {
   return typeof value === "string" && (TASK_PRIORITY_VALUES as readonly string[]).includes(value);
 }
 
+function isTaskEnumConfigured(
+  enumCatalog: EnumCatalog | undefined,
+  id: "status" | "priority",
+  fallback: readonly string[],
+  value: string,
+): boolean {
+  const definition = enumCatalog?.get(id) ?? enumCatalog?.byField(id);
+  if (definition === undefined) {
+    return fallback.includes(value);
+  }
+  return definition.values.some((item) => item.value === value);
+}
+
 /**
  * 校验 task frontmatter（v2）。返回全部错误，不在第一个错误处短路，方便一次修完。
  * 不修改入参、不补默认值：`priority: P9` 不会变成 `P2`，`due: 2026-13-45` 保持原文。
  */
-export function validateTaskFrontmatter(frontmatter: Record<string, unknown>): TaskValidationResult {
+export function validateTaskFrontmatter(
+  frontmatter: Record<string, unknown>,
+  options: TaskValidationOptions = {},
+): TaskValidationResult {
   const errors: TaskValidationError[] = [];
   const fail = (field: string, reason: TaskValidationReason): void => {
     errors.push({ field, reason });
@@ -134,14 +159,14 @@ export function validateTaskFrontmatter(frontmatter: Record<string, unknown>): T
   const status = frontmatter.status;
   if (typeof status !== "string") {
     fail("status", "wrong-type");
-  } else if (!isTaskStatus(status)) {
+  } else if (!isTaskEnumConfigured(options.enumCatalog, "status", TASK_STATUS_VALUES, status)) {
     fail("status", "unknown-enum");
   }
 
   const priority = frontmatter.priority;
   if (typeof priority !== "string") {
     fail("priority", "wrong-type");
-  } else if (!isTaskPriority(priority)) {
+  } else if (!isTaskEnumConfigured(options.enumCatalog, "priority", TASK_PRIORITY_VALUES, priority)) {
     fail("priority", "unknown-enum");
   }
 

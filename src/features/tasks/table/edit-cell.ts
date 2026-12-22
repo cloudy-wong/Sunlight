@@ -14,6 +14,9 @@ import { toIsoTimestamp, type EventBus } from "../../../core/event-bus/bus";
 import { nextMutationId } from "../../../core/mutation/mutation-id";
 import { writeFrontMatter, type MutationHost } from "../../../core/mutation/process";
 import type { UndoStack } from "../../../core/view-kit/undo-stack";
+import type { EnumCatalog } from "../../../core/enums";
+import type { CustomFieldPreference } from "../../../core/prefs/schema";
+import { validateCustomFieldValue } from "../custom-fields";
 
 /** C-01 §2 · task.status 五个合法值（顺序即 UI 下拉顺序）。 */
 export const TASK_STATUS_VALUES = ["todo", "doing", "blocked", "done", "cancelled"] as const;
@@ -46,7 +49,10 @@ export type CellEditCode =
   | "EDIT-PRIORITY-ENUM"
   | "EDIT-FIELD-UNSUPPORTED"
   | "EDIT-WRITE-FAILED"
-  | "EDIT-READ-ONLY";
+  | "EDIT-READ-ONLY"
+  | "EDIT-CUSTOM-NUMBER"
+  | "EDIT-CUSTOM-DATE"
+  | "EDIT-CUSTOM-LIST";
 
 /** 编辑宿主：真实 Obsidian 传 `this.app`，单测传磁盘宿主（结构相同）。 */
 export interface CellEditHost extends MutationHost {
@@ -55,6 +61,10 @@ export interface CellEditHost extends MutationHost {
   now?: () => number;
   /** 信封 `source`，默认 `feature.task-table`（C-04 §1 的 `<feature>.<part>`）。 */
   source?: string;
+  /** T11 可选枚举目录；不传时沿用固定 status/priority 值域。 */
+  enumCatalog?: EnumCatalog;
+  /** T34 自定义字段定义；只读单元格编辑只认这里声明的 key。 */
+  customFields?: readonly CustomFieldPreference[];
 }
 
 export type CellEditValueResult =
@@ -104,8 +114,21 @@ export function isValidIsoDate(value: string): boolean {
   );
 }
 
-/** 单元格值校验：只放行 C-01 的合法值域，其余回错误码。 */
-export function validateCellValue(field: string, value: unknown): CellEditValueResult {
+function allowedEnumValues(
+  enumCatalog: EnumCatalog | undefined,
+  id: "status" | "priority",
+  fallback: readonly string[],
+): readonly string[] {
+  const definition = enumCatalog?.get(id) ?? enumCatalog?.byField(id);
+  return definition === undefined ? fallback : definition.values.map((item) => item.value);
+}
+
+/** 单元格值校验：不传枚举目录时只放行 C-01 的固定值域；传入时用目录中的值域。 */
+export function validateCellValue(
+  field: string,
+  value: unknown,
+  enumCatalog?: EnumCatalog,
+): CellEditValueResult {
   const text = typeof value === "string" ? value.trim() : value;
   if (field === "due") {
     if (typeof text !== "string" || !isValidIsoDate(text)) {
@@ -114,21 +137,23 @@ export function validateCellValue(field: string, value: unknown): CellEditValueR
     return { ok: true, value: text };
   }
   if (field === "status") {
-    if (typeof text !== "string" || !(TASK_STATUS_VALUES as readonly string[]).includes(text)) {
+    const allowed = allowedEnumValues(enumCatalog, "status", TASK_STATUS_VALUES);
+    if (typeof text !== "string" || !allowed.includes(text)) {
       return {
         ok: false,
         code: "EDIT-STATUS-ENUM",
-        message: `status 只认 ${TASK_STATUS_VALUES.join("/")}：${String(value)}`,
+        message: `status 只认 ${allowed.join("/")}：${String(value)}`,
       };
     }
     return { ok: true, value: text };
   }
   if (field === "priority") {
-    if (typeof text !== "string" || !(TASK_PRIORITY_VALUES as readonly string[]).includes(text)) {
+    const allowed = allowedEnumValues(enumCatalog, "priority", TASK_PRIORITY_VALUES);
+    if (typeof text !== "string" || !allowed.includes(text)) {
       return {
         ok: false,
         code: "EDIT-PRIORITY-ENUM",
-        message: `priority 只认 ${TASK_PRIORITY_VALUES.join("/")}：${String(value)}`,
+        message: `priority 只认 ${allowed.join("/")}：${String(value)}`,
       };
     }
     return { ok: true, value: text };
@@ -160,17 +185,54 @@ export async function commitCellEdit(
   field: string,
   value: unknown,
 ): Promise<CellEditResult> {
-  const now = app.now ?? (() => Date.now());
-  const started = now();
-  const checked = validateCellValue(field, value);
+  const checked = validateCellValue(field, value, app.enumCatalog);
   if (!checked.ok) {
     return { ok: false, code: checked.code, field, value, message: checked.message };
   }
+  return performCellWrite(app, path, field, checked.value, checked.value);
+}
+
+/**
+ * T34 · 自定义字段单元格提交：解析文本（空串删除键）后走同一写库/撤销/事件管线。
+ * 只接受宿主 `customFields` 中声明过 key 的定义，避免任意 frontmatter 键被表格写入。
+ */
+export async function commitCustomFieldEdit(
+  app: CellEditHost,
+  path: string,
+  field: string,
+  value: unknown,
+): Promise<CellEditResult> {
+  const definition = (app.customFields ?? []).find((item) => item.key === field);
+  if (definition === undefined) {
+    return {
+      ok: false,
+      code: "EDIT-FIELD-UNSUPPORTED",
+      field,
+      value,
+      message: `未定义的自定义字段：${field}`,
+    };
+  }
+  const parsed = validateCustomFieldValue(definition.type, value);
+  if (!parsed.ok) {
+    return { ok: false, code: parsed.code, field, value, message: parsed.message };
+  }
+  return performCellWrite(app, path, field, parsed.value, parsed.after);
+}
+
+async function performCellWrite(
+  app: CellEditHost,
+  path: string,
+  field: string,
+  value: unknown,
+  after: string,
+): Promise<CellEditResult> {
+  const now = app.now ?? (() => Date.now());
+  const started = now();
   // 快照点必须在写库之前（失败模式②）。
   const beforeSnapshot = readFrontmatter(app, path);
   const before = beforeSnapshot[field];
   const mutationId = nextMutationId();
-  const written = await writeFrontMatter(app, path, { [field]: checked.value }, mutationId, { now });
+  const written = await writeFrontMatter(app, path, { [field]: value }, mutationId, { now });
   if (!written.ok) {
     return {
       ok: false,
@@ -184,7 +246,7 @@ export async function commitCellEdit(
     id: mutationId,
     at: now(),
     source: "cell",
-    items: [{ path, before: { [field]: before }, after: { [field]: checked.value } }],
+    items: [{ path, before: { [field]: before }, after: { [field]: value } }],
   });
   let eventId: string | null = null;
   if (app.bus !== undefined) {
@@ -207,7 +269,7 @@ export async function commitCellEdit(
     mutationId,
     field,
     before,
-    after: checked.value,
+    after,
     ms: now() - started,
     eventId,
   };
