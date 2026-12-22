@@ -592,5 +592,6 @@
   "core.settings.recovery.error.NO_RECOVERY": "No preference backup is available to restore",
   "core.settings.recovery.error.INVALID_RECOVERY": "The preference backup is invalid; current preferences are unchanged",
   "core.settings.recovery.error.INVALID_PREFERENCES": "Preference data does not match the current version",
-  "core.settings.recovery.error.PREFERENCE_ACTION": "Preference operation failed"
+  "core.settings.recovery.error.PREFERENCE_ACTION": "Preference operation failed",
+  "core.ribbon.workbench": "Sunlight workbench"
 }

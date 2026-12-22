@@ -107,6 +107,7 @@ export default class SunlightPlugin extends Plugin {
       this.registerView(view.type, view.create);
     }
     this.addCommand({ id: "open-workbench", name: "打开工作台", callback: () => void openWorkbench(this) });
+    this.addRibbonIcon("sun", t("core.ribbon.workbench"), () => void openWorkbench(this));
     if (plan.basesQuery) {
       registerSunlightBasesView(this);
       attachBaseMigration(this); attachQueryBlocks(this);

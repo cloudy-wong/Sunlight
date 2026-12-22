@@ -592,5 +592,6 @@
   "core.settings.recovery.error.NO_RECOVERY": "没有可恢复的偏好备份",
   "core.settings.recovery.error.INVALID_RECOVERY": "偏好恢复备份无效，当前偏好未改动",
   "core.settings.recovery.error.INVALID_PREFERENCES": "偏好数据不符合当前版本",
-  "core.settings.recovery.error.PREFERENCE_ACTION": "偏好操作失败"
+  "core.settings.recovery.error.PREFERENCE_ACTION": "偏好操作失败",
+  "core.ribbon.workbench": "Sunlight 工作台"
 }
