@@ -6478,9 +6478,10 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   font-weight: var(--lilac-weight-bold);
 }
 .sl-board-card {
-  border-radius: var(--lilac-radius-md);
+  border-radius: var(--lilac-radius-sm);
   box-shadow: var(--lilac-shadow-sm);
-  padding: 12px 14px;
+  gap: 1px;
+  padding: 2px 10px;
 }
 .sl-board-card:hover {
   border-color: var(--lilac-color-primary);
@@ -6579,10 +6580,11 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 }
 .sl-margin-note {
   background: var(--lilac-card-bg);
-  border: var(--lilac-card-border);
-  border-radius: var(--lilac-radius-md);
+  border: 1px solid var(--lilac-color-border);
+  border-left: 3px solid var(--sl-note-color, #ffff00);
+  border-radius: 10px;
   box-shadow: var(--lilac-shadow-sm);
-  padding: 12px 14px;
+  padding: 2px 8px;
 }
 .sl-margin-note:hover {
   border-color: var(--lilac-color-primary);
@@ -7630,4 +7632,62 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   border-radius: var(--lilac-radius-md);
   color: var(--lilac-color-text);
   font-family: var(--lilac-font-sans);
+}
+
+
+/* --------------------------------------------------------------------------
+ * 16. Real Obsidian layout polish (verified at 1024x800 / narrow panes)
+ * -------------------------------------------------------------------------- */
+.sl-task-table-head .sl-col-title,
+.sl-task-table-row .sl-col-title {
+  flex: 2.2 1 0;
+}
+.sl-gantt-header,
+.sl-gantt-controls,
+.sl-gantt-filter {
+  flex-wrap: wrap;
+}
+.sl-gantt-filter {
+  margin-left: 0;
+  row-gap: 8px;
+}
+@media (min-width: 1024px) and (max-width: 1279px) {
+  .sl-lifeos {
+    display: flex;
+    flex-direction: column;
+    gap: var(--lilac-space-5);
+    margin: 0;
+    max-width: none;
+  }
+  .sl-lifeos-chart-wrap,
+  .sl-lifeos-monthly {
+    grid-column: auto;
+    grid-row: auto;
+  }
+}
+
+
+/* --------------------------------------------------------------------------
+ * 17. Real Obsidian polish round 2 (margin cards, slides nav, task columns)
+ * -------------------------------------------------------------------------- */
+.sl-slides-nav {
+  border-radius: var(--lilac-radius-pill);
+  padding: 0 14px;
+  width: auto;
+}
+.sl-task-table-head .sl-col-title,
+.sl-task-table-row .sl-col-title {
+  flex: 2.4 1 0;
+}
+@media (min-width: 601px) {
+  .sl-task-table-head .sl-col-title,
+  .sl-task-table-row .sl-col-title { min-width: 130px; }
+  .sl-task-table-head .sl-col-status,
+  .sl-task-table-row .sl-col-status { min-width: 86px; }
+  .sl-task-table-head .sl-col-priority,
+  .sl-task-table-row .sl-col-priority { min-width: 68px; }
+  .sl-task-table-head .sl-col-due,
+  .sl-task-table-row .sl-col-due { min-width: 96px; }
+  .sl-task-table-head .sl-col-owner,
+  .sl-task-table-row .sl-col-owner { min-width: 72px; }
 }

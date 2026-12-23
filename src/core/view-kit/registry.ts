@@ -166,7 +166,10 @@ export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
       registrations.push({ type, create: create as unknown as (leaf: WorkspaceLeaf) => ItemView });
     },
     createView: (leaf) => new DocOutlineView(leaf as WorkspaceLeaf),
-    open: () => void openDocOutline(plugin.app),
+    open: () => {
+      const active = plugin.app.workspace.getActiveFile?.();
+      void openDocOutline(plugin.app, active && active.extension === "md" ? active.path : undefined);
+    },
   });
   // P-48 装配：`flags.docs=true` 才注册 `sunlight-slides` 视图 + `sunlight:open-slides` 命令。
   // 与 P-47 的 docs 视图/命令同用 `docsEnabled()`（C-03 §4.4 三处同时移除）；viewType 不在
