@@ -1,7 +1,7 @@
 // Sunlight build script (established during sunlight-maker T00).
 // ESBuild bundle: src/main.ts -> main.js (cjs, browser, obsidian external); src/styles.css -> styles.css.
 import { build } from "esbuild";
-import { copyFileSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -31,8 +31,10 @@ const code = readFileSync(outPath, "utf8");
 if (!code.startsWith(banner)) {
   writeFileSync(outPath, `${banner}\n${code}`);
 }
-copyFileSync(resolve(root, "src/styles.css"), resolve(root, "styles.css"));
+const baseCss = readFileSync(resolve(root, "src/styles.css"), "utf8");
+const lilacCss = readFileSync(resolve(root, "src/ui/lilac/lilac.css"), "utf8");
+writeFileSync(resolve(root, "styles.css"), `${baseCss.trimEnd()}\n\n${lilacCss}`);
 const stats = statSync(outPath);
 const outs = result.metafile ? Object.entries(result.metafile.outputs) : [];
-console.log(`[build] main.js ${stats.size} bytes; styles.css copied from src/styles.css`);
+console.log(`[build] main.js ${stats.size} bytes; styles.css = src/styles.css + src/ui/lilac/lilac.css`);
 for (const [name, info] of outs) console.log(`[build] ${name}: ${info.bytes} bytes`);

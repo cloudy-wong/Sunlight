@@ -10,6 +10,7 @@ export interface DialogCarrier {
 export function applyModalA11y(modal: DialogCarrier, fallbackLabel?: string): void {
   const el = modal.modalEl;
   if (!el) return;
+  el.addClass("sl-lilac-modal");
   el.setAttribute("role", "dialog");
   el.setAttribute("aria-modal", "true");
   const title = modal.titleEl;
