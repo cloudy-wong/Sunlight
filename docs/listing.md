@@ -2,7 +2,7 @@
 
 > Copy for the Obsidian community plugin directory. All text is English-only.
 > Character limits: short description 200, long description 1000, categories 3.
-> Drafted for `0.10.0`; keep in sync with `manifest.json`.
+> Drafted for `0.11.0`; keep in sync with `manifest.json`.
 
 ## Short description
 
@@ -46,7 +46,7 @@ Free.
 
 Mobile (900×1600, 9:16): task list, board column, journal, capture sheet, settings — capture after desktop set is approved.
 
-Current repository assets (0.10 UI, light theme, 1440-wide captures downscaled to 1200):
+Current repository assets (0.11 UI, light theme, 1440-wide captures downscaled to 1200):
 
 - `docs/assets/workbench.png` — 1200×700, workbench with all 14 domains;
 - `docs/assets/tasks-table.png` — 1200×700, task table filtered in place;
@@ -56,7 +56,7 @@ The listing form expects 1200×800 (3:2) — crop or add 1–2 more views (board
 
 ## Notes for reviewers
 
-- **Network**: `privacy.networkEnabled` defaults to `false`; a fresh install makes no requests. The only opt-in paths are Oura (file import by default), user-confirmed web clips, and a host allowlist reserved for future self-hosted proxy support (not configurable in 0.10.0).
+- **Network**: `privacy.networkEnabled` defaults to `false`; a fresh install makes no requests. The only opt-in paths are Oura (file import by default), user-confirmed web clips, and a host allowlist reserved for future self-hosted proxy support (not configurable yet).
 - **Telemetry**: none. No analytics, crash reporting, or usage data.
 - **Vault enumeration**: the workbench builds an in-memory index from vault files so tables, queries, and boards can render. Nothing leaves the vault.
 - **Clipboard**: read only when the user runs a capture command; no background polling.
@@ -71,4 +71,4 @@ The listing form expects 1200×800 (3:2) — crop or add 1–2 more views (board
 - [ ] Release workflow has `id-token: write` + `attestations: write` and `actions/attest-build-provenance@v2`.
 - [ ] Screenshots are 1200×800 (desktop) and 900×1600 (mobile), PNG/JPEG, under 5 MB.
 - [ ] Listing uses the copy above; categories: Tasks, Project management, Research; payment: Free.
-- [ ] Re-run “Check for new releases” after publishing the `0.10.0` release.
+- [ ] Re-run “Check for new releases” after publishing the `0.11.0` release.
