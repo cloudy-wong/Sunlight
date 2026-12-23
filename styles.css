@@ -7638,10 +7638,6 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 /* --------------------------------------------------------------------------
  * 16. Real Obsidian layout polish (verified at 1024x800 / narrow panes)
  * -------------------------------------------------------------------------- */
-.sl-task-table-head .sl-col-title,
-.sl-task-table-row .sl-col-title {
-  flex: 2.2 1 0;
-}
 .sl-gantt-header,
 .sl-gantt-controls,
 .sl-gantt-filter {
@@ -7685,7 +7681,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   .sl-task-table-head .sl-col-status,
   .sl-task-table-row .sl-col-status { min-width: 86px; }
   .sl-task-table-head .sl-col-priority,
-  .sl-task-table-row .sl-col-priority { min-width: 68px; }
+  .sl-task-table-row .sl-col-priority { min-width: 80px; }
   .sl-task-table-head .sl-col-due,
   .sl-task-table-row .sl-col-due { min-width: 96px; }
   .sl-task-table-head .sl-col-owner,
