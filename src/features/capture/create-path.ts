@@ -135,7 +135,7 @@ export async function resolveCreatePath(app: CreatePathApp, note: CreatePathNote
     }
     try {
       await app.vault.create(path, note.text);
-      app.fieldIndex.add(path, note.frontmatter as Record<string, unknown>);
+      app.fieldIndex.add(path, note.frontmatter);
       return { path, deduped: false };
     } catch (error) {
       if (!isAlreadyExists(error)) {

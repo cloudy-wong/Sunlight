@@ -21,8 +21,10 @@ import { t } from "../../core/i18n/index";
 /** 两种模式（卡面原文）。 */
 export type JournalMode = "handoff" | "takeover";
 
-/** PN `data.json` 的库内路径（只读）。 */
-export const PERIODIC_NOTES_DATA_PATH = ".obsidian/plugins/periodic-notes/data.json";
+/** PN `data.json` 的库内路径（只读；`configDir` 来自 `Vault#configDir`）。 */
+export function periodicNotesDataPath(configDir: string): string {
+  return `${configDir}/plugins/periodic-notes/data.json`;
+}
 
 /** PN 配置里本判定用到的三键（其余键忽略，不参与判定、不写回）。 */
 export interface PeriodicNotesDailyConfig {
@@ -68,12 +70,15 @@ function isRecord(value: unknown): value is Record<string, unknown> {
  * 三键逐字读取：`daily.enabled` 只认布尔；`daily.folder` / `daily.format` 只认非空字符串。
  * 任一键缺失/类型不符 → 记 `corrupt`（判 `takeover` + `pn_unreadable`，不改写文件）。
  */
-export function parsePeriodicNotesConfig(raw: string | null): ParsedPeriodicNotes {
+export function parsePeriodicNotesConfig(
+  raw: string | null,
+  dataPath: string = "periodic-notes/data.json",
+): ParsedPeriodicNotes {
   if (raw === null) {
     return {
       status: "missing",
       config: null,
-      detail: `Periodic Notes 配置缺失：${PERIODIC_NOTES_DATA_PATH}`,
+      detail: `Periodic Notes 配置缺失：${dataPath}`,
     };
   }
   let parsed: unknown;

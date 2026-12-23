@@ -10,7 +10,7 @@
  * `attachLibraryView(plugin)` 是 main.ts 唯一入口（与 P-15 的 `attachTaskTable` 同口径）。
  * 新增 viewType 的契约同步（C-02 §1 / D1 §6 / INDEX）由 waiver OPEN-20 记为契约 v1.1 待办。
  */
-import { ItemView, Platform, type App, type TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Platform, TFile, type App, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import {
   DEFAULT_ROW_HEIGHT,
   ScrollFrameCoalescer,
@@ -153,12 +153,7 @@ export class LibraryView extends ItemView {
   override async onOpen(): Promise<void> {
     const openedAt = typeof performance === "object" ? performance.now() : Date.now();
     this.contentEl.empty();
-    this.shellEl = this.contentEl.createDiv({ cls: "sl-library" });
-    this.shellEl.style.display = "flex";
-    this.shellEl.style.flexDirection = "column";
-    this.shellEl.style.height = "100%";
-    this.shellEl.style.overflow = "hidden";
-    this.shellEl.style.position = "relative";
+    this.shellEl = this.contentEl.createDiv({ cls: "sl-library sl-library-shell" });
     mountViewHeader(this.shellEl, t("features.library.fe3416b5"));
     this.summaryEl = this.shellEl.createDiv({ cls: "sl-library-summary" });
     this.toolbarEl = this.shellEl.createDiv({ cls: "sl-library-toolbar" });
@@ -167,23 +162,12 @@ export class LibraryView extends ItemView {
     filterButton.setAttribute("aria-label", t("features.library.35dd92c7"));
     // R2-V5：触控 44 由 `.touch-target` 类给；桌面降到控件高（styles.css 里按断点覆盖）。
     filterButton.addEventListener("click", () => this.toggleFilterSheet());
-    this.chipEl = this.toolbarEl.createDiv({ cls: "sl-filter-chip" });
+    this.chipEl = this.toolbarEl.createDiv({ cls: "sl-filter-chip is-hidden" });
     this.chipEl.setAttribute("data-filter-chip", "1");
-    this.chipEl.style.display = "none";
     this.bodyEl = this.shellEl.createDiv({ cls: "sl-library-body" });
-    this.bodyEl.style.flex = "1 1 auto";
-    this.bodyEl.style.minHeight = "0";
-    this.bodyEl.style.overflowY = "auto";
-    this.bodyEl.style.position = "relative";
-    this.mobileHostEl = this.bodyEl.createDiv({ cls: "sl-library-mobile-host" });
-    this.mobileHostEl.style.display = "none";
+    this.mobileHostEl = this.bodyEl.createDiv({ cls: "sl-library-mobile-host is-hidden" });
     this.canvasEl = this.bodyEl.createDiv({ cls: "sl-library-canvas" });
-    this.canvasEl.style.position = "relative";
     this.layerEl = this.canvasEl.createDiv({ cls: "sl-library-layer" });
-    this.layerEl.style.position = "absolute";
-    this.layerEl.style.top = "0";
-    this.layerEl.style.left = "0";
-    this.layerEl.style.right = "0";
     // scroll 只写 pendingScrollTop，单 rAF 内读一次（与 P-16 表格同口径）。
     // 审计 p1d F1：移动端滚动必须换窗口，不能再走只渲染桌面的 `paint()`。
     this.scroller = new ScrollFrameCoalescer((top) => {
@@ -250,8 +234,8 @@ export class LibraryView extends ItemView {
       }
       notes.push({
         path: file.path,
-        title: (file as TFile).basename,
-        frontmatter: frontmatter as Record<string, unknown>,
+        title: (file).basename,
+        frontmatter: frontmatter,
       });
     }
     this.rows = buildLibraryRows(notes);
@@ -307,9 +291,9 @@ export class LibraryView extends ItemView {
     const scrollTop = resolveMobileScrollTop(scrollTopOverride, () => this.bodyEl?.scrollTop ?? 0);
     const viewportH = this.measureViewport();
     if (this.canvasEl !== null) {
-      this.canvasEl.style.display = "none";
+      this.canvasEl.addClass("is-hidden");
     }
-    this.mobileHostEl.style.display = "";
+    this.mobileHostEl.removeClass("is-hidden");
     this.mobileHostEl.empty();
     this.mobileStats = mountMobileList(this.mobileHostEl, {
       rows: this.visible,
@@ -327,10 +311,10 @@ export class LibraryView extends ItemView {
 
   private renderDesktop(): void {
     if (this.mobileHostEl !== null) {
-      this.mobileHostEl.style.display = "none";
+      this.mobileHostEl.addClass("is-hidden");
     }
     if (this.canvasEl !== null) {
-      this.canvasEl.style.display = "";
+      this.canvasEl.removeClass("is-hidden");
     }
     this.mobileStats = null;
     this.paint(this.scrollTop);
@@ -389,17 +373,16 @@ export class LibraryView extends ItemView {
         el.dataset["path"] = data?.path ?? "";
         const perLine = this.columnsForWidth();
         const column = perLine === 1 ? 0 : row.index % perLine;
-        el.style.position = "absolute";
-        el.style.left = perLine === 1 ? "0" : `${(column * 100) / perLine}%`;
-        el.style.right = "auto";
-        el.style.width = perLine === 1 ? "100%" : `${100 / perLine}%`;
-        el.style.height = `${DEFAULT_ROW_HEIGHT}px`;
-        el.style.top = `${row.top}px`;
+        el.setCssProps({
+          left: perLine === 1 ? "0" : `${(column * 100) / perLine}%`,
+          top: `${row.top}px`,
+          width: perLine === 1 ? "100%" : `${100 / perLine}%`,
+        });
         el.toggleClass("is-multi", perLine > 1);
         el.addClass("is-desktop");
+        el.addClass("sl-library-row-virtual");
         if (data !== undefined && data.flagged) {
           el.addClass("is-flagged");
-          el.style.color = "var(--sl-ink-danger, #b42318)";
         }
         // P1d + T32/I-013：桌面行可点击打开，也可 Tab 聚焦后 Enter/Space 打开。
         if (data !== undefined) {
@@ -433,7 +416,7 @@ export class LibraryView extends ItemView {
           key: row.key,
           el,
           setTop: (top: number) => {
-            el.style.top = `${top}px`;
+            el.setCssProps({ top: `${top}px` });
           },
         };
         return handle;
@@ -442,12 +425,12 @@ export class LibraryView extends ItemView {
       update: (row, handle) => handle.setTop(row.top),
       setOffset: (offsetY) => {
         if (this.layerEl !== null) {
-          this.layerEl.style.transform = `translateY(${offsetY}px)`;
+          this.layerEl.setCssProps({ transform: `translateY(${offsetY}px)` });
         }
       },
       setTotalHeight: (height) => {
         if (this.canvasEl !== null) {
-          this.canvasEl.style.height = `${height}px`;
+          this.canvasEl.setCssProps({ height: `${height}px` });
         }
       },
     };
@@ -461,7 +444,7 @@ export class LibraryView extends ItemView {
     if (this.chipEl !== null) {
       const chip = filterChipLabel(this.filter);
       this.chipEl.setText(chip);
-      this.chipEl.style.display = chip === "" ? "none" : "";
+      this.chipEl.toggleClass("is-hidden", chip === "");
     }
   }
 
@@ -479,8 +462,9 @@ export class LibraryView extends ItemView {
       const mobile = this.mobileStats;
       const covers = mobile?.covers ?? null;
       const bounds = mobileWindowBounds(mobile, this.visible.length);
-      (globalThis as Record<string, unknown>).__SL_LIBRARY_COVERS__ = covers;
-      (globalThis as Record<string, unknown>).__SL_LIBRARY_STATS__ = {
+      const globalScope = window as unknown as Record<string, unknown>;
+      globalScope["__SL_LIBRARY_COVERS__"] = covers;
+      globalScope["__SL_LIBRARY_STATS__"] = {
         ...base,
         domRows: mobile?.rows ?? this.visible.length,
         windowStart: bounds.windowStart,
@@ -495,8 +479,9 @@ export class LibraryView extends ItemView {
       return;
     }
     const stats = this.lastDesktopStats;
-    (globalThis as Record<string, unknown>).__SL_LIBRARY_COVERS__ = null;
-    (globalThis as Record<string, unknown>).__SL_LIBRARY_STATS__ = {
+    const globalScope = window as unknown as Record<string, unknown>;
+    globalScope["__SL_LIBRARY_COVERS__"] = null;
+    globalScope["__SL_LIBRARY_STATS__"] = {
       ...base,
       domRows: stats.domRows,
       windowStart: stats.windowStart,
@@ -537,8 +522,8 @@ export class LibraryView extends ItemView {
   /** P1d：桌面行点击 → 打开对应笔记（不改内容，交给平台打开）。 */
   private openRow(path: string): void {
     const file = this.app.vault.getAbstractFileByPath(path);
-    if (file !== null) {
-      void this.app.workspace.getLeaf(false).openFile(file as TFile);
+    if (file instanceof TFile) {
+      void this.app.workspace.getLeaf(false).openFile(file);
     }
   }
 
@@ -549,7 +534,7 @@ export class LibraryView extends ItemView {
       next,
     );
     if (!result.ok) {
-      (globalThis as Record<string, unknown>).__SL_LIBRARY_LAST_WRITE_ERROR__ = result.reason;
+      (window as unknown as Record<string, unknown>)["__SL_LIBRARY_LAST_WRITE_ERROR__"] = result.reason;
       return;
     }
     this.setRowRating(path, result.rating);
@@ -577,7 +562,7 @@ export class LibraryView extends ItemView {
 
   private coverStore(): CoverStore | null {
     try {
-      return (globalThis as { localStorage?: CoverStore }).localStorage ?? null;
+      return (window as unknown as { localStorage?: CoverStore }).localStorage ?? null;
     } catch {
       return null;
     }
@@ -608,7 +593,7 @@ export class LibraryView extends ItemView {
   }
 
   override getState(): Record<string, unknown> {
-    return { ...this.getViewState() } as unknown as Record<string, unknown>;
+    return { ...this.getViewState() };
   }
 
   override async setState(state: unknown, _result: ViewStateResult): Promise<void> {

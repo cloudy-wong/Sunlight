@@ -27,9 +27,6 @@ export const SERIES_COLORS: Readonly<Record<string, string>> = METRIC_COLORS;
 /** design token §1/§3：坐标轴与刻度文字。 */
 const GRID_COLOR = CHART_GRID_COLOR;
 const MUTED_COLOR = CHART_MUTED_COLOR;
-/** P-71 · A3：SVG 文本填充走设计 token（暗色主题下 MUTED_COLOR 在深底上只有 3.5:1，不达标）。
- *  属性仍写 MUTED_COLOR 供单测/静态检查读；样式覆盖用 var(--sl-color-muted) 让暗色生效。 */
-const MUTED_FILL_TOKEN = "var(--sl-ink-2, #5b6270)";
 const TICK_FONT_SIZE = 11;
 
 /** design token §2：`chart-width` / `chart-plot-height` / `chart-axis-height`。 */
@@ -112,7 +109,7 @@ export function hoverText(point: SeriesPoint): string {
 }
 
 function createSvgElement(name: string): Element {
-  const doc = (globalThis as { document?: Document }).document;
+  const doc = (window as unknown as { document?: Document }).document;
   if (doc === undefined) {
     throw new Error("buildChart: 缺少 document（Obsidian 渲染进程或单测 DOM shim）");
   }
@@ -241,7 +238,7 @@ export function buildChart(
     throw new RangeError("buildChart: 至少一条趋势");
   }
   // 所有序列的日键必须同源（同一窗口），否则 X 轴刻度无意义。
-  const n = list[0]!.points.length;
+  const n = list[0].points.length;
   for (const item of list) {
     if (item.points.length !== n) {
       throw new RangeError(`buildChart: 序列日键数不一致（${item.metric}=${item.points.length}，期望 ${n}）`);
@@ -249,7 +246,7 @@ export function buildChart(
   }
 
   const svg = createSvgElement("svg") as unknown as SVGElement;
-  const primary = opts.metric ?? list[0]!.metric;
+  const primary = opts.metric ?? list[0].metric;
   const viewBoxHeight = plotHeight + CHART_AXIS_HEIGHT;
   setAttrs(svg, {
     viewBox: `0 0 ${width} ${viewBoxHeight}`,
@@ -286,7 +283,7 @@ export function buildChart(
   });
   axis.appendChild(baseline);
 
-  const main = geometries[0]!;
+  const main = geometries[0];
   for (const [key, value, y] of [
     ["max", main.max, 10] as const,
     ["min", main.min, plotHeight - 2] as const,
@@ -298,9 +295,7 @@ export function buildChart(
       fill: MUTED_COLOR,
       "font-size": TICK_FONT_SIZE,
       "data-axis": key,
-      // 走 style 属性而不是 `el.style.fill`：`createSvgElement()` 的返回类型是 Element（tsc 下没有
-      // `.style`），用属性写入既过类型检查又与内联样式同效（inline style 覆盖 `fill` 表现属性）。
-      style: `fill: ${MUTED_FILL_TOKEN}`,
+      class: "sl-lifeos-axis-label",
     });
     label.textContent = value === null ? "—" : formatValue(value);
     axis.appendChild(label);
@@ -338,8 +333,7 @@ export function buildChart(
         "font-size": TICK_FONT_SIZE,
         "text-anchor": index === 0 ? "start" : "middle",
         "data-tick-label": index,
-        // 同 min/max 刻度：style 属性承载 token，避免 `Element.style` 的类型缺口。
-        style: `fill: ${MUTED_FILL_TOKEN}`,
+        class: "sl-lifeos-axis-label",
       });
       text.textContent = date.slice(5);
       tickLayer.appendChild(text);
@@ -373,7 +367,7 @@ export function buildChart(
   }
   svg.appendChild(lineLayer);
 
-  const primaryPoints = list.find((item) => item.metric === primary)?.points ?? list[0]!.points;
+  const primaryPoints = list.find((item) => item.metric === primary)?.points ?? list[0].points;
   return {
     svg,
     points: geometries.reduce((total, geometry) => total + geometry.points, 0),
@@ -383,7 +377,7 @@ export function buildChart(
     width,
     plotHeight,
     hoverAt(index: number, metric?: string): string {
-      const target = list.find((item) => item.metric === (metric ?? primary)) ?? list[0]!;
+      const target = list.find((item) => item.metric === (metric ?? primary)) ?? list[0];
       const point = target.points[index] ?? primaryPoints[index];
       if (point === undefined) {
         return "—";

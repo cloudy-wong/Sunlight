@@ -87,7 +87,7 @@ export interface ClipParseOptions {
 
 function defaultParseHtml(html: string): ClipDomDocument {
   const parsed = new DOMParser().parseFromString(html, "text/html");
-  return parsed as unknown as ClipDomDocument;
+  return parsed;
 }
 
 const DATE_RE = /(\d{4})-(\d{1,2})-(\d{1,2})(?:[ T](\d{1,2}):(\d{2}))?/;
@@ -329,6 +329,7 @@ export interface ClipCreateOptions {
 /** Obsidian `createEl` 的最小面（单测用 `MockEl`，GUI 用真实渲染进程里的 HTMLElement）。 */
 export interface ClipRenderHost {
   createEl(tag: string, options?: ClipCreateOptions): ClipRenderHost;
+  createDiv(options?: ClipCreateOptions): ClipRenderHost;
 }
 
 const SECTION_LABELS: Record<ClipSection, string> = {
@@ -344,16 +345,16 @@ const SECTION_LABELS: Record<ClipSection, string> = {
  * 长文不会把块数撑大（A6：`[data-clip-block]` ≤40）。
  */
 export function renderClipView(model: ClipParseResult, host: ClipRenderHost): ClipRenderHost {
-  const root = host.createEl("div", {
+  const root = host.createDiv({
     cls: "sl-clip-view",
     attr: { "data-clip-view": model.frontmatter.site_template, "data-clip-template": model.meta.templateId },
   });
   for (const block of clipBlockTexts(model)) {
-    const blockEl = root.createEl("div", {
+    const blockEl = root.createDiv({
       cls: `sl-clip-block sl-clip-block-${block.section}`,
       attr: { "data-clip-block": block.section },
     });
-    blockEl.createEl("div", { cls: "sl-clip-block-label", text: t(SECTION_LABELS[block.section]) });
+    blockEl.createDiv({ cls: "sl-clip-block-label", text: t(SECTION_LABELS[block.section]) });
     if (block.section === "excerpt") {
       blockEl.createEl("blockquote", { cls: "sl-clip-quote", text: block.text });
       continue;
@@ -373,7 +374,7 @@ export function renderClipView(model: ClipParseResult, host: ClipRenderHost): Cl
       });
       continue;
     }
-    blockEl.createEl("div", { cls: "sl-clip-text", text: block.text });
+    blockEl.createDiv({ cls: "sl-clip-text", text: block.text });
   }
   return root;
 }

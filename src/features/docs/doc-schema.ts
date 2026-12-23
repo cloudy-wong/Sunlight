@@ -518,7 +518,7 @@ export function attachDocs(host: DocsHost): DocsAttachment {
     });
     commandRegistered = true;
   }
-  (globalThis as Record<string, unknown>)["__SL_DOCS__"] = {
+  (window as unknown as Record<string, unknown>)["__SL_DOCS__"] = {
     viewType: DOC_VIEW_TYPE,
     commandId: DOC_COMMAND_ID,
     exportFormat: DOC_EXPORT_FORMAT,
@@ -544,11 +544,11 @@ export function renderDocsSettings(
   if (!docsEnabled(settings)) {
     return { rendered: false, rows: 0 };
   }
-  container.createEl("div", {
+  container.createDiv({
     cls: "sl-docs-row",
     text: t("features.docs.a7617ccd", { v0: DOC_EXPORT_FORMAT }),
   });
-  container.createEl("div", {
+  container.createDiv({
     cls: "sl-docs-row",
     text: t("features.docs.5c9f2b15"),
   });

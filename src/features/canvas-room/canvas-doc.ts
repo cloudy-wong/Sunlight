@@ -10,8 +10,6 @@
  * - 字段形状以 `ANCHORS#CanvasData` 现场核验为准：
  *   `node_modules/obsidian/canvas.d.ts` L10 `interface CanvasData { nodes; edges; [key: string]: any }`。
  */
-import type { CanvasEdgeData, CanvasNodeData } from "obsidian/canvas";
-
 /** 当前写出的 JSON Canvas 版本（legacy 文件缺该键时由 `migrate-canvas.ts` 补上）。 */
 export const CANVAS_VERSION = "1.0" as const;
 
@@ -46,19 +44,34 @@ const EDGE_KEYS = ["fromSide", "toSide", "fromEnd", "toEnd", "color", "label"] a
  * 解析后的节点：已知字段按类型展开，未知键进 `extra`（原对象引用，不丢、不重排）。
  * 位置字段在解析层不强制（坏文件也要能把内容带回），类型以 `ANCHORS#CanvasData` 为上限。
  */
-export interface CanvasNode extends Omit<CanvasNodeData, "x" | "y" | "width" | "height"> {
+export interface CanvasNode {
+  id: string;
+  type: string;
   x?: number;
   y?: number;
   width?: number;
   height?: number;
+  color?: string;
+  file?: string;
+  subpath?: string;
+  text?: string;
+  url?: string;
+  label?: string;
+  background?: string;
+  backgroundStyle?: string;
   extra: Record<string, unknown>;
 }
 
-export interface CanvasEdge extends Omit<CanvasEdgeData, "fromSide" | "toSide" | "fromEnd" | "toEnd"> {
+export interface CanvasEdge {
+  id: string;
+  fromNode: string;
+  toNode: string;
   fromSide?: string;
   toSide?: string;
   fromEnd?: string;
   toEnd?: string;
+  color?: string;
+  label?: string;
   extra: Record<string, unknown>;
 }
 

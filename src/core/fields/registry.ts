@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../util/stringify";
 import {
   type CompareOp,
   type FieldCapabilities,
@@ -390,16 +391,16 @@ export function formatFieldValue(definition: FieldDefinition, raw: unknown): str
   const listText = (items: readonly unknown[]): string =>
     items
       .filter((item) => item !== undefined && item !== null)
-      .map((item) => String(item))
+      .map((item) => stringifyUnknown(item))
       .join(", ");
   switch (definition.formatter) {
     case "string-list":
     case "number-list":
-      return Array.isArray(raw) ? listText(raw) : String(raw);
+      return Array.isArray(raw) ? listText(raw) : stringifyUnknown(raw);
     case "date":
     case "number":
     case "text":
     default:
-      return Array.isArray(raw) ? listText(raw) : String(raw);
+      return Array.isArray(raw) ? listText(raw) : stringifyUnknown(raw);
   }
 }

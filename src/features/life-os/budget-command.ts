@@ -60,7 +60,7 @@ class SetBudgetModal extends Modal {
     const monthWrap = addField(this.contentEl, t("features.life-os.51d80639"), "month");
     const monthInput = monthWrap.createEl("input", {
       attr: { id: "sl-budget-month", type: "month", "data-field": "month" },
-    }) as HTMLInputElement;
+    });
     // `type=month` 的值就是 `YYYY-MM`（本地当前月）。
     monthInput.value = localDate(new Date()).slice(0, 7);
 
@@ -72,17 +72,17 @@ class SetBudgetModal extends Modal {
         "data-field": "category",
         placeholder: t("features.life-os.2ba58689"),
       },
-    }) as HTMLInputElement;
+    });
 
     const limitWrap = addField(this.contentEl, t("features.life-os.9b8372c2"), "limit");
     const limitInput = limitWrap.createEl("input", {
       attr: { id: "sl-budget-limit", type: "number", step: "0.01", inputmode: "decimal", "data-field": "limit" },
-    }) as HTMLInputElement;
+    });
 
     const currencyWrap = addField(this.contentEl, t("features.life-os.a81ab5e1"), "currency");
     const currencySelect = currencyWrap.createEl("select", {
       attr: { id: "sl-budget-currency", "data-field": "currency" },
-    }) as HTMLSelectElement;
+    });
     for (const value of CURRENCIES) {
       currencySelect.createEl("option", { text: value, attr: { value } });
     }

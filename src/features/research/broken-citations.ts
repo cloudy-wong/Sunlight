@@ -1,3 +1,4 @@
+import * as CmView from "@codemirror/view";
 /**
  * P-45 · 断链检测、状态栏计数与编辑器行内标记（`[data-broken]`）。
  *
@@ -257,9 +258,9 @@ interface CmViewModule {
   ViewPlugin: CmViewPluginModule;
 }
 
-/** 惰性 require：单测 import 本模块时不触发（Node 没有 @codemirror 包）。 */
+/** Obsidian 运行时提供 @codemirror/view（构建时外置）；这里收窄到本文件使用的最小面。 */
 function loadCmView(): CmViewModule {
-  return require("@codemirror/view") as CmViewModule;
+  return CmView as unknown as CmViewModule;
 }
 
 function decorationsFor(
@@ -492,7 +493,7 @@ export function attachBrokenCitations(
     void jumpToFirstBroken(app, lastScan);
   });
 
-  (globalThis as Record<string, unknown>)["__SL_BROKEN__"] = {
+  (window as unknown as Record<string, unknown>)["__SL_BROKEN__"] = {
     refresh: (docPath?: string) => refresh(docPath),
     counts: () => ({ ...counts }),
     last: () => lastScan,
@@ -515,7 +516,7 @@ export function attachBrokenCitations(
         refreshTimer = null;
       }
       el.remove();
-      delete (globalThis as Record<string, unknown>)["__SL_BROKEN__"];
+      delete (window as unknown as Record<string, unknown>)["__SL_BROKEN__"];
     },
   };
 }
@@ -552,10 +553,10 @@ async function decoratePreview(
       if (parts.length <= 1) {
         continue;
       }
-      const fragment = doc.createDocumentFragment();
+      const fragment = createFragment();
       for (const part of parts) {
         if (part.broken) {
-          const span = doc.createElement("span");
+          const span = createSpan();
           span.className = BROKEN_CITE_CLASS;
           span.setAttr(BROKEN_ATTR, "true");
           span.textContent = part.text;

@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-28 / C-01 §5.1 · library 笔记 v1 → v2 迁移（`schemaVersion: 1` → `2`）。
  *
@@ -103,7 +104,7 @@ export function migrateLibrary(frontmatter: unknown): MigrationResult {
 
   const rawKind = frontmatter["kind"];
   if (rawKind !== undefined) {
-    const mediaKind = typeof rawKind === "string" ? rawKind : String(rawKind);
+    const mediaKind = typeof rawKind === "string" ? rawKind : stringifyUnknown(rawKind);
     patch["media_kind"] = mediaKind;
     values.media_kind = mediaKind;
     remove.push("kind");
@@ -118,13 +119,13 @@ export function migrateLibrary(frontmatter: unknown): MigrationResult {
       remove.push("score");
     } else {
       codes.push("SCORE_INVALID");
-      messages.push(`score=${String(rawScore)} 不是数字 → 保留旧键、不生成 rating`);
+      messages.push(`score=${stringifyUnknown(rawScore)} 不是数字 → 保留旧键、不生成 rating`);
     }
   }
 
   const rawFinished = frontmatter["finished"];
   if (rawFinished !== undefined) {
-    const finishedOn = typeof rawFinished === "string" ? rawFinished : rawFinished === null ? "" : String(rawFinished);
+    const finishedOn = typeof rawFinished === "string" ? rawFinished : rawFinished === null ? "" : stringifyUnknown(rawFinished);
     patch["finished_on"] = finishedOn;
     values.finished_on = finishedOn;
     remove.push("finished");

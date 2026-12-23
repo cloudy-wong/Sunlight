@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-43 · C-01 §2/§5 · `type: source` 的 7 字段 schema（v2）与 v1→v2 迁移。
  *
@@ -145,12 +146,15 @@ export function parseSourceNote(fm: Fm): ParseSourceResult {
   if (typeof rawAuthors === "string") {
     authors = [rawAuthors];
   } else if (Array.isArray(rawAuthors)) {
-    for (const item of rawAuthors) {
+    const list: unknown[] = rawAuthors;
+    const validated: string[] = [];
+    for (const item of list) {
       if (typeof item !== "string") {
         return fail("S001", "authors");
       }
+      validated.push(item);
     }
-    authors = rawAuthors.slice();
+    authors = validated;
   } else if (rawAuthors !== undefined && rawAuthors !== null) {
     return fail("S001", "authors");
   }
@@ -280,7 +284,7 @@ export function migrateSourceV1toV2(fm: Fm): { fm: Fm; changed: string[] } {
     const rawKey = out.key;
     delete out.key;
     if (out.citekey === undefined) {
-      out.citekey = String(rawKey).trim().toLowerCase();
+      out.citekey = stringifyUnknown(rawKey).trim().toLowerCase();
       changed.push("citekey");
     }
   }

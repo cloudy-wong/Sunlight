@@ -39,7 +39,7 @@ export interface LedgerEntryInput {
 }
 
 export interface LedgerVaultLike {
-  getAbstractFileByPath(path: string): unknown | null;
+  getAbstractFileByPath(path: string): unknown;
   create(path: string, data: string): Promise<unknown>;
   createFolder?(path: string): Promise<unknown>;
 }

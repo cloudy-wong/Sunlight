@@ -57,11 +57,11 @@ export function slugifyClip(title: string): string {
   const slug = title
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[<>:"/\\|?*#^[\]\u0000-\u001f]/g, " ")
+    .replace(/[<>:"/\\|?*#^[\]\p{Cc}]/gu, " ")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
-    .replace(/^[.\-]+/, "")
-    .replace(/[.\-]+$/, "")
+    .replace(/^[.-]+/, "")
+    .replace(/[.-]+$/, "")
     .slice(0, 80);
   return slug.length > 0 ? slug : "clip";
 }

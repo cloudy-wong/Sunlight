@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-28 / 边界表 · 坏行修复与保护（library 批量生成的前置过滤）。
  *
@@ -64,7 +65,7 @@ export function repairFrontmatter(frontmatter: unknown, path = ""): RepairedNote
   const rawRating = frontmatter["rating"];
   if (rawRating !== undefined && rawRating !== null) {
     if (typeof rawRating !== "number" || !Number.isFinite(rawRating)) {
-      messages.push(`${path}: rating=${String(rawRating)} 不是数字 → FM_PARSE_ERROR，跳过该篇（不写盘）`);
+      messages.push(`${path}: rating=${stringifyUnknown(rawRating)} 不是数字 → FM_PARSE_ERROR，跳过该篇（不写盘）`);
       return {
         action: "skip",
         codes: ["FM_PARSE_ERROR"],

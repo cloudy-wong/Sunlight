@@ -198,7 +198,7 @@ export function danglingOf(input: DanglingInput): DanglingResult {
     const refs: ClassifiedReference[] = [];
     for (const item of input.references) {
       const raw = typeof item === "string" ? item : item?.raw;
-      const kindHint = typeof item === "string" ? undefined : (item?.kind as ReferenceKind | undefined);
+      const kindHint = typeof item === "string" ? undefined : (item?.kind);
       if (typeof raw !== "string" || raw.trim() === "") {
         continue;
       }

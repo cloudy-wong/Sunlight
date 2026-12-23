@@ -20,7 +20,6 @@ import {
   renderClipMarkdown,
   renderClipView,
   type ClipParseResult,
-  type ClipRenderHost,
   type ClipTemplate,
 } from "./render";
 import {
@@ -91,9 +90,9 @@ export function parseWebclipState(raw: unknown): WebclipViewState {
   const sort = sortRaw !== null && typeof sortRaw === "object" ? (sortRaw as Record<string, unknown>) : {};
   const windowDays =
     typeof record["windowDays"] === "number" && Number.isFinite(record["windowDays"])
-      ? (record["windowDays"] as number)
+      ? (record["windowDays"])
       : DEFAULT_STATE.windowDays;
-  const templateId = typeof record["templateId"] === "string" ? (record["templateId"] as string) : DEFAULT_STATE.templateId;
+  const templateId = typeof record["templateId"] === "string" ? (record["templateId"]) : DEFAULT_STATE.templateId;
   const field = isSortField(sort["field"]) ? sort["field"] : DEFAULT_STATE.sort.field;
   const dir = sort["dir"] === "asc" || sort["dir"] === "desc" ? sort["dir"] : DEFAULT_STATE.sort.dir;
   return serializeWebclipState({ windowDays, templateId, sort: { field, dir } });
@@ -209,14 +208,10 @@ export class WebclipView extends ItemView {
     try {
       this.contentEl.empty();
       this.rows = this.loadRows();
-      const root = this.contentEl.createEl("div", {
+      const root = this.contentEl.createDiv({
         cls: "sl-clip-root",
         attr: { "data-webclip-root": "1", "data-webclip-template": this.state.templateId },
       });
-      root.style.width = "100%";
-      root.style.maxWidth = "100%";
-      root.style.boxSizing = "border-box";
-      root.style.overflowX = "hidden";
       mountViewHeader(root, t("features.webclip.ae2169fd"));
       this.renderHeader(root);
       this.renderList(root);
@@ -224,25 +219,14 @@ export class WebclipView extends ItemView {
       // C-02 §2 第 7 条：错误面卡号化，不白屏。
       this.renderError = `VW-E60: ${error instanceof Error ? error.message : String(error)}`;
       this.contentEl.empty();
-      this.contentEl.createEl("div", { cls: "sl-clip-error", text: this.renderError });
+      this.contentEl.createDiv({ cls: "sl-clip-error", text: this.renderError });
     }
   }
 
   private renderHeader(root: HTMLElement): void {
-    const header = root.createEl("div", { cls: "sl-clip-header" });
-    header.style.display = "flex";
-    header.style.flexWrap = "wrap";
-    header.style.gap = "var(--sl-gap-inline)";
-    header.style.alignItems = "center";
-    header.style.width = "100%";
-    header.style.boxSizing = "border-box";
-    header.style.padding = "var(--sl-gap-inline) 0";
+    const header = root.createDiv({ cls: "sl-clip-header" });
 
-    const label = header.createEl("label", { cls: "sl-clip-template-label", text: t("features.webclip.256724a9") });
-    label.style.display = "flex";
-    label.style.alignItems = "center";
-    label.style.gap = "var(--sl-gap-stack)";
-    label.style.minWidth = "0";
+    header.createEl("label", { cls: "sl-clip-template-label", text: t("features.webclip.256724a9") });
 
     const select = header.createEl("select", {
       cls: "sl-clip-template",
@@ -262,8 +246,6 @@ export class WebclipView extends ItemView {
       }
     }
     // R2-V6：控件高/字号由 styles.css 给（桌面 30 / 触控 44），这里不再写死。
-    select.style.boxSizing = "border-box";
-    select.style.maxWidth = "100%";
     select.addEventListener("change", () => {
       this.state = { ...this.state, templateId: select.value };
       this.renderView();
@@ -274,19 +256,13 @@ export class WebclipView extends ItemView {
       text: t("features.webclip.669d0d26"),
       attr: { "data-clip-capture": "1", "aria-label": t("features.webclip.669d0d26") },
     });
-    capture.style.boxSizing = "border-box";
-    capture.style.touchAction = "manipulation";
     capture.addEventListener("click", () => {
       void importFromClipboard(this.plugin);
     });
   }
 
   private renderList(root: HTMLElement): void {
-    const list = root.createEl("div", { cls: "sl-clip-list", attr: { "data-clip-list": "1" } });
-    list.style.width = "100%";
-    list.style.maxWidth = "100%";
-    list.style.boxSizing = "border-box";
-    list.style.overflowWrap = "anywhere";
+    const list = root.createDiv({ cls: "sl-clip-list", attr: { "data-clip-list": "1" } });
 
     if (this.rows.length === 0) {
       list.createEl("p", { cls: "sl-clip-empty", text: t("features.webclip.f89d7f0e") });
@@ -294,10 +270,10 @@ export class WebclipView extends ItemView {
     }
     // R2-B6：每条一张卡片，标题/模板分级放在卡片内（不再依赖单一表头）。
     for (const row of this.rows) {
-      const rowEl = list.createEl("div", { cls: "sl-clip-row", attr: { "data-clip-row": row.path } });
+      const rowEl = list.createDiv({ cls: "sl-clip-row", attr: { "data-clip-row": row.path } });
       rowEl.title = row.path;
-      rowEl.createEl("div", { cls: "sl-clip-row-title", text: row.title });
-      rowEl.createEl("div", {
+      rowEl.createDiv({ cls: "sl-clip-row-title", text: row.title });
+      rowEl.createDiv({
         cls: "sl-clip-row-template",
         text: `${t("features.webclip.256724a9")} · ${row.siteTemplate}`,
       });
@@ -443,11 +419,12 @@ function attachFlagOff(plugin: WebclipPluginLike): WebclipAttachment {
     };
     runtime.lastError = CLIP_FLAG_OFF;
   });
-  (globalThis as Record<string, unknown>)["__SL_CLIP_FLAG__"] = store;
+  const globalScope = window as unknown as Record<string, unknown>;
+  globalScope["__SL_CLIP_FLAG__"] = store;
   return {
     runtime,
     detach: () => {
-      delete (globalThis as Record<string, unknown>)["__SL_CLIP_FLAG__"];
+      delete globalScope["__SL_CLIP_FLAG__"];
     },
   };
 }
@@ -493,7 +470,7 @@ export function attachWebclip(plugin: WebclipPluginLike): WebclipAttachment | nu
         ...(nowIso === undefined ? {} : { now: () => new Date(nowIso) }),
       });
     },
-    render: (model, host) => renderClipView(model, host as unknown as ClipRenderHost) as unknown as HTMLElement,
+    render: (model, host) => renderClipView(model, host) as unknown as HTMLElement,
     blocks: (model) => clipBlockTexts(model),
     markdown: (model) => renderClipMarkdown(model),
     frontmatterText: (frontmatter) => renderClipFrontmatter(frontmatter),
@@ -512,13 +489,14 @@ export function attachWebclip(plugin: WebclipPluginLike): WebclipAttachment | nu
     },
     runtime: () => runtime,
   };
-  (globalThis as Record<string, unknown>)["__SL_CLIP__"] = debug;
+  const globalScope = window as unknown as Record<string, unknown>;
+  globalScope["__SL_CLIP__"] = debug;
 
   return {
     runtime,
     detach: () => {
       detachWebclip(plugin.app);
-      delete (globalThis as Record<string, unknown>)["__SL_CLIP__"];
+      delete globalScope["__SL_CLIP__"];
     },
   };
 }

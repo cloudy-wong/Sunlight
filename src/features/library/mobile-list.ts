@@ -190,18 +190,18 @@ interface WritableGlobal {
 
 /** 本进程内的写回记录（CDP/单测证据读它；不在视图卸载时清）。 */
 export function libraryWrites(): readonly RatingWrite[] {
-  const global = globalThis as WritableGlobal;
+  const global = window as unknown as WritableGlobal;
   return [...(global.__SL_LIBRARY_WRITES__ ?? [])];
 }
 
 export function resetLibraryWrites(): void {
-  const global = globalThis as WritableGlobal;
+  const global = window as unknown as WritableGlobal;
   global.__SL_LIBRARY_WRITES__ = [];
   delete global.__SL_LIBRARY_LAST_WRITE__;
 }
 
 function recordWrite(write: RatingWrite): void {
-  const global = globalThis as WritableGlobal;
+  const global = window as unknown as WritableGlobal;
   const list = global.__SL_LIBRARY_WRITES__ ?? [];
   list.push(write);
   global.__SL_LIBRARY_WRITES__ = list;
@@ -284,11 +284,11 @@ export function mobileWindowBounds(
 }
 
 function createRoot(): HTMLElement {
-  const doc = (globalThis as { document?: Document }).document;
+  const doc = (window as unknown as { document?: Document }).document;
   if (doc === undefined) {
     throw new Error("renderMobileList 需要 DOM（Node 单测请调 mountMobileList 并传容器替身）");
   }
-  return doc.createElement("div");
+  return createDiv();
 }
 
 /**
@@ -307,12 +307,6 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     throw new Error("mountMobileList: 缺少容器");
   }
   root.classList.add("sl-library-mobile");
-  root.style.width = "100%";
-  root.style.maxWidth = "100%";
-  root.style.boxSizing = "border-box";
-  root.style.minWidth = "0";
-  root.style.display = "flex";
-  root.style.flexDirection = "column";
 
   const models = buildMobileRowModels(state.rows, state.filter ?? {});
   const coverLoader = createCoverLoader(state.coverStore ?? null, state.networkEnabled ?? true);
@@ -321,8 +315,6 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
   if (models.length === 0) {
     const empty = root.createDiv({ cls: "sl-library-empty", text: MOBILE_EMPTY_TEXT });
     empty.setAttribute("data-empty", MOBILE_EMPTY_CODE);
-    empty.style.padding = "var(--sl-pad-panel) var(--sl-gap-inline)";
-    empty.style.textAlign = "center";
     return { rows: 0, covers: coverLoader.stats(), rateButtons: 0, empty: true, total: 0, windowStart: 0, windowEnd: 0 };
   }
 
@@ -340,8 +332,7 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     windowEnd = Math.min(total, windowStart + windowSize);
     if (windowStart > 0) {
       const spacerTop = root.createDiv({ cls: "sl-library-spacer sl-library-spacer-top" });
-      spacerTop.style.height = `${windowStart * MOBILE_ROW_HEIGHT}px`;
-      spacerTop.style.flex = "0 0 auto";
+      spacerTop.setCssProps({ height: `${windowStart * MOBILE_ROW_HEIGHT}px` });
     }
   }
 
@@ -350,50 +341,24 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
     rowEl.setAttribute("data-row", String(model.dataRow));
     rowEl.setAttribute("data-path", model.path);
     rowEl.setAttribute("data-rating", String(model.rating));
-    rowEl.style.height = `${MOBILE_ROW_HEIGHT}px`;
-    rowEl.style.minHeight = `${MOBILE_ROW_HEIGHT}px`;
-    rowEl.style.width = "100%";
-    rowEl.style.maxWidth = "100%";
-    rowEl.style.boxSizing = "border-box";
-    rowEl.style.display = "flex";
-    rowEl.style.alignItems = "center";
-    rowEl.style.gap = "var(--sl-gap-inline)";
-    rowEl.style.overflow = "hidden";
     if (model.flagged) {
       rowEl.addClass("is-flagged");
     }
 
     const cover = rowEl.createDiv({ cls: "sl-library-cover" });
-    cover.style.flex = `0 0 ${MOBILE_COVER_SIZE}px`;
-    cover.style.width = `${MOBILE_COVER_SIZE}px`;
-    cover.style.height = `${MOBILE_COVER_SIZE}px`;
-    cover.style.boxSizing = "border-box";
-    cover.style.borderRadius = "var(--sl-radius-xs, 4px)";
-    cover.style.overflow = "hidden";
     const coverResult = coverLoader.load(model.path);
     if (coverResult.state === "cached" && coverResult.src !== undefined) {
       cover.setAttribute("data-cover-state", "cached");
-      cover.style.backgroundImage = `url("${coverResult.src}")`;
-      cover.style.backgroundSize = "cover";
-      cover.style.backgroundPosition = "center";
+      cover.setCssProps({ "--sl-cover-image": `url("${coverResult.src}")` });
     } else {
       cover.addClass("is-placeholder");
       cover.setAttribute("data-cover-state", "placeholder");
       cover.setAttribute("data-error", coverResult.code ?? COVER_OFFLINE_CODE);
-      cover.style.backgroundColor = "rgba(128, 128, 128, 0.35)";
     }
 
     const main = rowEl.createDiv({ cls: "sl-library-main" });
-    main.style.flex = "1 1 auto";
-    main.style.minWidth = "0";
-    main.style.overflow = "hidden";
     const title = main.createDiv({ cls: "sl-library-title" });
     title.setText(model.title);
-    title.style.display = "-webkit-box";
-    title.style.setProperty("-webkit-line-clamp", String(MOBILE_TITLE_CLAMP));
-    title.style.setProperty("-webkit-box-orient", "vertical");
-    title.style.overflow = "hidden";
-    title.style.overflowWrap = "anywhere";
     const meta = main.createDiv({ cls: "sl-library-meta" });
     meta.setText(`rating ${model.ratingLabel} · ${model.status} · ${model.kindLabel}`);
 
@@ -403,7 +368,7 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
       title: model.title,
       onOpen: state.onOpen ?? (() => undefined),
     });
-    const controls = createLibraryRatingControls(rowEl, {
+    createLibraryRatingControls(rowEl, {
       path: model.path,
       title: model.title,
       rating: model.rating,
@@ -412,19 +377,12 @@ export function mountMobileList(container: HTMLElement, state: MobileListState):
       previousRatingValue: previousRating(model.rating),
       onRate: state.onRate,
     });
-    controls.increase.style.flex = `0 0 ${TOUCH_TARGET_SIZE}px`;
-    controls.increase.style.width = `${TOUCH_TARGET_SIZE}px`;
-    controls.increase.style.height = `${TOUCH_TARGET_SIZE}px`;
-    controls.decrease.style.width = `${TOUCH_TARGET_SIZE}px`;
-    controls.decrease.style.height = `${TOUCH_TARGET_SIZE}px`;
-    controls.decrease.style.flex = `0 0 ${TOUCH_TARGET_SIZE}px`;
     rateButtons += 1;
   }
 
   if (windowEnd < total) {
     const spacerBottom = root.createDiv({ cls: "sl-library-spacer sl-library-spacer-bottom" });
-    spacerBottom.style.height = `${(total - windowEnd) * MOBILE_ROW_HEIGHT}px`;
-    spacerBottom.style.flex = "0 0 auto";
+    spacerBottom.setCssProps({ height: `${(total - windowEnd) * MOBILE_ROW_HEIGHT}px` });
   }
 
   return {

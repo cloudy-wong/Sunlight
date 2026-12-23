@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-53 · C-01 `type: source` 字段表 · 批量文献笔记（plan / apply 两段，dry-run 零写入）。
  *
@@ -246,7 +247,7 @@ function yamlString(value: string): string {
 
 /** 批量落盘需要的 `vault` 最小面（真实 Obsidian 有 `create`；测试替身用 `adapter.write`）。 */
 export interface BatchNotesVault {
-  getAbstractFileByPath?(path: string): unknown | null;
+  getAbstractFileByPath?(path: string): unknown;
   create?(path: string, data: string): Promise<unknown>;
   adapter?: { write?(path: string, data: string): Promise<void> };
 }
@@ -290,7 +291,7 @@ export interface ApplyResult extends Plan {
 }
 
 function errorCode(error: unknown): string {
-  return String((error as { code?: unknown } | null)?.code ?? "");
+  return stringifyUnknown((error as { code?: unknown } | null)?.code ?? "");
 }
 
 /**
@@ -367,7 +368,7 @@ export async function applyBatchNotes(plan: Plan, options: ApplyOptions): Promis
 async function writeOne(
   vault: BatchNotesVault,
   item: PlanItem,
-): Promise<"written" | "conflict" | string> {
+): Promise<string> {
   if (vault.getAbstractFileByPath !== undefined && vault.getAbstractFileByPath(item.notePath) != null) {
     return "conflict";
   }
@@ -377,11 +378,11 @@ async function writeOne(
       await vault.create(item.notePath, content);
       return "written";
     }
-    const writer = vault.adapter?.write;
-    if (writer === undefined) {
+    const adapter = vault.adapter;
+    if (adapter?.write === undefined) {
       return "no-create-api";
     }
-    await writer.call(vault.adapter, item.notePath, content);
+    await adapter.write(item.notePath, content);
     return "written";
   } catch (error) {
     const code = errorCode(error);

@@ -125,8 +125,8 @@ export function resolveWeatherLocation(value: string | null | undefined): Weathe
 
   const coordinate = COORDINATE_RE.exec(trimmed);
   if (coordinate !== null) {
-    const latitude = Number.parseFloat(coordinate[1] as string);
-    const longitude = Number.parseFloat(coordinate[2] as string);
+    const latitude = Number.parseFloat(coordinate[1]);
+    const longitude = Number.parseFloat(coordinate[2]);
     return inRange(latitude, longitude) ? { latitude, longitude } : null;
   }
 

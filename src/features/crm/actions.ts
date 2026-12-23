@@ -136,16 +136,16 @@ interface ActionGlobal {
 
 /** 证据用：本进程内两个动作的完整返回（CDP 直接读 `globalThis.__SL_FOLLOWUP_ACTIONS__`）。 */
 export function followupActions(): readonly ContactActionResult[] {
-  const scope = globalThis as ActionGlobal;
+  const scope = window as unknown as ActionGlobal;
   return [...(scope.__SL_FOLLOWUP_ACTIONS__ ?? [])];
 }
 
 export function resetFollowupActions(): void {
-  (globalThis as ActionGlobal).__SL_FOLLOWUP_ACTIONS__ = [];
+  (window as unknown as ActionGlobal).__SL_FOLLOWUP_ACTIONS__ = [];
 }
 
 function recordAction(result: ContactActionResult): ContactActionResult {
-  const scope = globalThis as ActionGlobal;
+  const scope = window as unknown as ActionGlobal;
   const list = scope.__SL_FOLLOWUP_ACTIONS__ ?? [];
   list.push(result);
   scope.__SL_FOLLOWUP_ACTIONS__ = list;

@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-67 · CRM 卡片 v1 → v2 迁移（`schemaVersion: 1` → `2`）。
  *
@@ -53,7 +54,7 @@ export interface CrmMigrationResult {
 /** YAML 标量最简序列化（只服务本卡写回的 7 个字段，不追求通用）。 */
 export function formatYamlScalar(value: unknown): string {
   if (typeof value === "number") {
-    return Number.isFinite(value) ? String(value) : "0";
+    return Number.isFinite(value) ? stringifyUnknown(value) : "0";
   }
   if (typeof value === "boolean") {
     return value ? "true" : "false";
@@ -64,7 +65,7 @@ export function formatYamlScalar(value: unknown): string {
   if (value === null || value === undefined) {
     return '""';
   }
-  const text = String(value);
+  const text = stringifyUnknown(value);
   if (text === "") {
     return '""';
   }
@@ -133,8 +134,8 @@ export function migrateCrmClient(frontmatter: unknown): CrmMigrationResult {
     } else {
       codes.push("LAST_CONTACT_TYPE");
       messages.push(`lastContact 不是字符串（${typeof rawLastContact}）→ 按字符串迁移`);
-      patch["last_contact"] = String(rawLastContact);
-      values.last_contact = String(rawLastContact);
+      patch["last_contact"] = stringifyUnknown(rawLastContact);
+      values.last_contact = stringifyUnknown(rawLastContact);
     }
     remove.push("lastContact");
   }
@@ -152,10 +153,10 @@ export function migrateCrmClient(frontmatter: unknown): CrmMigrationResult {
     values.cadence_days = clamp.value;
     if (clamp.code === "E-CRM-CADENCE") {
       codes.push("CADENCE_CLAMPED");
-      messages.push(`freq=${String(rawFreq)} 越界 → 钳到 ${clamp.value}（E-CRM-CADENCE）`);
+      messages.push(`freq=${stringifyUnknown(rawFreq)} 越界 → 钳到 ${clamp.value}（E-CRM-CADENCE）`);
     } else if (clamp.code !== null) {
       codes.push("CADENCE_DEFAULTED");
-      messages.push(`freq=${String(rawFreq)} 非数字 → 默认 ${clamp.value}`);
+      messages.push(`freq=${stringifyUnknown(rawFreq)} 非数字 → 默认 ${clamp.value}`);
     }
     remove.push("freq");
   }

@@ -1,0 +1,235 @@
+/* ==========================================================================
+ * Audit cleanup: CRM follow-up list, library mobile list, library filter sheet
+ *
+ * These rules replace direct inline style writes that previously lived in
+ * src/features/crm/mobile-list.ts, src/features/crm/followup-view.ts,
+ * src/features/library/mobile-list.ts and
+ * src/features/library/filter-sheet.ts. Values mirror the former inline
+ * declarations so layout stays identical. scripts/build.mjs appends this file
+ * after src/styles.css and src/ui/lilac/lilac.css, so equal-specificity rules
+ * here win the cascade exactly as the inline styles used to.
+ * ========================================================================== */
+
+/* ---------- CRM follow-up view shell ---------- */
+.sl-followup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-followup-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* ---------- CRM follow-up list ---------- */
+.sl-followup-list {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.sl-followup-row {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: var(--sl-gap-inline);
+  max-width: 100%;
+  min-height: 44px; /* FOLLOWUP_ROW_MIN_HEIGHT */
+  min-width: 0;
+  overflow: visible;
+  width: 100%;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-row {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-row {
+  align-items: center;
+  flex-direction: row;
+}
+
+.sl-followup-info {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sl-gap-micro);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-info {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.sl-followup-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-followup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--sl-text-meta);
+  gap: var(--sl-gap-inline);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-followup-field {
+  white-space: nowrap;
+}
+
+.sl-followup-overdue {
+  color: var(--sl-color-danger, #d33);
+  white-space: nowrap;
+}
+
+.sl-followup-actions {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--sl-gap-inline);
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-actions {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-actions {
+  flex: 0 0 168px; /* FOLLOWUP_BUTTON_GROUP_WIDTH */
+  padding-left: var(--sl-gap-view);
+}
+
+/* Font/overflow need mode-level specificity to beat the workspace-scoped
+   (`[data-type^="sunlight-"]`) action rules that appear earlier. */
+.sl-followup-list[data-mode] .sl-followup-action {
+  box-sizing: border-box;
+  font-size: var(--sl-text-meta);
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-action {
+  flex: 1 1 0;
+  min-height: 44px; /* FOLLOWUP_TOUCH_TARGET */
+  min-width: 44px; /* FOLLOWUP_TOUCH_TARGET */
+  padding: 0 var(--sl-space-3);
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-action {
+  flex: 0 0 auto;
+  height: var(--sl-control-h-sm);
+  min-height: var(--sl-control-h-sm);
+  min-width: 72px; /* FOLLOWUP_ACTION_WIDTH */
+  padding: 0 var(--sl-space-2);
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-never-header,
+.sl-followup-list[data-mode="mobile"] .sl-followup-never-header {
+  font-weight: 600;
+  padding: var(--sl-gap-inline) 0 var(--sl-gap-stack);
+}
+
+.sl-followup-empty {
+  padding: var(--sl-gap-inline);
+  text-align: center;
+}
+
+.sl-followup-empty.sl-followup-empty-panel {
+  padding: var(--sl-pad-panel) var(--sl-gap-inline);
+}
+
+/* ---------- Library mobile list ---------- */
+.sl-library-mobile {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.sl-library-mobile .sl-library-row {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--sl-gap-inline);
+  height: 56px; /* MOBILE_ROW_HEIGHT */
+  max-width: 100%;
+  min-height: 56px; /* MOBILE_ROW_HEIGHT */
+  overflow: hidden;
+  width: 100%;
+}
+
+.sl-library-mobile .sl-library-cover {
+  border-radius: var(--sl-radius-xs, 4px);
+  box-sizing: border-box;
+  flex: 0 0 40px; /* MOBILE_COVER_SIZE */
+  height: 40px; /* MOBILE_COVER_SIZE */
+  overflow: hidden;
+  width: 40px; /* MOBILE_COVER_SIZE */
+}
+
+.sl-library-mobile .sl-library-cover[data-cover-state="cached"] {
+  background-image: var(--sl-cover-image);
+  background-position: center;
+  background-size: cover;
+}
+
+.sl-library-mobile .sl-library-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-library-mobile .sl-library-title {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; /* MOBILE_TITLE_CLAMP */
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.sl-library-mobile .sl-library-rating .sl-library-star,
+.sl-library-mobile .sl-library-rating .sl-library-rate-decrease {
+  flex: 0 0 44px; /* TOUCH_TARGET_SIZE */
+  height: 44px; /* TOUCH_TARGET_SIZE */
+  width: 44px; /* TOUCH_TARGET_SIZE */
+}
+
+.sl-library-spacer {
+  flex: 0 0 auto;
+}
+
+.sl-library-empty {
+  padding: var(--sl-pad-panel) var(--sl-gap-inline);
+  text-align: center;
+}
+
+/* ---------- Library filter sheet ---------- */
+.sl-filter-sheet {
+  bottom: 0;
+  box-sizing: border-box;
+  left: 0;
+  max-height: min(60vh, 400px); /* FILTER_PANEL_MAX_HEIGHT */
+  overflow-y: auto;
+  position: absolute;
+  right: 0;
+  z-index: 30;
+}

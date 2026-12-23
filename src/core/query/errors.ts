@@ -81,14 +81,14 @@ export function editDistance(left: string, right: string): number {
     for (let col = 1; col < cols; col += 1) {
       const cost = left[row - 1] === right[col - 1] ? 0 : 1;
       current[col] = Math.min(
-        (current[col - 1] as number) + 1,
-        (previous[col] as number) + 1,
-        (previous[col - 1] as number) + cost,
+        (current[col - 1]) + 1,
+        (previous[col]) + 1,
+        (previous[col - 1]) + cost,
       );
     }
     previous = current;
   }
-  return previous[cols - 1] as number;
+  return previous[cols - 1];
 }
 
 /**

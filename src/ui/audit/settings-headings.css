@@ -1,0 +1,41 @@
+/* Settings headings rendered through Setting.setHeading() (Obsidian review requirement). */
+.sunlight-settings > .setting-item.setting-item-heading {
+  border: 0;
+  margin: 4px 0 20px;
+  padding: 0;
+}
+.sunlight-settings > .setting-item.setting-item-heading .setting-item-info {
+  margin: 0;
+}
+.sunlight-settings > .setting-item.setting-item-heading .setting-item-name {
+  color: var(--lilac-color-text);
+  font-family: var(--lilac-font-display);
+  font-size: var(--lilac-text-3xl);
+  font-weight: var(--lilac-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.sl-settings-group .setting-item.setting-item-heading {
+  border-bottom: 0;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.sl-settings-group .setting-item.setting-item-heading .setting-item-info {
+  margin: 0;
+}
+.sl-settings-group .setting-item.setting-item-heading .setting-item-name {
+  color: var(--lilac-color-text);
+  font-family: var(--lilac-font-display);
+  font-size: var(--lilac-text-xl);
+  font-weight: var(--lilac-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.sl-settings-custom-fields .setting-item.setting-item-heading {
+  border-bottom: 0;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.sl-settings-custom-fields .setting-item.setting-item-heading .setting-item-info {
+  margin: 0;
+}

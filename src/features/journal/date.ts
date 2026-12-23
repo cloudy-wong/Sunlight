@@ -112,7 +112,7 @@ export function dateFromFileName(pathOrName: string): IsoDate | null {
 
 /** 日记默认文件名（`journal.folder` 由调用方拼接，`C-03` §7.2 的新键）。 */
 export function journalFileName(date: IsoDate): string {
-  if (!isValidIsoDate(date)) {
+  if (parseDateField(date) === null) {
     throw new RangeError(`journalFileName: 非法日期 ${date}`);
   }
   return `${date}.md`;

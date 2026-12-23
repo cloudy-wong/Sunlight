@@ -157,7 +157,7 @@ export class VaultIndex {
   private readonly badPaths = new Set<string>();
   private readonly pendingPaths = new Set<string>();
   private rebuilds = 0;
-  private timer: ReturnType<typeof setTimeout> | null = null;
+  private timer: number | null = null;
   private rebuilding = false;
   private trailingRebuild = false;
   private resolvedQueued = false;
@@ -304,7 +304,7 @@ export class VaultIndex {
 
   dispose(): void {
     if (this.timer !== null) {
-      clearTimeout(this.timer);
+      window.clearTimeout(this.timer);
       this.timer = null;
     }
     this.unsubscribe?.();
@@ -314,7 +314,7 @@ export class VaultIndex {
   /** 立即排空增量脏集（单测/证据脚本用；正常路径由 debounce 触发）。 */
   flushPending(): void {
     if (this.timer !== null) {
-      clearTimeout(this.timer);
+      window.clearTimeout(this.timer);
       this.timer = null;
     }
     this.flushPendingInternal();
@@ -409,7 +409,7 @@ export class VaultIndex {
     if (this.timer !== null) {
       return;
     }
-    this.timer = setTimeout(() => {
+    this.timer = window.setTimeout(() => {
       this.timer = null;
       if (this.rebuilding) {
         this.trailingRebuild = true;
@@ -430,7 +430,7 @@ export class VaultIndex {
     if (this.timer !== null) {
       return;
     }
-    this.timer = setTimeout(() => {
+    this.timer = window.setTimeout(() => {
       this.timer = null;
       this.rebuild();
     }, 0);

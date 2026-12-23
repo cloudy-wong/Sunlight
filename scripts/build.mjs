@@ -1,7 +1,7 @@
 // Sunlight build script (established during sunlight-maker T00).
 // ESBuild bundle: src/main.ts -> main.js (cjs, browser, obsidian external); src/styles.css -> styles.css.
 import { build } from "esbuild";
-import { readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
@@ -33,8 +33,21 @@ if (!code.startsWith(banner)) {
 }
 const baseCss = readFileSync(resolve(root, "src/styles.css"), "utf8");
 const lilacCss = readFileSync(resolve(root, "src/ui/lilac/lilac.css"), "utf8");
-writeFileSync(resolve(root, "styles.css"), `${baseCss.trimEnd()}\n\n${lilacCss}`);
+const auditDir = resolve(root, "src/ui/audit");
+const auditCss = existsSync(auditDir)
+  ? readdirSync(auditDir)
+      .filter((name) => name.endsWith(".css"))
+      .sort()
+      .map((name) => readFileSync(resolve(auditDir, name), "utf8").trimEnd())
+      .join("\n\n")
+  : "";
+writeFileSync(
+  resolve(root, "styles.css"),
+  `${baseCss.trimEnd()}\n\n${lilacCss}${auditCss ? `\n\n${auditCss}` : ""}`,
+);
 const stats = statSync(outPath);
 const outs = result.metafile ? Object.entries(result.metafile.outputs) : [];
-console.log(`[build] main.js ${stats.size} bytes; styles.css = src/styles.css + src/ui/lilac/lilac.css`);
+console.log(
+  `[build] main.js ${stats.size} bytes; styles.css = src/styles.css + src/ui/lilac/lilac.css${auditCss ? " + src/ui/audit/*.css" : ""}`,
+);
 for (const [name, info] of outs) console.log(`[build] ${name}: ${info.bytes} bytes`);

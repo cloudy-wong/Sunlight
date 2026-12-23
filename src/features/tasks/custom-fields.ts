@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * T34 · 自定义字段定义的纯逻辑：校验、增删改与单元格值解析。
  *
@@ -190,7 +191,7 @@ export function removeCustomField(preferences: SunlightPreferences, key: string)
   return {
     ok: true,
     preferences: { ...preferences, views: { ...views }, customFields: fields },
-    field: preferences.customFields[index] as CustomFieldPreference,
+    field: preferences.customFields[index],
   };
 }
 
@@ -210,9 +211,9 @@ function customCellDisplay(value: unknown): string {
     return "";
   }
   if (Array.isArray(value)) {
-    return value.map((item) => String(item)).join(", ");
+    return value.map((item) => stringifyUnknown(item)).join(", ");
   }
-  return String(value);
+  return stringifyUnknown(value);
 }
 
 /**
@@ -220,7 +221,7 @@ function customCellDisplay(value: unknown): string {
  * 空串表示删除该键（`value` 为 `undefined`），不写入空值。
  */
 export function validateCustomFieldValue(type: FieldType, raw: unknown): CustomCellValueResult {
-  const text = typeof raw === "string" ? raw.trim() : raw === undefined || raw === null ? "" : String(raw);
+  const text = typeof raw === "string" ? raw.trim() : raw === undefined || raw === null ? "" : stringifyUnknown(raw);
   if (type === "string") {
     if (text.length === 0) {
       return { ok: true, value: undefined, after: "" };

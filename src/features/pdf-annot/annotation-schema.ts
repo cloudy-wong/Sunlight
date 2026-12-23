@@ -204,7 +204,7 @@ export function parseAnnotation(input: unknown): ParseResult {
   if (rawQuote !== undefined && typeof rawQuote !== "string") {
     return { ok: false, code: "E-ANN-FM", field: "quote" };
   }
-  const quote = normalizeQuote(rawQuote as string | undefined);
+  const quote = normalizeQuote(rawQuote);
 
   const now = toIsoWithOffset();
   const rawCreated = fm["created"];

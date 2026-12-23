@@ -102,8 +102,10 @@ export function outlineFromCache(
   if (!Array.isArray(headings)) {
     return [];
   }
+  const list: readonly CachedHeadingLike[] = headings;
+
   return buildOutline(
-    headings.map((heading) => ({
+    list.map((heading) => ({
       level: clampLevel(Number(heading.level ?? 1)),
       text: typeof heading.heading === "string" ? heading.heading : "",
       line: Math.max(0, Math.trunc(Number(heading.position?.start?.line ?? 0))),
@@ -212,12 +214,9 @@ export function renderOutlinePanel(
   list.className = "sunlight-outline";
   for (const item of items) {
     const entry = doc.createElement("li");
-    entry.className = OUTLINE_ITEM_CLASS;
+    entry.className = `${OUTLINE_ITEM_CLASS} sl-outline-level-${item.level}`;
     entry.setAttribute?.("data-outline-line", String(item.line));
     entry.setAttribute?.("data-outline-level", String(item.level));
-    if (entry.style !== undefined) {
-      entry.style.paddingLeft = `${(item.level - 1) * 12}px`;
-    }
     entry.textContent = item.text;
     const targetLine = item.line;
     entry.addEventListener?.("click", () => {
@@ -233,8 +232,8 @@ export function renderOutlinePanel(
     root.scrollTop = restored;
   }
 
-  if (!SCROLL_BOUND.has(root as object)) {
-    SCROLL_BOUND.add(root as object);
+  if (!SCROLL_BOUND.has(root)) {
+    SCROLL_BOUND.add(root);
     const target = root;
     root.addEventListener?.("scroll", () => {
       const scrollTop = Number(target.scrollTop ?? 0);

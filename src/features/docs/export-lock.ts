@@ -63,7 +63,7 @@ export function lockPath(targetDir: string): string {
 }
 
 function defaultPid(): number {
-  const scope = globalThis as { process?: { pid?: number } };
+  const scope = window as { process?: { pid?: number } };
   return typeof scope.process?.pid === "number" ? scope.process.pid : 0;
 }
 

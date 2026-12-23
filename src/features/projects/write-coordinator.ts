@@ -200,7 +200,7 @@ export class ProjectWriteCoordinator {
       if (Date.now() >= deadline) {
         return false;
       }
-      await new Promise((resolve) => setTimeout(resolve, 16));
+      await new Promise((resolve) => window.setTimeout(resolve, 16));
     }
   }
 

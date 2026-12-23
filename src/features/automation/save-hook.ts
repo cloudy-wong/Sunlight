@@ -484,8 +484,8 @@ export interface SaveHookAttachment {
  */
 export function attachSaveHook(host: SaveHookHost): SaveHookAttachment {
   const hook = createSaveHook({
-    vault: host.app.vault as unknown as SaveVaultLike,
-    fileManager: host.app.fileManager as unknown as FrontMatterLike,
+    vault: host.app.vault,
+    fileManager: host.app.fileManager,
     settings: () => host.settings.automation,
     clock: systemClock,
     emit: appendEvent,
@@ -503,11 +503,11 @@ export function attachSaveHook(host: SaveHookHost): SaveHookAttachment {
 
   host.registerEvent(
     host.app.vault.on("modify", (file) => {
-      schedule(file as unknown as SaveFileLike);
+      schedule(file);
     }),
   );
 
-  (globalThis as Record<string, unknown>)["__SL_SAVE__"] = {
+  (window as unknown as Record<string, unknown>)["__SL_SAVE__"] = {
     hook,
     last: () => hook.last(),
     snapshot: () => hook.snapshot(),

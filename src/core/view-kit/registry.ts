@@ -72,7 +72,7 @@ export interface ViewRegistration {
  */
 let fallbackBus: EventBus | null = null;
 function sharedTaskBus(): EventBus {
-  const scope = globalThis as Record<string, unknown>;
+  const scope = window as unknown as Record<string, unknown>;
   const table = scope["__SL_TASK_TABLE__"] as { bus?: EventBus } | undefined;
   if (table !== undefined && table.bus !== undefined) {
     return table.bus;
@@ -92,7 +92,7 @@ function sharedTaskBus(): EventBus {
  * 命令也一并在这里注册，避免 `main.ts` 再涨行。
  */
 export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
-  (globalThis as Record<string, unknown>).__SL_SAME_SOURCE__ = () => exportSameSource(plugin.app);
+  (window as unknown as Record<string, unknown>).__SL_SAME_SOURCE__ = () => exportSameSource(plugin.app);
   // C-03 §4.4：甘特归 tasks，看板/项目面板归 projects；关闭时不注册视图与命令。
   const plan = planForSettings(plugin.settings);
   if (plan.tasks) {
@@ -129,7 +129,7 @@ export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
       callback: () => void openProjectPanel(plugin.app),
     });
     // P-33 证据入口：CDP 可在渲染进程里按项目名打开面板（不依赖当前活动笔记）。
-    (globalThis as Record<string, unknown>).__SL_PROJECT_PANEL__ = {
+    (window as unknown as Record<string, unknown>).__SL_PROJECT_PANEL__ = {
       viewType: PROJECT_PANEL_VIEW_TYPE,
       commandId: PROJECT_PANEL_COMMAND_ID,
       open: (project?: string) => openProjectPanel(plugin.app, { project }),
@@ -177,7 +177,7 @@ export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
   if (docsEnabled(plugin.settings)) {
     registrations.push({
       type: SLIDES_VIEW_TYPE,
-      create: (leaf) => new SlidesView(leaf as WorkspaceLeaf),
+      create: (leaf) => new SlidesView(leaf),
     });
     plugin.addCommand?.({
       id: SLIDES_COMMAND_ID,
@@ -189,7 +189,7 @@ export function viewRegistrations(plugin: ViewHost): ViewRegistration[] {
       addCommand: (command) => plugin.addCommand?.(command),
     });
     // CDP/GUI 证据入口（GUI-BRIDGE 的一部分，不对外承诺）：打开指定文件的幻灯片、翻页、读状态。
-    (globalThis as Record<string, unknown>).__SL_SLIDES__ = {
+    (window as unknown as Record<string, unknown>).__SL_SLIDES__ = {
       viewType: SLIDES_VIEW_TYPE,
       commandId: SLIDES_COMMAND_ID,
       open: (file?: string, page?: number) => openSlides(plugin.app, file, page),

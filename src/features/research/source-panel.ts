@@ -101,7 +101,7 @@ export class SourcesView extends ItemView {
     root.addClass("sl-sources");
     mountViewHeader(root, t("features.research.1ac84f5e"));
     this.listEl = root;
-    const rows = collectSourceRows(this.app as unknown as SourceAppLike);
+    const rows = collectSourceRows(this.app);
     if (rows.length === 0) {
       root.createEl("p", { text: t("features.research.a38099aa") });
       return;
@@ -207,11 +207,11 @@ export class SourcesView extends ItemView {
   private trackEditor(): void {
     const active = this.app.workspace.getActiveViewOfType(MarkdownView);
     if (active !== null) {
-      const host = active.containerEl.querySelector(".cm-content");
-      if (host instanceof HTMLElement) {
+      const host = active.containerEl.querySelector<HTMLElement>(".cm-content");
+      if (host !== null) {
         this.dropHost = host;
       }
-      this.dropEditor = active.editor as unknown as EditorLike;
+      this.dropEditor = active.editor;
       this.dropLeaf = active.leaf;
       return;
     }
@@ -223,8 +223,8 @@ export class SourcesView extends ItemView {
         containerEl?: HTMLElement;
         editor?: EditorLike;
       };
-      const host = view.containerEl?.querySelector?.(".cm-content");
-      if (host instanceof HTMLElement && view.editor !== undefined) {
+      const host = view.containerEl?.querySelector<HTMLElement>(".cm-content") ?? null;
+      if (host !== null && view.editor !== undefined) {
         this.dropHost = host;
         this.dropEditor = view.editor;
         this.dropLeaf = leaf;
@@ -260,5 +260,5 @@ export async function openSourcePanel(app: App): Promise<void> {
   const existing = app.workspace.getLeavesOfType(SOURCES_VIEW_TYPE);
   const leaf = existing[0] ?? app.workspace.getRightLeaf(false) ?? app.workspace.getLeaf(true);
   await leaf.setViewState({ type: SOURCES_VIEW_TYPE, active: true });
-  app.workspace.revealLeaf(leaf);
+  await app.workspace.revealLeaf(leaf);
 }

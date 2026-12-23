@@ -1,3 +1,4 @@
+import { asTFile } from "../../core/util/tfile";
 /**
  * P-48 · Publish 发布清单（覆盖 F6/L6 A5、A3 的清单点击）。
  *
@@ -10,7 +11,7 @@
  *    三分支，每项**恰好触发 1 次**通道调用（A3：12 次点击 = 12 次调用）。
  *  - 第 9 项文案含价格与手动发布三步，状态恒 `blocked-paid`（未订阅时）。
  */
-import { Modal, type App, type TFile } from "obsidian";
+import { Modal, type App } from "obsidian";
 import { t } from "../../core/i18n/index";
 import { applyModalA11y } from "../../core/a11y/dialog";
 
@@ -238,9 +239,9 @@ export function clickChecklistItem(item: ChecklistItem, channels: ChecklistChann
 export function appChecklistChannels(app: App): ChecklistChannels {
   return {
     openFile: (path: string): void => {
-      const file = app.vault.getAbstractFileByPath(path);
+      const file = asTFile(app.vault.getAbstractFileByPath(path));
       if (file !== null) {
-        void app.workspace.getLeaf(true).openFile(file as TFile);
+        void app.workspace.getLeaf(true).openFile(file);
       }
     },
     openSetting: (tab: string): void => {
@@ -281,7 +282,7 @@ export function renderChecklist(container: HTMLElement, items: readonly Checklis
     if (item.id === PUBLISH_ITEM_ID) {
       const note = row.createDiv({ cls: "sl-checklist-note" });
       note.createEl("strong", { text: t("features.docs.19d209fd") });
-      note.createEl("div", { cls: "sl-checklist-price", text: t("features.docs.1e5b1ae3", { v0: PUBLISH_PRICE_TEXT, v1: PUBLISH_PRICE_SOURCE }) });
+      note.createDiv({ cls: "sl-checklist-price", text: t("features.docs.1e5b1ae3", { v0: PUBLISH_PRICE_TEXT, v1: PUBLISH_PRICE_SOURCE }) });
       const steps = note.createEl("ol", { cls: "sl-checklist-steps" });
       for (const step of PUBLISH_MANUAL_STEPS) {
         steps.createEl("li", { text: step });

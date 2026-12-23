@@ -1,0 +1,259 @@
+/* Sunlight · audit CSS for gantt / query / bases / outline / chart views.
+   Appended after src/styles.css + src/ui/lilac/lilac.css by scripts/build.mjs. */
+
+/* ---- Query block / Bases result table (src/features/bases-query) ---- */
+.sl-query-table {
+  display: inline-block;
+  min-width: 100%;
+}
+
+.sl-query-table .sl-query-row {
+  white-space: nowrap;
+}
+
+.sl-query-table .sl-query-cell {
+  display: inline-block;
+  width: 120px;
+}
+
+.sl-query-result-scroll {
+  overflow-x: auto;
+}
+
+/* ---- Gantt view (src/features/tasks/gantt/gantt-view.ts) ---- */
+.sl-gantt-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.sl-gantt-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: var(--sl-gap-stack) 0 0;
+  border-bottom: 1px solid var(--sl-line-2, #e6e8eb);
+}
+
+.sl-gantt-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-gap-inline);
+  padding: 0 var(--sl-gap-inline) var(--sl-gap-stack);
+}
+
+.sl-gantt-range {
+  font-size: var(--sl-text-meta);
+  min-width: 11.25rem;
+}
+
+/* .sl-gantt-zoom font-size comes from styles.css; keep explicit 400/700 from the old inline writes. */
+.sl-gantt-zoom {
+  font-weight: 400;
+}
+
+.sl-gantt-zoom.is-active {
+  font-weight: 700;
+}
+
+.sl-gantt-apply-shifts {
+  font-size: var(--sl-text-meta);
+}
+
+.sl-gantt-ticks {
+  position: relative;
+  overflow: hidden;
+  height: var(--sl-space-6);
+  width: 100%;
+}
+
+.sl-gantt-ticks-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+}
+
+.sl-gantt-tick {
+  position: absolute;
+  top: 0;
+  font-size: var(--sl-text-micro);
+  color: var(--sl-ink-2, #5b6270);
+  border-left: 1px solid var(--sl-line-2, #e6e8eb);
+  padding-left: var(--sl-space-1);
+}
+
+.sl-gantt-banner {
+  padding: var(--sl-pad-control-y) var(--sl-pad-control-x);
+  font-size: var(--sl-text-meta);
+  color: var(--sl-ink-2, #5b6270);
+}
+
+.sl-gantt-banner.sl-gantt-banner-cycle {
+  color: var(--sl-ink-danger, #b42318);
+}
+
+.sl-gantt-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sl-gantt-labels {
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 var(--sl-gantt-label-w, 180px);
+  width: var(--sl-gantt-label-w, 180px);
+}
+
+.sl-gantt-labels-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+.sl-gantt-scroller {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}
+
+.sl-gantt-canvas {
+  position: relative;
+}
+
+.sl-gantt-canvas.sl-gantt-canvas-grid {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--sl-line-2, #e6e8eb) 0 1px,
+    transparent 1px var(--sl-gantt-day-width)
+  );
+}
+
+.sl-gantt-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.sl-gantt-arrows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sl-gantt-skeleton-row {
+  align-items: center;
+  display: flex;
+  gap: var(--sl-gap-inline);
+  height: var(--sl-skel-h, 28px);
+}
+
+.sl-gantt-skeleton-label,
+.sl-gantt-skeleton-bar {
+  height: var(--sl-space-3);
+  background: var(--sl-line-2, #e6e8eb);
+  border-radius: var(--sl-radius-xs, 4px);
+}
+
+.sl-gantt-skeleton-label {
+  width: var(--sl-skel-label-w, 60px);
+}
+
+.sl-gantt-skeleton-bar {
+  margin-left: var(--sl-skel-ml, 24px);
+  width: var(--sl-skel-w, 90px);
+}
+
+/* GANTT_ROW_HEIGHT = 28, LABEL_WIDTH = 180, BAR_HEIGHT = 18, BAR_TOP = 5 in gantt-view.ts. */
+.sl-gantt-label {
+  position: absolute;
+  left: 0;
+  width: 180px;
+  height: 28px;
+  line-height: 28px;
+  padding: 0 var(--sl-space-3);
+  box-sizing: border-box;
+  font-size: var(--sl-text-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--sl-line-2, #e6e8eb);
+  color: var(--sl-ink-1, #1f1f1f);
+}
+
+.sl-gantt-label.sl-gantt-label-blocked {
+  color: var(--sl-ink-2, #5b6270);
+}
+
+.sl-gantt-row {
+  position: absolute;
+  left: 0;
+  height: 28px;
+  border-bottom: 1px solid var(--sl-line-2, #e6e8eb);
+}
+
+.sl-gantt-bar {
+  position: absolute;
+  height: 18px;
+  top: 5px;
+  border-radius: var(--sl-radius-xs, 4px);
+  opacity: 1;
+}
+
+.sl-gantt-bar.sl-gantt-bar-blocked {
+  opacity: 0.55;
+}
+
+.sl-gantt-bar.sl-gantt-bar-dep-missing {
+  border-right: 2px dashed var(--sl-ink-danger, #b42318);
+}
+
+.sl-gantt-bar.sl-gantt-bar-bad-range {
+  outline: 1px dashed var(--sl-ink-danger, #b42318);
+}
+
+.sl-gantt-bar-handle {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: var(--sl-gap-inline);
+  height: 100%;
+  cursor: ew-resize;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sl-gantt-shifted {
+  position: absolute;
+  top: 5px;
+  font-size: var(--sl-text-micro);
+  line-height: 18px;
+  color: var(--sl-ink-2, #5b6270);
+}
+
+/* ---- Research outline panel / modal (src/features/research) ---- */
+.sunlight-outline-item.sl-outline-level-1 { padding-left: 0; }
+.sunlight-outline-item.sl-outline-level-2 { padding-left: 12px; }
+.sunlight-outline-item.sl-outline-level-3 { padding-left: 24px; }
+.sunlight-outline-item.sl-outline-level-4 { padding-left: 36px; }
+.sunlight-outline-item.sl-outline-level-5 { padding-left: 48px; }
+.sunlight-outline-item.sl-outline-level-6 { padding-left: 60px; }
+
+.sl-outline-list .sl-outline-item.sl-outline-level-1 { padding-left: 6px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-2 { padding-left: 18px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-3 { padding-left: 30px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-4 { padding-left: 42px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-5 { padding-left: 54px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-6 { padding-left: 66px; }
+
+/* ---- Life OS chart axis labels (src/features/life-os/chart.ts) ---- */
+.sl-lifeos-axis-label {
+  fill: var(--sl-ink-2, #5b6270);
+}

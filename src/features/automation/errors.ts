@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 // Sunlight · P-37 · 自动化错误码、优先级与证据日志（C-08 §8 / 附录边界表）
 //
 // 错误码优先级（附录「算法」）：`AU02 > AU03 > AU01 > AU04 > AU05`。
@@ -83,7 +84,7 @@ export function isPermissionError(error: unknown): boolean {
   if (error === null || error === undefined) {
     return false;
   }
-  const text = error instanceof Error ? `${error.name}: ${error.message}` : String(error);
+  const text = error instanceof Error ? `${error.name}: ${error.message}` : stringifyUnknown(error);
   const code = (error as { code?: unknown }).code;
   if (typeof code === "string" && /^(EACCES|EPERM|EROFS)$/u.test(code)) {
     return true;
@@ -166,7 +167,7 @@ export function appendCodeLog(line: AutomationLogLine): boolean {
   } catch (error) {
     if (!warnedWriteFailure) {
       warnedWriteFailure = true;
-      console.warn(`[sunlight] 错误码日志写入失败（继续运行）：${String(error)}`);
+      console.warn(`[sunlight] 错误码日志写入失败（继续运行）：${stringifyUnknown(error)}`);
     }
     return false;
   }
@@ -184,5 +185,5 @@ export function describeError(error: unknown): string {
   if (error instanceof Error) {
     return `${error.name}: ${error.message}`;
   }
-  return String(error);
+  return stringifyUnknown(error);
 }

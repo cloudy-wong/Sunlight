@@ -50,40 +50,6 @@ export function isNarrowFollowupViewport(width: number, isMobile = false): boole
   return isMobile || (Number.isFinite(width) && width > 0 && width <= FOLLOWUP_MOBILE_BREAKPOINT);
 }
 
-function applyRowChrome(el: HTMLElement, mobile: boolean): void {
-  el.addClass("sl-followup-row");
-  el.style.display = "flex";
-  // 窄屏：标题/三字段/按钮分三行铺满宽度（按钮不换行、不出界）；桌面：单行 + 右侧按钮组。
-  el.style.flexDirection = mobile ? "column" : "row";
-  el.style.flexWrap = "nowrap";
-  el.style.alignItems = mobile ? "stretch" : "center";
-  el.style.gap = "var(--sl-gap-inline)";
-  el.style.width = "100%";
-  el.style.maxWidth = "100%";
-  el.style.minWidth = "0";
-  // 列方向 flex 容器里默认 flex-shrink:1 会把三行内容压回 44px（实测），行必须不缩。
-  el.style.flex = "0 0 auto";
-  el.style.boxSizing = "border-box";
-  el.style.minHeight = `${FOLLOWUP_ROW_MIN_HEIGHT}px`;
-  // R2-E1：不再裁切整行——悬空引用/长字段允许换行，卡片高度自适应（窄屏仍靠列宽与省略号收口）。
-  el.style.overflow = "visible";
-}
-
-function applyButtonChrome(button: HTMLElement, mobile: boolean): void {
-  // 窄屏：两枚按钮等分整行，触控区 ≥44（卡面 A3 不许缩）；桌面：72×26 小按钮靠右，
-  // 不再用 88 宽撑满一行（R2-F1：按钮比卡片文字更「重」会抢视线）。
-  button.style.flex = mobile ? "1 1 0" : "0 0 auto";
-  button.style.minWidth = mobile ? `${FOLLOWUP_TOUCH_TARGET}px` : `${FOLLOWUP_ACTION_WIDTH}px`;
-  button.style.minHeight = mobile ? `${FOLLOWUP_TOUCH_TARGET}px` : "var(--sl-control-h-sm)";
-  button.style.height = mobile ? "" : "var(--sl-control-h-sm)";
-  button.style.padding = mobile ? "0 var(--sl-space-3)" : "0 var(--sl-space-2)";
-  button.style.boxSizing = "border-box";
-  button.style.whiteSpace = "nowrap";
-  button.style.overflow = "hidden";
-  button.style.textOverflow = "clip";
-  button.style.fontSize = "var(--sl-text-meta)";
-}
-
 /**
  * 渲染一整份「该联系谁」列表到 `container`。
  * 返回的 `stats` 是**模型侧**计数；真实像素（行高/按钮矩形/scrollWidth）由 CDP 侧量。
@@ -92,34 +58,25 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
   const mobile = state.mode === "mobile";
   container.addClass("sl-followup-list");
   container.setAttribute("data-mode", mobile ? "mobile" : "desktop");
-  container.style.width = "100%";
-  container.style.maxWidth = "100%";
-  container.style.minWidth = "0";
-  container.style.boxSizing = "border-box";
 
   const { list } = state;
   let buttons = 0;
 
   if (list.empty && list.never.length === 0) {
-    const empty = container.createDiv({ cls: "sl-followup-empty", text: FOLLOWUP_EMPTY_TEXT });
+    const empty = container.createDiv({ cls: "sl-followup-empty sl-followup-empty-panel", text: FOLLOWUP_EMPTY_TEXT });
     empty.setAttribute("data-empty", FOLLOWUP_EMPTY_CODE);
-    empty.style.padding = "var(--sl-pad-panel) var(--sl-gap-inline)";
-    empty.style.textAlign = "center";
     return { rows: 0, neverRows: 0, buttons: 0, rowHeight: FOLLOWUP_ROW_MIN_HEIGHT, empty: true };
   }
 
   if (list.empty) {
     const empty = container.createDiv({ cls: "sl-followup-empty", text: FOLLOWUP_EMPTY_TEXT });
     empty.setAttribute("data-empty", FOLLOWUP_EMPTY_CODE);
-    empty.style.padding = "var(--sl-gap-inline)";
-    empty.style.textAlign = "center";
     buttons = 0;
   }
 
   for (let index = 0; index < list.rows.length; index += 1) {
-    const row = list.rows[index] as FollowupRow;
-    const rowEl = container.createDiv({ cls: "sl-followup-item" });
-    applyRowChrome(rowEl, mobile);
+    const row = list.rows[index];
+    const rowEl = container.createDiv({ cls: "sl-followup-item sl-followup-row" });
     rowEl.setAttribute("data-row", String(index + 1));
     rowEl.setAttribute("data-path", row.path);
     rowEl.setAttribute("data-last-contact", row.last_contact);
@@ -136,65 +93,36 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
     rowEl.setAttribute("data-dangling-total", String(row.dangling_total ?? 0));
 
     const info = rowEl.createDiv({ cls: "sl-followup-info" });
-    info.style.flex = mobile ? "1 1 auto" : "1 1 0";
-    info.style.width = mobile ? "100%" : "";
-    info.style.minWidth = "0";
-    info.style.overflow = "hidden";
-    info.style.display = "flex";
-    info.style.flexDirection = "column";
-    info.style.gap = "var(--sl-gap-micro)";
 
     const title = info.createDiv({ cls: "sl-followup-title" });
     // 同名不同人（A1）：身份冲突时展示名带路径，列表出现两次也分得清。
     title.setText(row.identity_display ?? row.title);
-    title.style.overflow = "hidden";
-    title.style.textOverflow = "ellipsis";
-    title.style.whiteSpace = "nowrap";
 
     const fields = followupRowFields(row);
     const meta = info.createDiv({ cls: "sl-followup-meta" });
-    meta.style.display = "flex";
-    meta.style.flexWrap = "wrap";
-    meta.style.gap = "var(--sl-gap-inline)";
-    meta.style.minWidth = "0";
-    meta.style.fontSize = "var(--sl-text-meta)";
-    meta.style.overflow = "hidden";
 
-    const lastContact = meta.createEl("span", { cls: "sl-followup-field" });
+    const lastContact = meta.createSpan({ cls: "sl-followup-field" });
     lastContact.setAttribute("data-field", "last-contact");
     lastContact.setText(t("features.crm.8f26f1be", { v0: fields.last_contact }));
-    lastContact.style.whiteSpace = "nowrap";
 
-    const cadence = meta.createEl("span", { cls: "sl-followup-field" });
+    const cadence = meta.createSpan({ cls: "sl-followup-field" });
     cadence.setAttribute("data-field", "cadence");
     cadence.setText(fields.cadence_label);
-    cadence.style.whiteSpace = "nowrap";
 
-    const overdue = meta.createEl("span", { cls: "sl-followup-field sl-followup-overdue" });
+    const overdue = meta.createSpan({ cls: "sl-followup-field sl-followup-overdue" });
     overdue.setAttribute("data-field", "overdue");
     overdue.setText(fields.overdue_label);
-    overdue.style.whiteSpace = "nowrap";
-    overdue.style.color = "var(--sl-color-danger, #d33)";
 
     // R2-F1：悬空/失效引用**不在列表显示**（2026-12-10 用户反馈：这是错误信息，不许出现在 CRM 视图）。
     // 判定仍保留在行上的 `data-dangling*`（证据可读），只是不再渲染标签与缺失引用路径。
 
+    // 行/按钮/按钮组的布局样式在 src/ui/audit/crm-library.css（按 [data-mode] 区分窄屏与桌面）。
     const actions = rowEl.createDiv({ cls: "sl-followup-actions" });
-    actions.style.display = "flex";
-    actions.style.flexWrap = "nowrap";
-    actions.style.flex = mobile ? "0 0 auto" : `0 0 ${FOLLOWUP_BUTTON_GROUP_WIDTH}px`;
-    actions.style.width = mobile ? "100%" : "";
-    // R2-F1：按钮与卡片正文之间留 16 的呼吸位（此前只有行 gap 的 8，看着像「贴在文字上」）。
-    actions.style.paddingLeft = mobile ? "" : "var(--sl-gap-view)";
-    actions.style.gap = "var(--sl-gap-inline)";
-    actions.style.minWidth = "0";
-    actions.style.boxSizing = "border-box";
 
     const contacted = actions.createEl("button", { cls: "sl-followup-action", text: FOLLOWUP_BUTTON_CONTACT });
     contacted.setAttribute("data-action", "contacted");
     contacted.setAttribute("data-path", row.path);
     contacted.setAttribute("aria-label", t("features.crm.786ead0a", { v0: row.title }));
-    applyButtonChrome(contacted, mobile);
     contacted.addEventListener("click", () => state.onContacted?.(row));
     buttons += 1;
 
@@ -203,7 +131,6 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
     notContact.setAttribute("data-path", row.path);
     notContact.setAttribute("data-source", row.source ?? "");
     notContact.setAttribute("aria-label", t("features.crm.fefd3e38", { v0: row.source ?? t("features.crm.3276d622") }));
-    applyButtonChrome(notContact, mobile);
     notContact.addEventListener("click", () => state.onNotContact?.(row));
     buttons += 1;
   }
@@ -212,11 +139,8 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
     const header = container.createDiv({ cls: "sl-followup-never-header" });
     header.setText(`${FOLLOWUP_NEVER_LABEL} · ${list.never.length}`);
     header.setAttribute("data-group", "never");
-    header.style.padding = "var(--sl-gap-inline) 0 var(--sl-gap-stack)";
-    header.style.fontWeight = "600";
     for (const row of list.never) {
-      const neverEl = container.createDiv({ cls: "sl-followup-never-item" });
-      applyRowChrome(neverEl, mobile);
+      const neverEl = container.createDiv({ cls: "sl-followup-never-item sl-followup-row" });
       neverEl.setAttribute("data-never-path", row.path);
       neverEl.setAttribute("data-cadence", String(row.cadence_days));
       neverEl.setAttribute("data-identity-id", row.identity_id ?? row.path);
@@ -225,14 +149,9 @@ export function mountFollowupList(container: HTMLElement, state: FollowupListSta
       neverEl.setAttribute("data-missing-link", row.missing_link === true ? "true" : "false");
       const label = neverEl.createDiv({ cls: "sl-followup-title" });
       label.setText(`${row.identity_display ?? row.title} · ${FOLLOWUP_NEVER_LABEL}`);
-      label.style.overflow = "hidden";
-      label.style.textOverflow = "ellipsis";
-      label.style.whiteSpace = "nowrap";
       const cadence = neverEl.createDiv({ cls: "sl-followup-meta" });
       // R2-F1：同样不显示悬空/失效引用（错误信息不进 CRM 视图），只留 `data-dangling*`。
       cadence.setText(t("features.crm.eaa756dd", { v0: row.cadence_days }));
-      cadence.style.whiteSpace = "nowrap";
-      cadence.style.fontSize = "var(--sl-text-meta)";
     }
   }
 

@@ -110,17 +110,17 @@ export class SunlightBasesView extends BasesView {
       head === undefined
         ? [{ property: "priority", direction: "DESC" }]
         : [{ property: head.property, direction: head.direction === "DESC" ? "ASC" : "DESC" }];
-    const queue = ((globalThis as Record<string, unknown>).__SL_BASE_REBASE__ ?? []) as Array<Record<string, unknown>>;
+    const queue = ((window as unknown as Record<string, unknown>).__SL_BASE_REBASE__ ?? []) as Array<Record<string, unknown>>;
     try {
       const result = await rebaseBaseWrite(vaultBaseStore(this.app, file.path), file.path, [{ name, sort: next }]);
       queue.push({ at: Date.now(), path: file.path, name, next, ...result });
-      (globalThis as Record<string, unknown>).__SL_BASE_REBASE__ = queue;
+      (window as unknown as Record<string, unknown>).__SL_BASE_REBASE__ = queue;
       const bar = this.containerEl.querySelector(".sl-bases-toolbar");
       const banner = bar === null ? null : bar.createDiv({ cls: "sl-bases-sort-result" });
       banner?.setText(t("features.bases-query.aa60197f", { v0: next[0]?.property, v1: next[0]?.direction, v2: result.lost }));
     } catch (error) {
       queue.push({ at: Date.now(), path: file.path, name, next, ok: false, error: String(error) });
-      (globalThis as Record<string, unknown>).__SL_BASE_REBASE__ = queue;
+      (window as unknown as Record<string, unknown>).__SL_BASE_REBASE__ = queue;
     }
   }
 
@@ -145,7 +145,7 @@ export class SunlightBasesView extends BasesView {
     for (const propertyId of order) {
       const cell = header.createDiv({ cls: "sl-bases-cell" });
       cell.setText(this.config.getDisplayName(propertyId));
-      cell.style.setProperty("--sl-col-width", `${this.widthsByProperty.get(propertyId) ?? 160}px`);
+      cell.setCssProps({ "--sl-col-width": `${this.widthsByProperty.get(propertyId) ?? 160}px` });
     }
     for (const entry of rows) {
       const row = table.createDiv({ cls: "sl-bases-row" });
@@ -154,12 +154,12 @@ export class SunlightBasesView extends BasesView {
       for (const propertyId of order) {
         const cell = row.createDiv({ cls: "sl-bases-cell" });
         cell.setText(valueText(entry, propertyId));
-        cell.style.setProperty("--sl-col-width", `${this.widthsByProperty.get(propertyId) ?? 160}px`);
+        cell.setCssProps({ "--sl-col-width": `${this.widthsByProperty.get(propertyId) ?? 160}px` });
       }
     }
     const file = currentBaseFile(this.controllerRef);
     this.renderSortControl();
-    (globalThis as Record<string, unknown>).__SL_BASES_STATS__ = {
+    (window as unknown as Record<string, unknown>).__SL_BASES_STATS__ = {
       viewId: SUNLIGHT_BASES_VIEW_TYPE,
       path: file === null ? null : file.path,
       updates: this.updates,

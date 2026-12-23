@@ -5,7 +5,8 @@
  * 这里用自绘底部面板，筛选状态存在视图内存 + `getViewState()` 序列化：
  *  - 点击选项 = 立即生效（`onChange`），面板重开按当前状态回显；
  *  - 面板高度 `max-height: min(60vh, 400px)`（667 视口下 ≤400px）；
- *  - 关闭按钮与选项统一 `.touch-target`（min 44×44），由 `styles.css` 兜底、渲染时也写内联尺寸。
+ *  - 关闭按钮与选项统一 `.touch-target`（min 44×44），由 `styles.css` 兜底；面板定位与高度在
+ *    `src/ui/audit/crm-library.css` 的 `.sl-filter-sheet` 里。
  *
  * 纯逻辑（`normalizeFilterState` / `filterStateToFilters` / `filterChipLabel`）不碰 DOM，Node 单测直跑；
  * DOM 构造接受宿主元素（Obsidian 的 `createDiv/createEl` 扩展在 HTMLElement 上），单测用 FakeEl 替身。
@@ -177,11 +178,11 @@ export interface FilterSheetOptions {
 }
 
 function defaultHost(): HTMLElement {
-  const doc = (globalThis as { document?: Document }).document;
+  const doc = (window as unknown as { document?: Document }).document;
   if (doc === undefined) {
     throw new Error("buildFilterSheet 需要 DOM（Node 单测请传 options.host）");
   }
-  return doc.createElement("div");
+  return createDiv();
 }
 
 /**
@@ -195,14 +196,6 @@ export function buildFilterSheet(initial: FilterState, options: FilterSheetOptio
 
   const root = host.createDiv({ cls: "sl-filter-sheet" });
   root.setAttribute("data-filter-sheet", "1");
-  root.style.position = "absolute";
-  root.style.left = "0";
-  root.style.right = "0";
-  root.style.bottom = "0";
-  root.style.maxHeight = FILTER_PANEL_MAX_HEIGHT;
-  root.style.overflowY = "auto";
-  root.style.boxSizing = "border-box";
-  root.style.zIndex = "30";
 
   const header = root.createDiv({ cls: "sl-filter-header" });
   header.createDiv({ cls: "sl-filter-title", text: t("features.library.dcce9a14") });

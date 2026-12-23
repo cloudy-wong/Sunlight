@@ -102,12 +102,12 @@ export interface AnchorScrollResult {
 
 function nextFrame(): Promise<void> {
   return new Promise((resolve) => {
-    const raf = (globalThis as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame;
+    const raf = (window as { requestAnimationFrame?: (cb: () => void) => number }).requestAnimationFrame;
     if (typeof raf === "function") {
       raf(() => resolve());
       return;
     }
-    setTimeout(resolve, 0);
+    window.setTimeout(resolve, 0);
   });
 }
 

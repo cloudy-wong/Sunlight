@@ -5205,7 +5205,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
  * 2. Surfaces, host variables, typography, focus & motion
  * -------------------------------------------------------------------------- */
 .workspace-leaf-content[data-type^="sunlight-"],
-.vertical-tab-content:has(.sl-settings-group) {
+.sunlight-settings {
   background-color: var(--lilac-color-background);
   background-image: var(--lilac-page-pattern);
   color: var(--lilac-color-text);
@@ -5257,7 +5257,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 
 /* Shared control skins: secondary / primary / soft / ghost pills */
 .workspace-leaf-content[data-type^="sunlight-"] button:not(.clickable-icon),
-.vertical-tab-content:has(.sl-settings-group) button:not(.clickable-icon),
+.sunlight-settings button:not(.clickable-icon),
 .modal.sl-lilac-modal button {
   background: var(--lilac-color-surface);
   border: 1px solid var(--lilac-color-border-strong);
@@ -5278,7 +5278,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
     color var(--lilac-duration-fast) var(--lilac-ease-standard);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button:not(.clickable-icon):hover:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) button:not(.clickable-icon):hover:not(:disabled),
+.sunlight-settings button:not(.clickable-icon):hover:not(:disabled),
 .modal.sl-lilac-modal button:hover:not(:disabled) {
   background: var(--lilac-primary-softer);
   border-color: var(--lilac-color-primary);
@@ -5287,12 +5287,12 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   transform: translateY(-1px);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button:not(.clickable-icon):active:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) button:not(.clickable-icon):active:not(:disabled) {
+.sunlight-settings button:not(.clickable-icon):active:not(:disabled) {
   transform: scale(0.97);
   box-shadow: none;
 }
 .workspace-leaf-content[data-type^="sunlight-"] button:disabled,
-.vertical-tab-content:has(.sl-settings-group) button:disabled {
+.sunlight-settings button:disabled {
   box-shadow: none;
   cursor: not-allowed;
   opacity: 0.56;
@@ -5301,20 +5301,20 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 .workspace-leaf-content[data-type^="sunlight-"] button.mod-cta,
 .workspace-leaf-content[data-type^="sunlight-"] button[data-action="sort-apply"],
 .workspace-leaf-content[data-type^="sunlight-"] button[data-action="empty-clear-filters"],
-.vertical-tab-content:has(.sl-settings-group) button.mod-cta {
+.sunlight-settings button.mod-cta {
   background: var(--lilac-color-primary);
   border-color: transparent;
   box-shadow: 0 10px 20px -14px var(--lilac-color-primary);
   color: var(--lilac-color-on-primary);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button.mod-cta:hover:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) button.mod-cta:hover:not(:disabled) {
+.sunlight-settings button.mod-cta:hover:not(:disabled) {
   background: var(--lilac-color-primary);
   color: var(--lilac-color-on-primary);
   transform: translateY(-1px);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button.mod-warning,
-.vertical-tab-content:has(.sl-settings-group) button.mod-warning,
+.sunlight-settings button.mod-warning,
 .modal.sl-lilac-modal button.mod-warning {
   background: var(--lilac-color-danger);
   border-color: transparent;
@@ -5331,7 +5331,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   input[type="text"], input[type="search"], input[type="number"], input[type="date"],
   input:not([type]), select, textarea
 ),
-.vertical-tab-content:has(.sl-settings-group) :is(
+.sunlight-settings :is(
   input[type="text"], input[type="search"], input[type="number"], input[type="date"],
   input:not([type]), select, textarea
 ),
@@ -5355,11 +5355,11 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   padding: 10px 12px;
 }
 .workspace-leaf-content[data-type^="sunlight-"] :is(input, select, textarea):hover:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) :is(input, select, textarea):hover:not(:disabled) {
+.sunlight-settings :is(input, select, textarea):hover:not(:disabled) {
   border-color: var(--lilac-color-primary);
 }
 .workspace-leaf-content[data-type^="sunlight-"] :is(input, select, textarea):focus,
-.vertical-tab-content:has(.sl-settings-group) :is(input, select, textarea):focus,
+.sunlight-settings :is(input, select, textarea):focus,
 .modal.sl-lilac-modal :is(input, select, textarea):focus {
   border-color: var(--lilac-color-primary);
   box-shadow: var(--lilac-focus-ring);
@@ -5375,7 +5375,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 
 /* Focus rings for every interactive element inside plugin views */
 .workspace-leaf-content[data-type^="sunlight-"] :is(a, button, input, select, textarea, [tabindex]):focus-visible,
-.vertical-tab-content:has(.sl-settings-group) :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+.sunlight-settings :is(a, button, input, select, textarea, [tabindex]):focus-visible {
   box-shadow: var(--lilac-focus-ring);
   outline: none;
 }
@@ -6655,12 +6655,12 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 /* --------------------------------------------------------------------------
  * 6. Settings tab, custom fields, template editor
  * -------------------------------------------------------------------------- */
-.vertical-tab-content:has(.sl-settings-group) {
+.sunlight-settings {
   max-width: 920px;
   padding: 20px 28px 56px;
 }
 .sl-settings-tab h2,
-.vertical-tab-content:has(.sl-settings-group) > h2 {
+.sunlight-settings > h2 {
   color: var(--lilac-color-text);
   font-family: var(--lilac-font-display);
   font-size: var(--lilac-text-3xl);
@@ -6980,12 +6980,12 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .workspace-leaf-content[data-type^="sunlight-"] *,
-  .vertical-tab-content:has(.sl-settings-group) * {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
+  body[class] .workspace-leaf-content[data-type^="sunlight-"] *,
+  body[class] .sunlight-settings * {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+    transition-duration: 0.001ms;
   }
   .sl-workbench-section:hover,
   .sl-followup-item:hover,
@@ -6995,9 +6995,9 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   }
 }
 body[data-lilac-motion="reduced"] .workspace-leaf-content[data-type^="sunlight-"] *,
-body[data-lilac-motion="reduced"] .vertical-tab-content:has(.sl-settings-group) * {
-  animation-duration: 0.001ms !important;
-  transition-duration: 0.001ms !important;
+body[data-lilac-motion="reduced"] .sunlight-settings * {
+  animation-duration: 0.001ms;
+  transition-duration: 0.001ms;
 }
 
 /* --------------------------------------------------------------------------
@@ -7686,4 +7686,815 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   .sl-task-table-row .sl-col-due { min-width: 96px; }
   .sl-task-table-head .sl-col-owner,
   .sl-task-table-row .sl-col-owner { min-width: 72px; }
+}
+
+
+/* ==========================================================================
+ * Audit cleanup: CRM follow-up list, library mobile list, library filter sheet
+ *
+ * These rules replace direct inline style writes that previously lived in
+ * src/features/crm/mobile-list.ts, src/features/crm/followup-view.ts,
+ * src/features/library/mobile-list.ts and
+ * src/features/library/filter-sheet.ts. Values mirror the former inline
+ * declarations so layout stays identical. scripts/build.mjs appends this file
+ * after src/styles.css and src/ui/lilac/lilac.css, so equal-specificity rules
+ * here win the cascade exactly as the inline styles used to.
+ * ========================================================================== */
+
+/* ---------- CRM follow-up view shell ---------- */
+.sl-followup {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-followup-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  min-width: 0;
+  overflow-y: auto;
+}
+
+/* ---------- CRM follow-up list ---------- */
+.sl-followup-list {
+  box-sizing: border-box;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.sl-followup-row {
+  box-sizing: border-box;
+  display: flex;
+  flex: 0 0 auto;
+  flex-wrap: nowrap;
+  gap: var(--sl-gap-inline);
+  max-width: 100%;
+  min-height: 44px; /* FOLLOWUP_ROW_MIN_HEIGHT */
+  min-width: 0;
+  overflow: visible;
+  width: 100%;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-row {
+  align-items: stretch;
+  flex-direction: column;
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-row {
+  align-items: center;
+  flex-direction: row;
+}
+
+.sl-followup-info {
+  display: flex;
+  flex: 1 1 0;
+  flex-direction: column;
+  gap: var(--sl-gap-micro);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-info {
+  flex: 1 1 auto;
+  width: 100%;
+}
+
+.sl-followup-title {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sl-followup-meta {
+  display: flex;
+  flex-wrap: wrap;
+  font-size: var(--sl-text-meta);
+  gap: var(--sl-gap-inline);
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-followup-field {
+  white-space: nowrap;
+}
+
+.sl-followup-overdue {
+  color: var(--sl-color-danger, #d33);
+  white-space: nowrap;
+}
+
+.sl-followup-actions {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: var(--sl-gap-inline);
+  justify-content: flex-end;
+  min-width: 0;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-actions {
+  flex: 0 0 auto;
+  width: 100%;
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-actions {
+  flex: 0 0 168px; /* FOLLOWUP_BUTTON_GROUP_WIDTH */
+  padding-left: var(--sl-gap-view);
+}
+
+/* Font/overflow need mode-level specificity to beat the workspace-scoped
+   (`[data-type^="sunlight-"]`) action rules that appear earlier. */
+.sl-followup-list[data-mode] .sl-followup-action {
+  box-sizing: border-box;
+  font-size: var(--sl-text-meta);
+  overflow: hidden;
+  text-overflow: clip;
+  white-space: nowrap;
+}
+
+.sl-followup-list[data-mode="mobile"] .sl-followup-action {
+  flex: 1 1 0;
+  min-height: 44px; /* FOLLOWUP_TOUCH_TARGET */
+  min-width: 44px; /* FOLLOWUP_TOUCH_TARGET */
+  padding: 0 var(--sl-space-3);
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-action {
+  flex: 0 0 auto;
+  height: var(--sl-control-h-sm);
+  min-height: var(--sl-control-h-sm);
+  min-width: 72px; /* FOLLOWUP_ACTION_WIDTH */
+  padding: 0 var(--sl-space-2);
+}
+
+.sl-followup-list[data-mode="desktop"] .sl-followup-never-header,
+.sl-followup-list[data-mode="mobile"] .sl-followup-never-header {
+  font-weight: 600;
+  padding: var(--sl-gap-inline) 0 var(--sl-gap-stack);
+}
+
+.sl-followup-empty {
+  padding: var(--sl-gap-inline);
+  text-align: center;
+}
+
+.sl-followup-empty.sl-followup-empty-panel {
+  padding: var(--sl-pad-panel) var(--sl-gap-inline);
+}
+
+/* ---------- Library mobile list ---------- */
+.sl-library-mobile {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-width: 100%;
+  min-width: 0;
+  width: 100%;
+}
+
+.sl-library-mobile .sl-library-row {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  gap: var(--sl-gap-inline);
+  height: 56px; /* MOBILE_ROW_HEIGHT */
+  max-width: 100%;
+  min-height: 56px; /* MOBILE_ROW_HEIGHT */
+  overflow: hidden;
+  width: 100%;
+}
+
+.sl-library-mobile .sl-library-cover {
+  border-radius: var(--sl-radius-xs, 4px);
+  box-sizing: border-box;
+  flex: 0 0 40px; /* MOBILE_COVER_SIZE */
+  height: 40px; /* MOBILE_COVER_SIZE */
+  overflow: hidden;
+  width: 40px; /* MOBILE_COVER_SIZE */
+}
+
+.sl-library-mobile .sl-library-cover[data-cover-state="cached"] {
+  background-image: var(--sl-cover-image);
+  background-position: center;
+  background-size: cover;
+}
+
+.sl-library-mobile .sl-library-main {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+}
+
+.sl-library-mobile .sl-library-title {
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2; /* MOBILE_TITLE_CLAMP */
+  display: -webkit-box;
+  overflow: hidden;
+  overflow-wrap: anywhere;
+}
+
+.sl-library-mobile .sl-library-rating .sl-library-star,
+.sl-library-mobile .sl-library-rating .sl-library-rate-decrease {
+  flex: 0 0 44px; /* TOUCH_TARGET_SIZE */
+  height: 44px; /* TOUCH_TARGET_SIZE */
+  width: 44px; /* TOUCH_TARGET_SIZE */
+}
+
+.sl-library-spacer {
+  flex: 0 0 auto;
+}
+
+.sl-library-empty {
+  padding: var(--sl-pad-panel) var(--sl-gap-inline);
+  text-align: center;
+}
+
+/* ---------- Library filter sheet ---------- */
+.sl-filter-sheet {
+  bottom: 0;
+  box-sizing: border-box;
+  left: 0;
+  max-height: min(60vh, 400px); /* FILTER_PANEL_MAX_HEIGHT */
+  overflow-y: auto;
+  position: absolute;
+  right: 0;
+  z-index: 30;
+}
+
+/* Sunlight · audit CSS for gantt / query / bases / outline / chart views.
+   Appended after src/styles.css + src/ui/lilac/lilac.css by scripts/build.mjs. */
+
+/* ---- Query block / Bases result table (src/features/bases-query) ---- */
+.sl-query-table {
+  display: inline-block;
+  min-width: 100%;
+}
+
+.sl-query-table .sl-query-row {
+  white-space: nowrap;
+}
+
+.sl-query-table .sl-query-cell {
+  display: inline-block;
+  width: 120px;
+}
+
+.sl-query-result-scroll {
+  overflow-x: auto;
+}
+
+/* ---- Gantt view (src/features/tasks/gantt/gantt-view.ts) ---- */
+.sl-gantt-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+}
+
+.sl-gantt-header {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  padding: var(--sl-gap-stack) 0 0;
+  border-bottom: 1px solid var(--sl-line-2, #e6e8eb);
+}
+
+.sl-gantt-controls {
+  display: flex;
+  align-items: center;
+  gap: var(--sl-gap-inline);
+  padding: 0 var(--sl-gap-inline) var(--sl-gap-stack);
+}
+
+.sl-gantt-range {
+  font-size: var(--sl-text-meta);
+  min-width: 11.25rem;
+}
+
+/* .sl-gantt-zoom font-size comes from styles.css; keep explicit 400/700 from the old inline writes. */
+.sl-gantt-zoom {
+  font-weight: 400;
+}
+
+.sl-gantt-zoom.is-active {
+  font-weight: 700;
+}
+
+.sl-gantt-apply-shifts {
+  font-size: var(--sl-text-meta);
+}
+
+.sl-gantt-ticks {
+  position: relative;
+  overflow: hidden;
+  height: var(--sl-space-6);
+  width: 100%;
+}
+
+.sl-gantt-ticks-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  height: 100%;
+}
+
+.sl-gantt-tick {
+  position: absolute;
+  top: 0;
+  font-size: var(--sl-text-micro);
+  color: var(--sl-ink-2, #5b6270);
+  border-left: 1px solid var(--sl-line-2, #e6e8eb);
+  padding-left: var(--sl-space-1);
+}
+
+.sl-gantt-banner {
+  padding: var(--sl-pad-control-y) var(--sl-pad-control-x);
+  font-size: var(--sl-text-meta);
+  color: var(--sl-ink-2, #5b6270);
+}
+
+.sl-gantt-banner.sl-gantt-banner-cycle {
+  color: var(--sl-ink-danger, #b42318);
+}
+
+.sl-gantt-body {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden;
+}
+
+.sl-gantt-labels {
+  position: relative;
+  overflow: hidden;
+  flex: 0 0 var(--sl-gantt-label-w, 180px);
+  width: var(--sl-gantt-label-w, 180px);
+}
+
+.sl-gantt-labels-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+}
+
+.sl-gantt-scroller {
+  position: relative;
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: auto;
+}
+
+.sl-gantt-canvas {
+  position: relative;
+}
+
+.sl-gantt-canvas.sl-gantt-canvas-grid {
+  background-image: repeating-linear-gradient(
+    to right,
+    var(--sl-line-2, #e6e8eb) 0 1px,
+    transparent 1px var(--sl-gantt-day-width)
+  );
+}
+
+.sl-gantt-layer {
+  position: absolute;
+  top: 0;
+  left: 0;
+}
+
+.sl-gantt-arrows {
+  position: absolute;
+  left: 0;
+  top: 0;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sl-gantt-skeleton-row {
+  align-items: center;
+  display: flex;
+  gap: var(--sl-gap-inline);
+  height: var(--sl-skel-h, 28px);
+}
+
+.sl-gantt-skeleton-label,
+.sl-gantt-skeleton-bar {
+  height: var(--sl-space-3);
+  background: var(--sl-line-2, #e6e8eb);
+  border-radius: var(--sl-radius-xs, 4px);
+}
+
+.sl-gantt-skeleton-label {
+  width: var(--sl-skel-label-w, 60px);
+}
+
+.sl-gantt-skeleton-bar {
+  margin-left: var(--sl-skel-ml, 24px);
+  width: var(--sl-skel-w, 90px);
+}
+
+/* GANTT_ROW_HEIGHT = 28, LABEL_WIDTH = 180, BAR_HEIGHT = 18, BAR_TOP = 5 in gantt-view.ts. */
+.sl-gantt-label {
+  position: absolute;
+  left: 0;
+  width: 180px;
+  height: 28px;
+  line-height: 28px;
+  padding: 0 var(--sl-space-3);
+  box-sizing: border-box;
+  font-size: var(--sl-text-meta);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  border-bottom: 1px solid var(--sl-line-2, #e6e8eb);
+  color: var(--sl-ink-1, #1f1f1f);
+}
+
+.sl-gantt-label.sl-gantt-label-blocked {
+  color: var(--sl-ink-2, #5b6270);
+}
+
+.sl-gantt-row {
+  position: absolute;
+  left: 0;
+  height: 28px;
+  border-bottom: 1px solid var(--sl-line-2, #e6e8eb);
+}
+
+.sl-gantt-bar {
+  position: absolute;
+  height: 18px;
+  top: 5px;
+  border-radius: var(--sl-radius-xs, 4px);
+  opacity: 1;
+}
+
+.sl-gantt-bar.sl-gantt-bar-blocked {
+  opacity: 0.55;
+}
+
+.sl-gantt-bar.sl-gantt-bar-dep-missing {
+  border-right: 2px dashed var(--sl-ink-danger, #b42318);
+}
+
+.sl-gantt-bar.sl-gantt-bar-bad-range {
+  outline: 1px dashed var(--sl-ink-danger, #b42318);
+}
+
+.sl-gantt-bar-handle {
+  position: absolute;
+  right: 0;
+  top: 0;
+  width: var(--sl-gap-inline);
+  height: 100%;
+  cursor: ew-resize;
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.sl-gantt-shifted {
+  position: absolute;
+  top: 5px;
+  font-size: var(--sl-text-micro);
+  line-height: 18px;
+  color: var(--sl-ink-2, #5b6270);
+}
+
+/* ---- Research outline panel / modal (src/features/research) ---- */
+.sunlight-outline-item.sl-outline-level-1 { padding-left: 0; }
+.sunlight-outline-item.sl-outline-level-2 { padding-left: 12px; }
+.sunlight-outline-item.sl-outline-level-3 { padding-left: 24px; }
+.sunlight-outline-item.sl-outline-level-4 { padding-left: 36px; }
+.sunlight-outline-item.sl-outline-level-5 { padding-left: 48px; }
+.sunlight-outline-item.sl-outline-level-6 { padding-left: 60px; }
+
+.sl-outline-list .sl-outline-item.sl-outline-level-1 { padding-left: 6px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-2 { padding-left: 18px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-3 { padding-left: 30px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-4 { padding-left: 42px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-5 { padding-left: 54px; }
+.sl-outline-list .sl-outline-item.sl-outline-level-6 { padding-left: 66px; }
+
+/* ---- Life OS chart axis labels (src/features/life-os/chart.ts) ---- */
+.sl-lifeos-axis-label {
+  fill: var(--sl-ink-2, #5b6270);
+}
+
+/* Audit cleanup: static inline styles migrated from
+   src/features/library/library-view.ts, src/features/webclip/view.ts and
+   src/features/docs/slides-view.ts. All selectors are scoped under the existing
+   .sl-* view roots; the build appends src/ui/audit/*.css after src/styles.css
+   and src/ui/lilac/lilac.css. */
+
+/* ── 收藏库（library-view.ts） ───────────────────────────────────── */
+.sl-library.sl-library-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.sl-library-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+}
+
+.sl-library-canvas {
+  position: relative;
+}
+
+.sl-library-layer {
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.sl-library .sl-library-mobile-host.is-hidden,
+.sl-library .sl-library-canvas.is-hidden,
+.sl-library .sl-filter-chip.is-hidden {
+  display: none;
+}
+
+.sl-library-layer > .sl-library-row.is-desktop.sl-library-row-virtual {
+  height: 44px;
+  position: absolute;
+  right: auto;
+}
+
+.sl-library-row.is-desktop.is-flagged {
+  color: var(--sl-ink-danger, #b42318);
+}
+
+/* ── 剪藏（webclip/view.ts） ─────────────────────────────────────── */
+.sl-clip-root {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+.sl-clip-root .sl-clip-header {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sl-gap-inline);
+  padding: var(--sl-gap-inline) 0;
+  width: 100%;
+}
+
+.sl-clip-root .sl-clip-template-label {
+  align-items: center;
+  display: flex;
+  gap: var(--sl-gap-stack);
+  min-width: 0;
+}
+
+.sl-clip-root .sl-clip-template {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.sl-clip-root .sl-clip-capture {
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+
+.sl-clip-root .sl-clip-list {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+
+/* ── 幻灯片（docs/slides-view.ts） ───────────────────────────────── */
+.sl-slides.sl-slides-root {
+  height: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.sl-slides-stage {
+  flex: 1 1 auto;
+  height: auto;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: relative;
+  scroll-snap-type: y mandatory;
+  touch-action: pan-y;
+}
+
+.sl-slides-track {
+  height: 0;
+  position: relative;
+  width: 100%;
+}
+
+.sl-slide.sl-slide-abs {
+  box-sizing: border-box;
+  left: 0;
+  overflow: hidden;
+  position: absolute;
+  right: 0;
+}
+
+.sl-slides-track .sl-slide-snap {
+  scroll-snap-align: start;
+  width: 100%;
+}
+
+.sl-slides-root .sl-slides-nav {
+  height: var(--sl-row-h-touch);
+  min-height: var(--sl-row-h-touch);
+  min-width: var(--sl-row-h-touch);
+  touch-action: manipulation;
+  width: var(--sl-row-h-touch);
+}
+
+.sl-slides-root .sl-slides-checklist {
+  min-height: var(--sl-row-h-touch);
+  min-width: var(--sl-row-h-touch);
+}
+
+/* ==========================================================================
+ * Audit fixes: styles moved out of TypeScript inline-style writes.
+ *
+ * These rules replace `el.style.*` / `el.setAttribute("style", ...)` writes in
+ * the misc views (project panel, task board, Life OS hover, PDF margin notes,
+ * mobile capture entry, task table). The file is appended after
+ * src/styles.css and src/ui/lilac/lilac.css by scripts/build.mjs, so equal
+ * specificity keeps the previous inline-style override order.
+ * ========================================================================== */
+
+/* ---- projects/mobile-panel.ts ------------------------------------------- */
+/* Column layout was written inline; the renderer already sets data-columns.
+ * `columns === 1` must stay block even on wide mobile viewports where the
+ * base stylesheet's min-width media query would otherwise pick grid. */
+.project-panel-groups[data-columns="2"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sl-gap-inline);
+}
+.project-panel-groups[data-columns="1"] {
+  display: block;
+}
+
+/* ---- projects/board/board-view.ts --------------------------------------- */
+.sl-board-column-body {
+  overflow-y: auto;
+}
+.sl-board-canvas {
+  position: relative;
+}
+.sl-board-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+.sl-board-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+/* ---- life-os/view.ts ---------------------------------------------------- */
+/* Hover readout: hidden by default, shown while the pointer is over the chart.
+ * Previously written as display:none / display:block; the base .sl-lifeos-hover
+ * has no display rule, so removing the class restores block layout. */
+.sl-lifeos-hover.sl-is-hidden {
+  display: none;
+}
+
+/* ---- pdf-annot/margin-view.ts ------------------------------------------- */
+/* Stacked (single-column) layout: notes flow in the rail instead of being
+ * absolutely positioned per page. Inline top is cleared by the renderer. */
+.sl-margin-note.sl-margin-note-flow {
+  top: auto;
+  bottom: auto;
+}
+
+/* ---- capture/mobile-entry.ts -------------------------------------------- */
+.sl-capture-panel {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--background-primary);
+  border: 1px solid var(--sl-line-2, #e6e8eb);
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.18);
+  z-index: calc(var(--layer-modal, 50) - 10);
+}
+.sl-capture-panel[hidden] {
+  display: none;
+}
+.sl-capture-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.sl-capture-actions {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  max-width: 100%;
+}
+.sl-capture-action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sl-capture-entry {
+  position: fixed;
+  right: 16px;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  width: 56px;
+  height: 56px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: calc(var(--layer-modal, 50) - 9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  touch-action: manipulation;
+}
+
+/* ---- tasks/table/table-view.ts ------------------------------------------ */
+/* Table canvas is hidden while the card mode is active (was display:none). */
+.sl-task-table-canvas[hidden] {
+  display: none;
+}
+
+/* Settings headings rendered through Setting.setHeading() (Obsidian review requirement). */
+.sunlight-settings > .setting-item.setting-item-heading {
+  border: 0;
+  margin: 4px 0 20px;
+  padding: 0;
+}
+.sunlight-settings > .setting-item.setting-item-heading .setting-item-info {
+  margin: 0;
+}
+.sunlight-settings > .setting-item.setting-item-heading .setting-item-name {
+  color: var(--lilac-color-text);
+  font-family: var(--lilac-font-display);
+  font-size: var(--lilac-text-3xl);
+  font-weight: var(--lilac-weight-bold);
+  letter-spacing: -0.02em;
+}
+
+.sl-settings-group .setting-item.setting-item-heading {
+  border-bottom: 0;
+  margin: 0 0 6px;
+  padding: 0;
+}
+.sl-settings-group .setting-item.setting-item-heading .setting-item-info {
+  margin: 0;
+}
+.sl-settings-group .setting-item.setting-item-heading .setting-item-name {
+  color: var(--lilac-color-text);
+  font-family: var(--lilac-font-display);
+  font-size: var(--lilac-text-xl);
+  font-weight: var(--lilac-weight-bold);
+  letter-spacing: -0.01em;
+}
+
+.sl-settings-custom-fields .setting-item.setting-item-heading {
+  border-bottom: 0;
+  margin: 0 0 4px;
+  padding: 0;
+}
+.sl-settings-custom-fields .setting-item.setting-item-heading .setting-item-info {
+  margin: 0;
 }

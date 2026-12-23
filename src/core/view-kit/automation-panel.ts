@@ -28,9 +28,9 @@ export function renderAutomationPanel(body: HTMLElement, host: AutomationPanelHo
   panel.setAttr("aria-label", t("core.view-kit.1386a363"));
 
   renderTemplateEditor(panel, {
-    getFolderTemplates: host.getFolderTemplates,
+    getFolderTemplates: () => host.getFolderTemplates(),
     saveSettings: () => host.saveSettings?.(),
-    exists: host.exists,
+    exists: (path) => host.exists(path),
     readOnly: host.readOnly,
   });
 

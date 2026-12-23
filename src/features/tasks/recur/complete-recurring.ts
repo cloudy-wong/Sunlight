@@ -182,7 +182,7 @@ async function readNote(
   try {
     const fm = host.metadataCache?.getFileCache(file)?.frontmatter;
     if (fm !== undefined && fm !== null) {
-      cached = clone(fm as Record<string, unknown>);
+      cached = clone(fm);
     }
   } catch {
     cached = null;
@@ -326,13 +326,13 @@ export async function completeRecurring(
   if (note === null) {
     return base("RECUR-READ-FAILED", `读不到笔记：${path}`);
   }
-  const repeatRaw = typeof note.frontmatter["repeat"] === "string" ? (note.frontmatter["repeat"] as string) : "";
+  const repeatRaw = typeof note.frontmatter["repeat"] === "string" ? (note.frontmatter["repeat"]) : "";
   const parsed = parseRepeat(repeatRaw);
   if (!parsed.ok) {
     return { ...base(parsed.code, parsed.message) };
   }
   const rule = parsed.rule;
-  const dueRaw = typeof note.frontmatter["due"] === "string" ? (note.frontmatter["due"] as string) : "";
+  const dueRaw = typeof note.frontmatter["due"] === "string" ? (note.frontmatter["due"]) : "";
   const from = isValidIsoDate(dueRaw) ? dueRaw : options.today ?? host.today;
   if (from === undefined || !isValidIsoDate(from)) {
     return { ...base("RECUR-NO-DUE", `due 为空/非法且没有注入 today：${dueRaw}`), rule };

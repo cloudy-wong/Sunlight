@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../../core/util/stringify";
 /**
  * T20 · 任务表格统一筛选模型（纯逻辑，不访问 DOM/Obsidian）。
  *
@@ -93,7 +94,7 @@ export function toPipelineCondition(condition: TaskFilterCondition): PipelineFil
   return {
     fieldId: condition.fieldId,
     operator: condition.operator,
-    value: condition.value as PipelineFilterCondition["value"],
+    value: condition.value,
   };
 }
 
@@ -130,7 +131,7 @@ export function normalizeFilterPreferences(
     }
     if (typeof raw.value === "boolean") {
       dropped += 1;
-      messages.push(`旧布尔筛选值不受支持，已忽略：${String(raw.field ?? "")}`);
+      messages.push(`旧布尔筛选值不受支持，已忽略：${stringifyUnknown(raw.field ?? "")}`);
       continue;
     }
     if (typeof raw.field !== "string" || typeof raw.operator !== "string") {
@@ -170,7 +171,7 @@ export function conditionsToPreferences(
   return conditions.map((condition) => ({
     field: condition.fieldId,
     operator: condition.operator,
-    value: Array.isArray(condition.value) ? [...condition.value] : condition.value,
+    value: Array.isArray(condition.value) ? [...(condition.value as readonly (string | number)[])] : condition.value,
   }));
 }
 
@@ -179,7 +180,7 @@ export function preferenceValueFor(
   condition: TaskFilterCondition,
 ): PreferenceFilterValue {
   return Array.isArray(condition.value)
-    ? [...condition.value]
+    ? [...(condition.value as readonly (string | number)[])]
     : condition.value;
 }
 
@@ -445,7 +446,7 @@ export function filterTableRows<R extends FilterableRow>(
 ): { readonly rows: R[]; readonly issues: readonly PipelineIssue[] } {
   const resolved = resolveFilterContext(context);
   const adapted: R[] = rows.map((row) =>
-    row.values === undefined ? ({ ...row, values: fallbackValues(row) } as R) : row,
+    row.values === undefined ? ({ ...row, values: fallbackValues(row) }) : row,
   );
   const result = filterRecords(adapted, toPipelineConditions(conditions), resolved);
   return { rows: result.rows, issues: result.issues };

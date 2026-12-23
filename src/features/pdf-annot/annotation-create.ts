@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * v1.1 · 从 PDF 选区创建库内批注笔记（生产写路径，不写 PDF 本体）。
  *
@@ -32,7 +33,7 @@ export type AnnotationCreateCode = "AN01" | "AN04" | "E-ANN-COLOR" | "E-ANN-EXIS
 export const DEFAULT_ANNOTATION_COLOR = "ffff00";
 
 export interface AnnotationCreateVault {
-  getAbstractFileByPath?(path: string): unknown | null;
+  getAbstractFileByPath?(path: string): unknown;
   create(path: string, data: string): Promise<unknown>;
   createFolder?(path: string): Promise<unknown>;
   getFiles?(): Array<{ path: string; extension?: string }>;
@@ -209,7 +210,7 @@ export async function createAnnotation(
     await ensureFolder(host.vault, folder);
     await host.vault.create(notePath, annotationNote(annotation));
   } catch (error) {
-    const code = String((error as { code?: unknown } | null)?.code ?? "");
+    const code = stringifyUnknown((error as { code?: unknown } | null)?.code ?? "");
     if (code === "EEXIST" || exists(host.vault, notePath)) {
       const message = t("features.pdf-annot.da459a9d");
       notify(host, message);

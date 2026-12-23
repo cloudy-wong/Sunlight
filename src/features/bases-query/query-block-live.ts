@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * 查询块接线（P-19 动作 4 的生产装配 / C-05 §4 §5、C-02 §2.2）。
  *
@@ -13,7 +14,6 @@ import type { App, MarkdownPostProcessorContext } from "obsidian";
 import { createMetadataCacheSource, VaultIndex, type VaultIndexSource } from "../../core/index/vault-index";
 import { evaluate } from "../../core/query/evaluate";
 import { parseQuery } from "../../core/query/parser";
-import type { MutationHost } from "../../core/mutation/process";
 import {
   QUERY_RESULT_CLASS,
   describeQueryBlock,
@@ -31,7 +31,6 @@ export const QUERY_TABLE_CLASS = "sl-query-table";
 export const QUERY_STATUS_VALUES = ["todo", "doing", "done"] as const;
 /** 结果表列（≥6 列：A5 要求容器内能滚到第 6 列）。 */
 export const QUERY_TABLE_COLUMNS = ["file.name", "status", "priority", "due", "owner", "estimate_min"] as const;
-const COLUMN_WIDTH_PX = 120;
 
 export interface QueryBlockPluginHost {
   app: App;
@@ -66,8 +65,8 @@ function publish(statsEntry: QueryLiveStats): void {
   if (stats.length > 200) {
     stats.splice(0, stats.length - 200);
   }
-  (globalThis as Record<string, unknown>).__SL_QUERY_BLOCKS__ = stats;
-  (globalThis as Record<string, unknown>).__SL_QUERY_WRITES__ = writes;
+  (window as unknown as Record<string, unknown>).__SL_QUERY_BLOCKS__ = stats;
+  (window as unknown as Record<string, unknown>).__SL_QUERY_WRITES__ = writes;
 }
 
 export function queryLiveStats(): QueryLiveStats[] {
@@ -131,32 +130,24 @@ function cellText(row: { path: string; frontmatter: Record<string, unknown> | nu
   if (value === undefined || value === null) {
     return "";
   }
-  return Array.isArray(value) ? value.join(", ") : String(value);
+  return Array.isArray(value) ? value.join(", ") : stringifyUnknown(value);
 }
 
 /** 结果表：6 列固定宽（总宽 > 375px），容器 `overflow-x:auto` → A5 可在容器内滚到第 6 列。 */
 function renderRowsTable(container: HTMLElement, rows: readonly { path: string; frontmatter: Record<string, unknown> | null }[], host: QueryBlockPluginHost): void {
   const table = container.createDiv({ cls: QUERY_TABLE_CLASS });
-  table.style.setProperty("display", "inline-block");
-  table.style.setProperty("min-width", "100%");
   const head = table.createDiv({ cls: "sl-query-row sl-query-head" });
-  head.style.setProperty("white-space", "nowrap");
   for (const column of QUERY_TABLE_COLUMNS) {
     const cell = head.createDiv({ cls: "sl-query-cell" });
     cell.dataset.column = column;
     cell.setText(column);
-    cell.style.setProperty("width", `${COLUMN_WIDTH_PX}px`);
-    cell.style.setProperty("display", "inline-block");
   }
   for (const row of rows) {
     const rowEl = table.createDiv({ cls: "sl-query-row" });
     rowEl.dataset.path = row.path;
-    rowEl.style.setProperty("white-space", "nowrap");
     for (const column of QUERY_TABLE_COLUMNS) {
       const cell = rowEl.createDiv({ cls: "sl-query-cell" });
       cell.dataset.column = column;
-      cell.style.setProperty("width", `${COLUMN_WIDTH_PX}px`);
-      cell.style.setProperty("display", "inline-block");
       if (column === "status") {
         const label = cellText(row, column);
         const button = cell.createEl("button", { cls: "sl-query-write", text: t("features.bases-query.c3a3e23f") });
@@ -185,7 +176,7 @@ function renderRowsTable(container: HTMLElement, rows: readonly { path: string; 
 async function runWriteStatus(host: QueryBlockPluginHost, path: string, status: string, button: HTMLButtonElement): Promise<void> {
   const beforeMtime = await fileMtimeMs(host.app, path);
   const result = await writeStatusBack(
-    host.app as unknown as MutationHost,
+    host.app,
     { mtimeMs: async (target) => (await fileMtimeMs(host.app, target)) ?? 0 },
     path,
     status,
@@ -207,8 +198,8 @@ async function runWriteStatus(host: QueryBlockPluginHost, path: string, status: 
 }
 
 function publishWriteStatus(entry: { code: string; path: string; status: string; result: QueryWriteBackResult }): void {
-  (globalThis as Record<string, unknown>).__SL_QUERY_WRITES__ = writes;
-  (globalThis as Record<string, unknown>).__SL_QUERY_LAST_WRITE__ = { at: Date.now(), ...entry };
+  (window as unknown as Record<string, unknown>).__SL_QUERY_WRITES__ = writes;
+  (window as unknown as Record<string, unknown>).__SL_QUERY_LAST_WRITE__ = { at: Date.now(), ...entry };
 }
 
 function mount(container: HTMLElement, model: QueryBlockModel, rows: readonly { path: string; frontmatter: Record<string, unknown> | null }[], host: QueryBlockPluginHost): void {
@@ -283,10 +274,10 @@ export async function processQueryBlock(
 
 /** 装配：注册代码块处理器 + 卸载时清缓存（`plugin.register` 由平台在 unload 调）。 */
 export function attachQueryBlocks(host: QueryBlockPluginHost): void {
-  (globalThis as Record<string, unknown>).__SL_QUERY_BLOCKS__ = stats;
+  (window as unknown as Record<string, unknown>).__SL_QUERY_BLOCKS__ = stats;
   host.registerMarkdownCodeBlockProcessor(QUERY_BLOCK_LANGUAGE, (source, el, ctx) => processQueryBlock(host, source, el, ctx));
-  (globalThis as Record<string, unknown>).__SL_QUERY_LIVE__ = { language: QUERY_BLOCK_LANGUAGE, columns: [...QUERY_TABLE_COLUMNS] };
+  (window as unknown as Record<string, unknown>).__SL_QUERY_LIVE__ = { language: QUERY_BLOCK_LANGUAGE, columns: [...QUERY_TABLE_COLUMNS] };
   host.register(() => {
-    delete (globalThis as Record<string, unknown>).__SL_QUERY_LIVE__;
+    delete (window as unknown as Record<string, unknown>).__SL_QUERY_LIVE__;
   });
 }

@@ -5,7 +5,7 @@ export type I18nParams = Record<string, unknown>;
 type Pack = Record<string, string>;
 
 /** 已注册语言包；`zh-CN` 是原文（base）语言，任何 locale 缺 key 都回退到它。 */
-const packs: Record<string, Pack> = { "zh-CN": zhCN as Pack, en: en as Pack };
+const packs: Record<string, Pack> = { "zh-CN": zhCN, en: en };
 const warnings: string[] = [];
 const warned = new Set<string>();
 let locale = "zh-CN";
@@ -24,7 +24,7 @@ export function currentLocale(): string {
  * 否则 → `"zh-CN"`；`moment` 不存在（单测/非 Obsidian 宿主）时回退 `"zh-CN"`。
  */
 export function detectLocale(): string {
-  const momentHolder = globalThis as { moment?: { locale?: () => string } };
+  const momentHolder = window as { moment?: { locale?: () => string } };
   const raw = momentHolder.moment?.locale?.();
   if (typeof raw === "string" && raw.toLowerCase().startsWith("en")) {
     return "en";

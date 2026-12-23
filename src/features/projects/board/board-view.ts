@@ -1,3 +1,4 @@
+import { asTFile } from "../../../core/util/tfile";
 /**
  * P-25 / 动作 4–5 · 任务看板视图（`sunlight-task-board`）。
  *
@@ -12,7 +13,7 @@
  * 性能：每列复用 `core/view-kit/virtual-list.ts` 的 `computeWindow`（ROW=44、overscan=8），
  * 拖拽只重绘源/目标两列的窗口，不整板重建（失败模式②：撤销一次跳两步 / 整板 >300ms）。
  */
-import { ItemView, Platform, type App, type TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { ItemView, Platform, type App, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { EventBus, toIsoTimestamp } from "../../../core/event-bus/bus";
 import { LOOP_GUARD_WINDOW_MS } from "../../../core/event-bus/loop-guard";
 import { deriveMutationId, nextMutationId } from "../../../core/mutation/mutation-id";
@@ -462,11 +463,11 @@ export class BoardView extends ItemView {
       }
       this.reload();
     });
-    this.registerDomEvent(document, "keydown", (event) => {
-      if (this.host.app.workspace.activeLeaf?.view !== this) {
+    this.registerDomEvent(activeDocument, "keydown", (event) => {
+      if (this.host.app.workspace.getActiveViewOfType(ItemView) !== this) {
         return;
       }
-      void handleBoardUndoShortcut(event as KeyboardEvent, {
+      void handleBoardUndoShortcut(event, {
         undo: async () => this.session?.undo() ?? false,
         onUndone: () => this.repaintAll(),
       });
@@ -538,9 +539,13 @@ export class BoardView extends ItemView {
     return {
       readStatus: (path) => {
         const file = this.host.app.vault.getAbstractFileByPath(path);
-        const frontmatter =
-          file === null ? undefined : this.host.app.metadataCache.getFileCache(file as TFile)?.frontmatter;
-        const status = frontmatter?.["status"];
+        const target = asTFile(file);
+        const frontmatter: unknown =
+          target === null ? undefined : this.host.app.metadataCache.getFileCache(target)?.frontmatter;
+        const status =
+          typeof frontmatter === "object" && frontmatter !== null
+            ? (frontmatter as Record<string, unknown>)["status"]
+            : undefined;
         return typeof status === "string" ? status : "";
       },
       writeStatus: async (path, status, mutationId) => {
@@ -565,7 +570,7 @@ export class BoardView extends ItemView {
       if (frontmatter === undefined || frontmatter["type"] !== "task") {
         continue;
       }
-      rows.push(noteToBoardRow(file as TFile, frontmatter));
+      rows.push(noteToBoardRow(file, frontmatter));
     }
     this.session = new BoardSession({
       rows,
@@ -598,7 +603,7 @@ export class BoardView extends ItemView {
     this.shellEl = this.contentEl.createDiv({ cls: "sl-task-board" });
     const header = this.shellEl.createDiv({ cls: "sl-task-board-header" });
     header.createEl("h2", { text: t("features.projects.7d2aacfb") });
-    header.createEl("span", { cls: "sl-board-groupby", text: t("features.projects.52186b6e", { v0: this.session.groupBy }) });
+    header.createSpan({ cls: "sl-board-groupby", text: t("features.projects.52186b6e", { v0: this.session.groupBy }) });
     this.bannerEl = header.createDiv({ cls: "sl-board-banner" });
     this.bannerEl.setAttr("role", "status");
     this.bannerEl.setAttr("aria-live", "polite");
@@ -638,14 +643,8 @@ export class BoardView extends ItemView {
     const bodyEl = rootEl.createDiv({ cls: "sl-board-column-body" });
     // R2 整改：列体高度由 flex 分配（整板 100% 高），不再用 calc(100vh - 150px)
     // —— 那个魔法数会让整板高于视口、页面级滚动，滚动时列头与卡片错位。
-    bodyEl.style.setProperty("overflow-y", "auto");
     const canvasEl = bodyEl.createDiv({ cls: "sl-board-canvas" });
-    canvasEl.style.setProperty("position", "relative");
     const layerEl = canvasEl.createDiv({ cls: "sl-board-layer" });
-    layerEl.style.setProperty("position", "absolute");
-    layerEl.style.setProperty("left", "0");
-    layerEl.style.setProperty("right", "0");
-    layerEl.style.setProperty("top", "0");
     const view: ColumnView = {
       column,
       rootEl,
@@ -696,7 +695,7 @@ export class BoardView extends ItemView {
     }
     mountVirtualRows(this.mountFor(view), rows, win);
     view.countEl.setText(String(view.column.rows.length));
-    view.canvasEl.style.setProperty("height", `${win.totalHeight}px`);
+    view.canvasEl.setCssProps({ height: `${win.totalHeight}px` });
   }
 
   private mountFor(view: ColumnView): RowMount {
@@ -705,7 +704,7 @@ export class BoardView extends ItemView {
       create: (row) => this.createCard(view, row),
       remove: (handle) => (handle as MountedRow & { el?: HTMLElement }).el?.remove(),
       update: (row, handle) => handle.setTop(row.top),
-      setOffset: (offsetY) => view.layerEl.style.setProperty("transform", `translateY(${offsetY}px)`),
+      setOffset: (offsetY) => view.layerEl.setCssProps({ transform: `translateY(${offsetY}px)` }),
       setTotalHeight: () => undefined,
     };
   }
@@ -716,7 +715,7 @@ export class BoardView extends ItemView {
     const handle: MountedRow & { el?: HTMLElement } = {
       key: virtualRow.key,
       el,
-      setTop: (top: number) => el.style.setProperty("top", `${top}px`),
+      setTop: (top: number) => el.setCssProps({ top: `${top}px` }),
     };
     if (row === undefined) {
       el.setText("ROW-BAD-FM");
@@ -724,11 +723,10 @@ export class BoardView extends ItemView {
     }
     el.dataset.card = "1";
     el.dataset.path = row.path;
-    el.style.setProperty("position", "absolute");
-    el.style.setProperty("left", "0");
-    el.style.setProperty("right", "0");
-    el.style.setProperty("height", `${BOARD_ROW_HEIGHT - BOARD_CARD_GAP}px`);
-    el.style.setProperty("top", `${virtualRow.top}px`);
+    el.setCssProps({
+      height: `${BOARD_ROW_HEIGHT - BOARD_CARD_GAP}px`,
+      top: `${virtualRow.top}px`,
+    });
     el.draggable = boardDragMode(Platform.isMobile) === "drag" && this.session?.groupBy === "status";
     // T32/I-010：键盘可达。Enter/Space 打开任务笔记；左右方向键在状态列间移动卡片。
     el.tabIndex = 0;
@@ -829,8 +827,8 @@ export class BoardView extends ItemView {
 
   private resolveColumnKey(event: DragEvent): string | null {
     const point =
-      typeof document.elementFromPoint === "function"
-        ? (document.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null)
+      typeof activeDocument.elementFromPoint === "function"
+        ? (activeDocument.elementFromPoint(event.clientX, event.clientY) as HTMLElement | null)
         : null;
     const hit =
       point?.closest("[data-column]") ??
@@ -965,7 +963,7 @@ export class BoardView extends ItemView {
       mode: boardDragMode(Platform.isMobile),
       mobileSelected: this.mobileSelected,
     };
-    (globalThis as Record<string, unknown>).__SL_TASK_BOARD_STATS__ = stats;
+    (window as unknown as Record<string, unknown>).__SL_TASK_BOARD_STATS__ = stats;
   }
 }
 

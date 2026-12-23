@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../../core/util/stringify";
 /**
  * P-25 / 动作 2 · 看板列（纯函数，不 import obsidian）。
  *
@@ -89,7 +90,7 @@ export function isBoardGroupBy(value: unknown): value is BoardGroupBy {
 }
 
 function text(value: unknown): string {
-  return value === undefined || value === null ? "" : String(value);
+  return value === undefined || value === null ? "" : stringifyUnknown(value);
 }
 
 /** 笔记 + frontmatter → 一行；坏 frontmatter/缺字段按空串，不抛异常。 */

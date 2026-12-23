@@ -1,3 +1,4 @@
+import { asTFile } from "../../core/util/tfile";
 /**
  * P-68 · `sunlight-followup`「该联系谁」视图（F8/L3）。
  *
@@ -200,7 +201,7 @@ interface BuildResult {
 
 /** A1 空态探针：用同一个渲染器渲一份空列表，返回文案与空态码（GUI 证据用）。 */
 export function renderEmptyStateProbe(): { text: string; dataEmpty: string | null } {
-  const host = document.createElement("div");
+  const host = createDiv();
   const list: FollowupList = {
     today: todayIso(),
     rows: [],
@@ -255,19 +256,11 @@ export class FollowupView extends ItemView {
     const openedAt = typeof performance === "object" ? performance.now() : Date.now();
     this.contentEl.empty();
     const shell = this.contentEl.createDiv({ cls: "sl-followup" });
-    shell.style.display = "flex";
-    shell.style.flexDirection = "column";
-    shell.style.height = "100%";
-    shell.style.minWidth = "0";
-    shell.style.overflow = "hidden";
+    // 壳层与滚动体的布局样式在 src/ui/audit/crm-library.css。
     // R2-V8：内边距交给 styles.css（原先 4/0 让汇总条文字贴边）
     mountViewHeader(shell, t("features.crm.291714b2"));
     this.summaryEl = shell.createDiv({ cls: "sl-followup-summary" });
     const body = shell.createDiv({ cls: "sl-followup-body" });
-    body.style.flex = "1 1 auto";
-    body.style.minHeight = "0";
-    body.style.minWidth = "0";
-    body.style.overflowY = "auto";
     this.bodyEl = body;
     // 窄屏切换（375px / 真机）只重渲染列表，不重跑推断。
     if (typeof ResizeObserver === "function") {
@@ -382,7 +375,7 @@ export class FollowupView extends ItemView {
           raw: frontmatter,
         });
       } else if (frontmatter["type"] === "journal") {
-        const rawDate = frontmatter["date"];
+        const rawDate: unknown = frontmatter["date"];
         const date =
           typeof rawDate === "string" && rawDate !== "" ? rawDate : (dateFromJournalPath(file.path) ?? "");
         if (date !== "") {
@@ -471,7 +464,7 @@ export class FollowupView extends ItemView {
     }));
     const journalRecords: JournalRecord[] = journalEntries.map((entry) => ({ path: entry.path, date: entry.date }));
     const inference = inferContacts({
-      links: links as ResolvedLinksLike,
+      links: links,
       journals: journalRecords,
       clients: clientRecords,
       contexts,
@@ -498,10 +491,7 @@ export class FollowupView extends ItemView {
       }
     }
 
-    const unresolved = this.app.metadataCache.unresolvedLinks as unknown as Record<
-      string,
-      Record<string, number>
-    >;
+    const unresolved = this.app.metadataCache.unresolvedLinks;
     const danglingMap = new Map<string, DanglingResult>();
     const missingMap = new Map<string, MissingLinkStatus>();
     const cadenceDefaults: Array<{ path: string; cadence_days: number; defaulted: boolean; write_back: false }> = [];
@@ -735,7 +725,7 @@ export class FollowupView extends ItemView {
   }
 
   override getState(): Record<string, unknown> {
-    return { ...this.getViewState() } as unknown as Record<string, unknown>;
+    return { ...this.getViewState() };
   }
 
   override async setState(state: unknown, _result: ViewStateResult): Promise<void> {
@@ -853,8 +843,8 @@ export class FollowupView extends ItemView {
       open_ms: this.openMs,
       at: new Date().toISOString(),
     };
-    (globalThis as Record<string, unknown>).__SL_FOLLOWUP_STATS__ = stats;
-    (globalThis as Record<string, unknown>).__SL_FOLLOWUP_LAST_ACTION__ = this.lastAction;
+    (window as unknown as Record<string, unknown>).__SL_FOLLOWUP_STATS__ = stats;
+    (window as unknown as Record<string, unknown>).__SL_FOLLOWUP_LAST_ACTION__ = this.lastAction;
   }
 }
 
@@ -991,7 +981,7 @@ function createP69Api(app: App): P69Api {
     frontmatter: Record<string, unknown>;
     fields: Record<string, unknown>;
   }> => {
-    const file = app.vault.getAbstractFileByPath(path) as TFile | null;
+    const file = asTFile(app.vault.getAbstractFileByPath(path));
     let text = "";
     try {
       text = file === null ? "" : await app.vault.read(file);
@@ -1003,7 +993,7 @@ function createP69Api(app: App): P69Api {
       exists: file !== null,
       content_hash: fnv1a64(text),
       bytes: text.length,
-      frontmatter: file === null ? {} : ((app.metadataCache.getFileCache(file)?.frontmatter ?? {}) as Record<string, unknown>),
+      frontmatter: file === null ? {} : ((app.metadataCache.getFileCache(file)?.frontmatter ?? {})),
       fields: parseManagedFields(text),
     };
   };
@@ -1031,7 +1021,7 @@ function createP69Api(app: App): P69Api {
   return {
     viewType: FOLLOWUP_VIEW_TYPE,
     commandId: FOLLOWUP_COMMAND_ID,
-    stats: () => (globalThis as Record<string, unknown>).__SL_FOLLOWUP_STATS__ ?? null,
+    stats: () => (window as unknown as Record<string, unknown>).__SL_FOLLOWUP_STATS__ ?? null,
     refresh: async () => {
       const view = await ensureFollowupView(app);
       await view.refreshNow();
@@ -1106,7 +1096,7 @@ function createP69Api(app: App): P69Api {
         }
         records.push({
           path: normalizeLinkPath(file.path),
-          aliases: clientAliases(frontmatter as Record<string, unknown>),
+          aliases: clientAliases(frontmatter),
           contentHash: fnv1a64(text),
         });
       }
@@ -1136,13 +1126,13 @@ export function attachFollowup(plugin: FollowupPluginHost): { detach: () => void
   // 两个窗口（popout）共享同一个插件实例对象：挂在实例上，popout 里 `app.plugins.plugins.sunlight.p69`
   // 也能拿到同一组函数（A3「真实两窗口」的证据通道；实测 `globalThis` 不跨窗口）。
   (plugin as unknown as { p69?: P69Api }).p69 = api;
-  (globalThis as Record<string, unknown>).__SL_P69__ = api;
-  (globalThis as Record<string, unknown>).__SL_FOLLOWUP__ = {
+  (window as unknown as Record<string, unknown>).__SL_P69__ = api;
+  (window as unknown as Record<string, unknown>).__SL_FOLLOWUP__ = {
     viewType: FOLLOWUP_VIEW_TYPE,
     commandId: FOLLOWUP_COMMAND_ID,
     open: () => openFollowup(plugin.app),
     detach: () => detachFollowup(plugin.app),
-    stats: () => (globalThis as Record<string, unknown>).__SL_FOLLOWUP_STATS__ ?? null,
+    stats: () => (window as unknown as Record<string, unknown>).__SL_FOLLOWUP_STATS__ ?? null,
     emptyProbe: () => renderEmptyStateProbe(),
     p69: api,
   };

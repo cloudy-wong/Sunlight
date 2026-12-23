@@ -1,3 +1,4 @@
+import { asTFile } from "../../core/util/tfile";
 /**
  * `.base` 版本迁移（P-14 动作 5 / 边界表两行 / OPEN-15 改判：sidecar 版本锚点）。
  *
@@ -64,11 +65,12 @@ export function baseSidecarPath(basePath: string): string {
 /** 读 sidecar；不存在或不可解析 → null（等价于版本 0）。 */
 export async function readBaseSidecar(app: App, basePath: string): Promise<BaseSidecar | null> {
   const file = app.vault.getAbstractFileByPath(baseSidecarPath(basePath));
-  if (file === null) {
+  const target = asTFile(file);
+  if (target === null) {
     return null;
   }
   try {
-    const parsed = JSON.parse(await app.vault.read(file as unknown as TFile)) as Partial<BaseSidecar> | null;
+    const parsed = JSON.parse(await app.vault.read(target)) as Partial<BaseSidecar> | null;
     const version = parsed !== null && typeof parsed.queryVersion === "number" && Number.isFinite(parsed.queryVersion) ? parsed.queryVersion : 0;
     return {
       queryVersion: version,
@@ -86,10 +88,11 @@ async function writeBaseSidecar(app: App, basePath: string, sidecar: BaseSidecar
   const data = `${JSON.stringify({ base: basePath, ...sidecar }, null, 2)}\n`;
   try {
     const file = app.vault.getAbstractFileByPath(path);
-    if (file === null) {
+    const target = asTFile(file);
+    if (target === null) {
       await app.vault.create(path, data);
     } else {
-      await app.vault.modify(file as unknown as TFile, data);
+      await app.vault.modify(target, data);
     }
     return true;
   } catch (error) {
@@ -147,7 +150,10 @@ export async function baseMigrate(app: App, target: string | TFile): Promise<Bas
   if (file === null || !("extension" in file)) {
     return notFound;
   }
-  const baseFile = file as unknown as TFile;
+  const baseFile = asTFile(file);
+  if (baseFile === null) {
+    return notFound;
+  }
   const original = await app.vault.read(baseFile);
   const plan = planBaseMigration(original, parseYaml);
   if (!plan.ok) {
@@ -189,11 +195,14 @@ export function attachBaseMigration(host: MigrationHost): void {
       if (file === null || !("extension" in file) || file.extension !== "base") {
         return;
       }
-      const baseFile = file as unknown as TFile;
+      const baseFile = asTFile(file);
+      if (baseFile === null) {
+        return;
+      }
       void baseMigrate(host.app, baseFile).then((outcome) => {
-        const queue = ((globalThis as Record<string, unknown>).__SL_BASE_MIGRATIONS__ ?? []) as BaseMigrationEvent[];
+        const queue = ((window as unknown as Record<string, unknown>).__SL_BASE_MIGRATIONS__ ?? []) as BaseMigrationEvent[];
         queue.push({ path: baseFile.path, at: Date.now(), ...outcome });
-        (globalThis as Record<string, unknown>).__SL_BASE_MIGRATIONS__ = queue;
+        (window as unknown as Record<string, unknown>).__SL_BASE_MIGRATIONS__ = queue;
       });
     }),
   );

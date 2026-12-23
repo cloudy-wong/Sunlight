@@ -276,11 +276,11 @@ export function sha256Hex(message: string): string {
       w[index] = view.getUint32(offset + index * 4);
     }
     for (let index = 16; index < 64; index += 1) {
-      const w15 = w[index - 15]!;
-      const w2 = w[index - 2]!;
+      const w15 = w[index - 15];
+      const w2 = w[index - 2];
       const s0 = (rotr(w15, 7) ^ rotr(w15, 18) ^ (w15 >>> 3)) >>> 0;
       const s1 = (rotr(w2, 17) ^ rotr(w2, 19) ^ (w2 >>> 10)) >>> 0;
-      w[index] = (w[index - 16]! + s0 + w[index - 7]! + s1) >>> 0;
+      w[index] = (w[index - 16] + s0 + w[index - 7] + s1) >>> 0;
     }
 
     let a = h0;
@@ -295,7 +295,7 @@ export function sha256Hex(message: string): string {
     for (let index = 0; index < 64; index += 1) {
       const s1 = (rotr(e, 6) ^ rotr(e, 11) ^ rotr(e, 25)) >>> 0;
       const ch = ((e & f) ^ (~e & g)) >>> 0;
-      const temp1 = (h + s1 + ch + (SHA256_K[index] ?? 0) + w[index]!) >>> 0;
+      const temp1 = (h + s1 + ch + (SHA256_K[index] ?? 0) + w[index]) >>> 0;
       const s0 = (rotr(a, 2) ^ rotr(a, 13) ^ rotr(a, 22)) >>> 0;
       const maj = ((a & b) ^ (a & c) ^ (b & c)) >>> 0;
       const temp2 = (s0 + maj) >>> 0;

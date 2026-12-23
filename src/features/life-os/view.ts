@@ -137,7 +137,7 @@ export class LifeOsView extends ItemView {
   private readonly onLeave = (): void => {
     if (this.hoverEl !== null) {
       this.hoverEl.setText("");
-      this.hoverEl.style.display = "none";
+      this.hoverEl.addClass("sl-is-hidden");
     }
   };
 
@@ -214,7 +214,7 @@ export class LifeOsView extends ItemView {
 
   /** 平台持久化（`workspace.json` 的 leaf.state）→ 与 `getViewState()` 同源。 */
   override getState(): Record<string, unknown> {
-    return { ...serializeLifeOsViewState(this.state) } as Record<string, unknown>;
+    return { ...serializeLifeOsViewState(this.state) };
   }
 
   override async setState(state: unknown, _result: ViewStateResult): Promise<void> {
@@ -296,8 +296,7 @@ export class LifeOsView extends ItemView {
     this.statusEl = root.createDiv({ cls: "sl-lifeos-summary", attr: { role: "status", "data-role": "summary" } });
     this.monthlyEl = root.createDiv({ cls: "sl-lifeos-monthly", attr: { "data-role": "monthly" } });
     this.chartEl = root.createDiv({ cls: "sl-lifeos-chart-wrap" });
-    this.hoverEl = root.createDiv({ cls: "sl-lifeos-hover", attr: { "data-role": "hover", "aria-live": "polite" } });
-    this.hoverEl.style.display = "none";
+    this.hoverEl = root.createDiv({ cls: "sl-lifeos-hover sl-is-hidden", attr: { "data-role": "hover", "aria-live": "polite" } });
     this.chartEl.addEventListener("mousemove", this.onMove);
     this.chartEl.addEventListener("mouseleave", this.onLeave);
     this.tableEl = root.createDiv({ cls: "sl-lifeos-table-wrap" });
@@ -348,7 +347,7 @@ export class LifeOsView extends ItemView {
     try {
       await this.leaf?.setViewState?.({
         type: LIFEOS_VIEW_TYPE,
-        state: { ...serializeLifeOsViewState(this.state) } as Record<string, unknown>,
+        state: { ...serializeLifeOsViewState(this.state) },
       });
     } catch (error) {
       console.warn("[sunlight] lifeos setViewState 失败（视图状态仍在内存）", error);
@@ -365,7 +364,7 @@ export class LifeOsView extends ItemView {
 
   /** 关库/重开时平台回灌的 leaf.state → 视图状态（A2 的读回路径）。 */
   private readInjectedRecords(): TrendRecord[] | null {
-    const hook = (globalThis as Record<string, unknown>)[RECORDS_HOOK];
+    const hook = (window as unknown as Record<string, unknown>)[RECORDS_HOOK];
     return Array.isArray(hook) ? (hook as TrendRecord[]) : null;
   }
 
@@ -451,7 +450,7 @@ export class LifeOsView extends ItemView {
     for (const item of this.series) {
       const entry = legend.createDiv({ cls: "sl-lifeos-legend-item", attr: { "data-legend": item.metric } });
       const swatch = entry.createSpan({ cls: "sl-lifeos-swatch" });
-      swatch.style.background = METRIC_COLORS[item.metric as LifeOsMetric] ?? CHART_MUTED_COLOR;
+      swatch.setCssProps({ background: METRIC_COLORS[item.metric as LifeOsMetric] ?? CHART_MUTED_COLOR });
       const metricLabelKey = METRIC_LABELS[item.metric as LifeOsMetric] as string | undefined;
       entry.createSpan({ text: metricLabelKey === undefined ? item.metric : t(metricLabelKey) });
     }
@@ -598,17 +597,13 @@ export class LifeOsView extends ItemView {
     const index = chart.ticks.length <= 1 ? 0 : Math.round(ratio * (chart.ticks.length - 1));
     const text = chart.hoverAt(index);
     this.hoverEl.setText(text);
-    this.hoverEl.style.display = "block";
+    this.hoverEl.removeClass("sl-is-hidden");
   }
 
   private async saveEntry(date: string, patch: LifeOsEntryPatch): Promise<LifeOsSaveResult> {
     return saveJournalEntry(
       {
-        vault: this.host.app.vault as unknown as {
-          getAbstractFileByPath(path: string): unknown | null;
-          process(file: never, fn: (data: string) => string): Promise<string>;
-          create(path: string, data: string): Promise<unknown>;
-        },
+        vault: this.host.app.vault,
       },
       date,
       patch,
@@ -759,7 +754,7 @@ export function attachLifeOs(plugin: LifeOsPluginHost, bus?: EventBus): LifeOsAt
     bus: bus ?? plugin.bus ?? new EventBus(),
     addCommand: (command) => plugin.addCommand(command),
   });
-  (globalThis as Record<string, unknown>).__SL_LIFEOS__ = {
+  (window as unknown as Record<string, unknown>).__SL_LIFEOS__ = {
     viewType: LIFEOS_VIEW_TYPE,
     commandId: `sunlight:${LIFEOS_COMMAND_ID}`,
     sleepCommandId: `sunlight:${LIFEOS_SLEEP_COMMAND_ID}`,
@@ -785,8 +780,8 @@ export function attachLifeOs(plugin: LifeOsPluginHost, bus?: EventBus): LifeOsAt
     oura,
     detach: () => {
       detachLifeOs(plugin.app);
-      delete (globalThis as Record<string, unknown>).__SL_LIFEOS__;
-      delete (globalThis as Record<string, unknown>).__SL_OURA_PRO__;
+      delete (window as unknown as Record<string, unknown>).__SL_LIFEOS__;
+      delete (window as unknown as Record<string, unknown>).__SL_OURA_PRO__;
     },
   };
 }

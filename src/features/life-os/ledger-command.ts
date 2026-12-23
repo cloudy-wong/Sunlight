@@ -68,23 +68,23 @@ class NewLedgerEntryModal extends Modal {
     const dateWrap = addField(this.contentEl, t("features.life-os.b6fed9af"), "date");
     const dateInput = dateWrap.createEl("input", {
       attr: { id: "sl-ledger-date", type: "date", "data-field": "date" },
-    }) as HTMLInputElement;
+    });
     dateInput.value = localDate(new Date());
 
     const merchantWrap = addField(this.contentEl, t("features.life-os.6c4dde33"), "merchant");
     const merchantInput = merchantWrap.createEl("input", {
       attr: { id: "sl-ledger-merchant", type: "text", "data-field": "merchant" },
-    }) as HTMLInputElement;
+    });
 
     const amountWrap = addField(this.contentEl, t("features.life-os.34943c40"), "amount");
     const amountInput = amountWrap.createEl("input", {
       attr: { id: "sl-ledger-amount", type: "number", step: "0.01", inputmode: "decimal", "data-field": "amount" },
-    }) as HTMLInputElement;
+    });
 
     const directionWrap = addField(this.contentEl, t("features.life-os.5ccbe94e"), "direction");
     const directionSelect = directionWrap.createEl("select", {
       attr: { id: "sl-ledger-direction", "data-field": "direction" },
-    }) as HTMLSelectElement;
+    });
     for (const value of ["out", "in"] as const) {
       directionSelect.createEl("option", {
         text: value === "out" ? t("features.life-os.eb515982") : t("features.life-os.aaaf7ca1"),
@@ -96,7 +96,7 @@ class NewLedgerEntryModal extends Modal {
     const currencyWrap = addField(this.contentEl, t("features.life-os.a81ab5e1"), "currency");
     const currencySelect = currencyWrap.createEl("select", {
       attr: { id: "sl-ledger-currency", "data-field": "currency" },
-    }) as HTMLSelectElement;
+    });
     for (const value of CURRENCIES) {
       currencySelect.createEl("option", { text: value, attr: { value } });
     }
@@ -105,7 +105,7 @@ class NewLedgerEntryModal extends Modal {
     const categoryWrap = addField(this.contentEl, t("features.life-os.435c5259"), "category");
     const categoryInput = categoryWrap.createEl("input", {
       attr: { id: "sl-ledger-category", type: "text", "data-field": "category" },
-    }) as HTMLInputElement;
+    });
     categoryInput.value = ledger.defaultCategory;
 
     const accountWrap = addField(this.contentEl, t("features.life-os.c3d92b20"), "account");
@@ -116,7 +116,7 @@ class NewLedgerEntryModal extends Modal {
         "data-field": "account",
         list: "sl-ledger-account-options",
       },
-    }) as HTMLInputElement;
+    });
     const datalist = accountWrap.createEl("datalist", { attr: { id: "sl-ledger-account-options" } });
     for (const account of ledger.accounts) {
       datalist.createEl("option", { attr: { value: account } });

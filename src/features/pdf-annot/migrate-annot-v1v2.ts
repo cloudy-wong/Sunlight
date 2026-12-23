@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-51 · C-06 深度附录「v1→v2 映射表」：批注锚点迁移。
  *
@@ -82,13 +83,13 @@ export function migrateAnnotV1toV2(input: unknown): AnnotMigrationResult {
 
   // 2) quote 规范化（highlight 已搬来；v1 无 highlight 时也把已有 quote 归一）。
   if (typeof fm["quote"] === "string") {
-    const normalized = normalizeQuote(fm["quote"] as string);
+    const normalized = normalizeQuote(fm["quote"]);
     if (normalized !== fm["quote"]) {
       fm["quote"] = normalized;
       changed.push("quote");
     }
   } else if (fm["quote"] !== undefined) {
-    fm["quote"] = normalizeQuote(String(fm["quote"]));
+    fm["quote"] = normalizeQuote(stringifyUnknown(fm["quote"]));
     changed.push("quote");
   }
 

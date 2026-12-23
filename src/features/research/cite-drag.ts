@@ -392,7 +392,7 @@ export function attachCitationDrag(root: ElementLike, attachment: CitationDragAt
   const timers: TimerApi =
     attachment.timers ??
     (win === undefined
-      ? { set: (callback, ms) => Number(setTimeout(callback, ms)), clear: (handle) => clearTimeout(handle) }
+      ? { set: (callback, ms) => window.setTimeout(callback, ms), clear: (handle) => window.clearTimeout(handle) }
       : { set: (callback, ms) => win.setTimeout(callback, ms), clear: (handle) => win.clearTimeout(handle) });
 
   const findItem = (event: unknown): ElementLike | null => {

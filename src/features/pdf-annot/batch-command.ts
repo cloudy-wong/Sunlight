@@ -34,7 +34,7 @@ export interface BatchFileLike {
 export interface BatchNotesApp {
   vault: {
     getFiles(): BatchFileLike[];
-    getAbstractFileByPath(path: string): unknown | null;
+    getAbstractFileByPath(path: string): unknown;
     create?(path: string, data: string): Promise<unknown>;
     adapter: { write?(path: string, data: string): Promise<void> };
   };
@@ -184,9 +184,11 @@ export function registerBatchNotesCommand(host: BatchNotesCommandHost): { regist
 export async function runBatchNotesCommand(
   host: BatchNotesCommandHost,
 ): Promise<BatchNotesOutcome | null> {
-  const notice = host.notice ?? (() => undefined);
+  const notice = (message: string): void => {
+    host.notice?.(message);
+  };
   const outcome = await runBatchNotes(host.app, {
-    ...(host.confirm === undefined ? {} : { confirm: host.confirm }),
+    ...(host.confirm === undefined ? {} : { confirm: (prompt) => host.confirm?.(prompt) ?? false }),
     ...(host.bus === undefined ? {} : { bus: host.bus }),
   });
   if (outcome.scope.pdfs.length === 0) {

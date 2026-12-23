@@ -775,7 +775,7 @@ const ISO_WITH_OFFSET = (ms: number): string => {
 
 function sleepSync(ms: number): Promise<void> {
   return new Promise((resolve) => {
-    setTimeout(resolve, ms);
+    window.setTimeout(resolve, ms);
   });
 }
 
@@ -896,7 +896,7 @@ export async function importOuraFile(options: ImportOuraOptions): Promise<Import
     waitedMs = now() - lockStart;
     await sleepSync(40);
   }
-  const lock = acquired as OuraLockHandle;
+  const lock = acquired;
   let out: ImportOuraResult = { ...blank, lock: { acquired: true, waited_ms: waitedMs, released: false } };
 
   try {

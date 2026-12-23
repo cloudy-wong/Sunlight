@@ -276,7 +276,7 @@ export function resolveNodeData(
  * 返回 `detach`（`Plugin.registerDomEvent` 已能自动清理，这里再给一个显式口子）。
  */
 export function attachCanvasNodeOpen(host: CanvasNodeOpenHost): () => void {
-  const doc = host.app.workspace.containerEl?.ownerDocument ?? (typeof document === "undefined" ? null : document);
+  const doc = host.app.workspace.containerEl?.ownerDocument ?? activeDocument;
   if (doc === null) {
     return () => undefined;
   }

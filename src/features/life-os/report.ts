@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * completeness B3 · 月报（收入 / 支出 / 结余 / 分类超支）。
  *
@@ -88,7 +89,7 @@ function totalBudgetCentsOf(budgets: readonly ReportBudget[], month: string): nu
     if (category.length > 0) {
       continue;
     }
-    const currency = budget.currency === undefined || budget.currency === null ? "CNY" : String(budget.currency);
+    const currency = budget.currency === undefined || budget.currency === null ? "CNY" : stringifyUnknown(budget.currency);
     if (currency !== "CNY" || !isFiniteNonNegative(budget.limit)) {
       continue;
     }
@@ -107,7 +108,7 @@ function categoryBudgetsCents(budgets: readonly ReportBudget[], month: string): 
     if (category.length === 0) {
       continue;
     }
-    const currency = budget.currency === undefined || budget.currency === null ? "CNY" : String(budget.currency);
+    const currency = budget.currency === undefined || budget.currency === null ? "CNY" : stringifyUnknown(budget.currency);
     if (currency !== "CNY") {
       continue;
     }
@@ -150,7 +151,7 @@ export function monthlyReport(input: MonthlyReportInput): MonthlyReport {
       continue;
     }
     const cents = amountToCents(record.amount);
-    const currency = record.currency === undefined || record.currency === null ? "CNY" : String(record.currency);
+    const currency = record.currency === undefined || record.currency === null ? "CNY" : stringifyUnknown(record.currency);
     if (currency !== "CNY") {
       excludedCurrencies[currency] = (excludedCurrencies[currency] ?? 0) + cents;
       continue;

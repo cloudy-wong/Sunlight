@@ -1,0 +1,128 @@
+/* ==========================================================================
+ * Audit fixes: styles moved out of TypeScript inline-style writes.
+ *
+ * These rules replace `el.style.*` / `el.setAttribute("style", ...)` writes in
+ * the misc views (project panel, task board, Life OS hover, PDF margin notes,
+ * mobile capture entry, task table). The file is appended after
+ * src/styles.css and src/ui/lilac/lilac.css by scripts/build.mjs, so equal
+ * specificity keeps the previous inline-style override order.
+ * ========================================================================== */
+
+/* ---- projects/mobile-panel.ts ------------------------------------------- */
+/* Column layout was written inline; the renderer already sets data-columns.
+ * `columns === 1` must stay block even on wide mobile viewports where the
+ * base stylesheet's min-width media query would otherwise pick grid. */
+.project-panel-groups[data-columns="2"] {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--sl-gap-inline);
+}
+.project-panel-groups[data-columns="1"] {
+  display: block;
+}
+
+/* ---- projects/board/board-view.ts --------------------------------------- */
+.sl-board-column-body {
+  overflow-y: auto;
+}
+.sl-board-canvas {
+  position: relative;
+}
+.sl-board-layer {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+}
+.sl-board-card {
+  position: absolute;
+  left: 0;
+  right: 0;
+}
+
+/* ---- life-os/view.ts ---------------------------------------------------- */
+/* Hover readout: hidden by default, shown while the pointer is over the chart.
+ * Previously written as display:none / display:block; the base .sl-lifeos-hover
+ * has no display rule, so removing the class restores block layout. */
+.sl-lifeos-hover.sl-is-hidden {
+  display: none;
+}
+
+/* ---- pdf-annot/margin-view.ts ------------------------------------------- */
+/* Stacked (single-column) layout: notes flow in the rail instead of being
+ * absolutely positioned per page. Inline top is cleared by the renderer. */
+.sl-margin-note.sl-margin-note-flow {
+  top: auto;
+  bottom: auto;
+}
+
+/* ---- capture/mobile-entry.ts -------------------------------------------- */
+.sl-capture-panel {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: calc(168px + env(safe-area-inset-bottom, 0px));
+  max-width: calc(100vw - 24px);
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border-radius: 16px;
+  background: var(--background-primary);
+  border: 1px solid var(--sl-line-2, #e6e8eb);
+  box-shadow: 0 -4px 24px rgba(0, 0, 0, 0.18);
+  z-index: calc(var(--layer-modal, 50) - 10);
+}
+.sl-capture-panel[hidden] {
+  display: none;
+}
+.sl-capture-hint {
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--text-muted);
+}
+.sl-capture-actions {
+  display: flex;
+  gap: 8px;
+  align-items: stretch;
+  max-width: 100%;
+}
+.sl-capture-action {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 48px;
+  padding: 12px 8px;
+  border: 0;
+  border-radius: 12px;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.sl-capture-entry {
+  position: fixed;
+  right: 16px;
+  bottom: calc(96px + env(safe-area-inset-bottom, 0px));
+  width: 56px;
+  height: 56px;
+  min-width: 44px;
+  min-height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--interactive-accent);
+  color: var(--text-on-accent);
+  font-size: 14px;
+  font-weight: 700;
+  cursor: pointer;
+  z-index: calc(var(--layer-modal, 50) - 9);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.24);
+  touch-action: manipulation;
+}
+
+/* ---- tasks/table/table-view.ts ------------------------------------------ */
+/* Table canvas is hidden while the card mode is active (was display:none). */
+.sl-task-table-canvas[hidden] {
+  display: none;
+}

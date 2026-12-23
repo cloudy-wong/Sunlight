@@ -345,7 +345,7 @@ export async function probeClipboardTextAsync(): Promise<boolean | null> {
     // 忽略
   }
   try {
-    const holder = globalThis as unknown as {
+    const holder = window as unknown as {
       navigator?: { clipboard?: { readText?: () => Promise<string> } };
     };
     const readText = holder.navigator?.clipboard?.readText;

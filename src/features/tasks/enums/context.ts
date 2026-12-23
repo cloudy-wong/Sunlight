@@ -14,7 +14,7 @@ export function enumDisplayContext(enums: EnumCatalog): EnumDisplayContext {
   } catch {
     ids = null;
   }
-  const registry = ids !== null && ids.size > 0 ? (ids as Set<string>) : null;
+  const registry = ids !== null && ids.size > 0 ? (ids) : null;
   const fullIconId = (iconId: string): string | null => {
     if (registry === null) {
       return isValidEnumIconName(iconId) ? iconId : null;
@@ -50,10 +50,13 @@ interface FileAdapterLike {
 
 /** 供看板/甘特等视图打开时读取枚举/符号偏好；失败安全回退默认目录。 */
 export async function loadEnumCatalogForApp(app: unknown): Promise<EnumCatalog> {
-  const adapter = (app as { vault?: { adapter?: unknown } } | null)?.vault?.adapter as
+  const vault = (app as { vault?: { adapter?: unknown; configDir?: unknown } } | null)?.vault;
+  const adapter = vault?.adapter as
     | FileAdapterLike
     | undefined;
+  const configDir = typeof vault?.configDir === "string" && vault.configDir.length > 0 ? vault.configDir : null;
   if (
+    configDir === null ||
     adapter === undefined ||
     adapter === null ||
     typeof adapter.exists !== "function" ||
@@ -64,7 +67,7 @@ export async function loadEnumCatalogForApp(app: unknown): Promise<EnumCatalog> 
     return createDefaultEnumCatalog();
   }
   try {
-    const pref = new PreferenceAdapter(createFilePreferenceStorage(adapter as never));
+    const pref = new PreferenceAdapter(createFilePreferenceStorage(adapter as never, { configDir }));
     const loaded = await pref.load();
     return EnumCatalog.fromSnapshot(loaded.prefs.enums);
   } catch {

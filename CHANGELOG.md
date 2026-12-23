@@ -11,6 +11,7 @@ Sunlight 的版本变更记录。版本号与 `manifest.json` 的 `version` 及 
 - **合规**：新增 `THIRD_PARTY_NOTICES.md`，记录 lilac-ui-kit 的 MIT 许可、版权与来源；未修改 lilac-ui-kit 源目录，未引入新依赖、字体或图标。
 - **验证**：`npm run build` / `typecheck` / `lint` 通过；`npm test` 128/128 通过；改造前后截图对比、真实客户端截图与外部独立评审记录归档在工作区 `evidence/execution/`；未执行项（POSIX 核心测试、人类外部签名用量导入等）如实记录。
 - **不变**：仍为离线优先、默认不联网、零遥测；最低 Obsidian 1.10.2；数据模型与持久化格式未改动。
+- **社区插件审核合规（复检修复）**：设置页标题统一改用 `Setting.setHeading()`；移除全部直接内联样式写入（动态样式走 `--sl-*` 自定义属性），表格不再读写 `innerHTML`，剪贴板诊断改用 `Platform` API；`document.createElement` 全部改为 Obsidian `createEl/createDiv/createSpan` 辅助方法；移除 `styles.css`/`lilac.css` 中的 `!important` 与 `:has()`；清理 `globalThis`、裸定时器、`TFile` 强转、正则控制字符、硬编码 `.obsidian` 路径等告警；显式声明 `@codemirror/view` 并移除 `require()` 式导入。`eslint-plugin-obsidianmd` 推荐规则 0 error / 0 warning。
 
 ## 0.10.0 · 2026-12-10 · 视觉层 v3：设计系统收口、13 视图页面标题、窄屏可用性
 

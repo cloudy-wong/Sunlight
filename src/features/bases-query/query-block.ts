@@ -129,9 +129,8 @@ export function renderQueryBlock(container: HTMLElement, model: QueryBlockModel)
     panel.setAttr("data-query-result", String(model.rows));
     return;
   }
-  const result = container.createDiv({ cls: QUERY_RESULT_CLASS });
+  const result = container.createDiv({ cls: `${QUERY_RESULT_CLASS} sl-query-result-scroll` });
   result.dataset.queryResult = String(model.rows);
-  result.style.setProperty("overflow-x", "auto");
   // P1c：sum 合计行（无 sum 时 0 行 DOM，不占位）。
   for (const [field, value] of Object.entries(model.sums ?? {})) {
     const sum = container.createDiv({ cls: "sl-query-sum", text: `${field} = ${value}` });
@@ -246,7 +245,7 @@ export function parseBaseViews(text: string): BaseViewSpec[] {
   let current: BaseViewSpec | null = null;
   let section = "";
   for (let index = start + 1; index < lines.length; index += 1) {
-    const line = lines[index] as string;
+    const line = lines[index];
     if (/^\S/.test(line) && line.trim().length > 0) {
       break; // 顶层键结束 views 段
     }
@@ -255,10 +254,10 @@ export function parseBaseViews(text: string): BaseViewSpec[] {
       current = { type: "table", name: "", order: [], sort: [], limit: 200 };
       views.push(current);
       section = "";
-      const inline = /^(\w+):\s*(.*)$/.exec(item[1] as string);
+      const inline = /^(\w+):\s*(.*)$/.exec(item[1]);
       if (inline !== null) {
-        applyViewScalar(current, inline[1] as string, (inline[2] ?? "").trim());
-        section = inline[1] as string;
+        applyViewScalar(current, inline[1], (inline[2] ?? "").trim());
+        section = inline[1];
       }
       continue;
     }
@@ -267,7 +266,7 @@ export function parseBaseViews(text: string): BaseViewSpec[] {
     }
     const keyLine = /^ {4}(\w+):\s*(.*)$/.exec(line);
     if (keyLine !== null) {
-      section = keyLine[1] as string;
+      section = keyLine[1];
       const value = (keyLine[2] ?? "").trim();
       if (value.length > 0 && value !== "") {
         applyViewScalar(current, section, value);
@@ -276,13 +275,13 @@ export function parseBaseViews(text: string): BaseViewSpec[] {
     }
     const ordered = /^ {6}- (.*)$/.exec(line);
     if (ordered !== null && current !== null) {
-      const value = (ordered[1] as string).trim();
+      const value = (ordered[1]).trim();
       if (section === "order") {
         current.order.push(value);
       } else if (section === "sort") {
         // `      - property: priority` / 也容忍裸值写法
         const property = /^property:\s*(.+)$/.exec(value);
-        current.sort.push({ property: property === null ? value : (property[1] as string).trim(), direction: "ASC" });
+        current.sort.push({ property: property === null ? value : (property[1]).trim(), direction: "ASC" });
       }
       continue;
     }
@@ -290,14 +289,14 @@ export function parseBaseViews(text: string): BaseViewSpec[] {
     if (sortDirection !== null && current !== null) {
       const last = current.sort[current.sort.length - 1];
       if (last !== undefined) {
-        last.direction = (sortDirection[1] as string).toUpperCase() as "ASC" | "DESC";
+        last.direction = (sortDirection[1]).toUpperCase() as "ASC" | "DESC";
       }
     }
     const sortProperty = /^ {8}property:\s*(.+)\s*$/.exec(line);
     if (sortProperty !== null && current !== null) {
       const last = current.sort[current.sort.length - 1];
       if (last !== undefined) {
-        last.property = (sortProperty[1] as string).trim();
+        last.property = (sortProperty[1]).trim();
       }
     }
   }
@@ -379,7 +378,7 @@ export function mergeBaseViews(text: string, patches: readonly BaseRebasePatch[]
   }
   let end = lines.length;
   for (let index = start + 1; index < lines.length; index += 1) {
-    const line = lines[index] as string;
+    const line = lines[index];
     if (/^\S/.test(line) && line.trim().length > 0) {
       end = index;
       break;

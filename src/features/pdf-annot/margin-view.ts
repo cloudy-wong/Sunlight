@@ -31,11 +31,11 @@ import {
   type PdfAnnotAttachment,
   type PdfAnnotHost,
 } from "./annotation-schema";
-import { measureOverlap, rectOf, type OverlapReport, type Rect, type RectReadable } from "./overlap-check";
+import { measureOverlap, rectOf, type OverlapReport, type Rect } from "./overlap-check";
 import { BODY_GAP_PX, MIN_TOUCH_PX, measureHitAreas, type HitAreaReport } from "./hit-area";
 import { t } from "../../core/i18n/index";
 import { pickPdfFile } from "../../ui/file-picker";
-import { findPdfSelection, hasDomSelection, cachedPdfSelection, clearPdfSelectionCache, installPdfSelectionCache, findActivePdfLeaf, openPdfAtPage, type PdfSelection, type PdfSelectionHost } from "./selection";
+import { findPdfSelection, hasDomSelection, cachedPdfSelection, clearPdfSelectionCache, installPdfSelectionCache, findActivePdfLeaf, openPdfAtPage, type PdfSelection } from "./selection";
 import { PdfAnnotationModal } from "./annotation-modal";
 
 // 布局常量对外复用（单测/证据脚本按同一份阈值断言，不另抄一份数字）。
@@ -409,26 +409,26 @@ export interface MarginUnmount {
 
 const defaultScheduler: MarginFrameScheduler = {
   request(callback: () => void): number {
-    const raf = (globalThis as { requestAnimationFrame?: (cb: FrameRequestCallback) => number })
+    const raf = (window as { requestAnimationFrame?: (cb: FrameRequestCallback) => number })
       .requestAnimationFrame;
     if (typeof raf === "function") {
       return raf(() => callback());
     }
-    return setTimeout(callback, 0) as unknown as number;
+    return window.setTimeout(callback, 0);
   },
   cancel(handle: number): void {
-    const caf = (globalThis as { cancelAnimationFrame?: (handle: number) => void }).cancelAnimationFrame;
+    const caf = (window as { cancelAnimationFrame?: (handle: number) => void }).cancelAnimationFrame;
     if (typeof caf === "function") {
       caf(handle);
       return;
     }
-    clearTimeout(handle as unknown as ReturnType<typeof setTimeout>);
+    window.clearTimeout(handle);
   },
 };
 
 /** `Platform.isMobile` 或证据侧的强制开关（`__SL_FORCE_MOBILE__`，只在 QA 里置位）。 */
 export function platformIsMobile(): boolean {
-  const forced = (globalThis as Record<string, unknown>).__SL_FORCE_MOBILE__;
+  const forced = (window as unknown as Record<string, unknown>).__SL_FORCE_MOBILE__;
   if (forced === true) {
     return true;
   }
@@ -488,13 +488,13 @@ export function mountMarginView(
   mountViewHeader(el, t("features.pdf-annot.2ae88365"));
   const root = el.createDiv({ cls: "sl-margin" });
   const status = root.createDiv({ cls: "sl-margin-status" });
-  const statusText = status.createEl("span", { cls: "sl-margin-status-text" });
+  const statusText = status.createSpan({ cls: "sl-margin-status-text" });
   statusText.setText(
     t("features.pdf-annot.85d2b6cb", { v0: built.models.length, v1: state.totalPages, v2: built.an05, v3: built.approx_count > 0 ? ` · approx ${built.approx_count}` : "" }),
   );
   if (options.target !== undefined) {
     const bar = status.createDiv({ cls: "sl-margin-target" });
-    const label = bar.createEl("span", { cls: "sl-margin-target-path" });
+    const label = bar.createSpan({ cls: "sl-margin-target-path" });
     label.setText(options.target.pdfPath === null ? t("features.library.778fc8f9") : options.target.pdfPath);
     const pick = bar.createEl("button", { cls: "sl-margin-target-pick", text: t("features.life-os.21a6f5a8") });
     pick.setAttribute("data-margin-pick", "1");
@@ -528,16 +528,18 @@ export function mountMarginView(
     root.dataset["layout"] = state.layout;
     root.dataset["zoom"] = String(state.zoom);
     const gutter = gutterWidthPx(state.viewWidth);
-    root.style.setProperty("--sl-gutter", `${gutter}px`);
-    root.style.setProperty("--sl-gap", `${BODY_GAP_PX}px`);
-    root.style.setProperty("--sl-page-h", `${pageHeight * (state.zoom / 100)}px`);
-    root.style.setProperty("--sl-note-h", `${NOTE_BLOCK_HEIGHT_PX}px`);
+    root.setCssProps({
+      "--sl-gutter": `${gutter}px`,
+      "--sl-gap": `${BODY_GAP_PX}px`,
+      "--sl-page-h": `${pageHeight * (state.zoom / 100)}px`,
+      "--sl-note-h": `${NOTE_BLOCK_HEIGHT_PX}px`,
+    });
     // 分栏：正文平面按总页数拉高（页边注按页对齐）；单列：正文平面高度归 0。
     // P-71b：单列（移动端）没有 PDF 页面可渲染，若仍保留「一页高」的空白平面，
     // 首屏会被 792px 的空白 box 占满、批注要下滑才可见（真机 F11 复现）。
     // 归 0 后 rail 紧跟状态条，首条批注落在首屏；分栏几何（R_body）不变。
     const bodyPages = state.layout === "split" ? Math.max(1, state.totalPages) : 0;
-    bodyEl.style.height = `${bodyPages * pageHeight * (state.zoom / 100)}px`;
+    bodyEl.setCssProps({ height: `${bodyPages * pageHeight * (state.zoom / 100)}px` });
     root.dataset["viewport"] = String(Math.round(state.viewWidth));
     grid.dataset["pages"] = String(state.totalPages);
   };
@@ -547,11 +549,11 @@ export function mountMarginView(
     if (state.layout === "split") {
       // 对齐到该页平面：`(page-1)×H + 页内错位`，再按缩放折算。
       const pageTop = (model.page - 1) * (pageHeight + 0);
-      note.style.top = `${Math.round((pageTop + top) * (state.zoom / 100))}px`;
-      note.style.bottom = "auto";
+      note.removeClass("sl-margin-note-flow");
+      note.setCssProps({ top: `${Math.round((pageTop + top) * (state.zoom / 100))}px` });
     } else {
-      note.style.top = "auto";
-      note.style.bottom = "auto";
+      note.addClass("sl-margin-note-flow");
+      note.setCssProps({ top: "" });
     }
   };
 
@@ -563,11 +565,11 @@ export function mountMarginView(
     note.dataset["plot"] = model.plot ? "1" : "0";
     note.dataset["dangling"] = model.dangling ? "1" : "0";
     note.dataset["approx"] = model.approx ? "1" : "0";
-    note.style.setProperty("--sl-note-color", `#${model.color}`);
+    note.setCssProps({ "--sl-note-color": `#${model.color}` });
     note.empty();
     const head = note.createDiv({ cls: "sl-margin-note-head" });
-    head.createEl("span", { cls: "sl-margin-note-page", text: `p.${model.page}` });
-    head.createEl("span", { cls: "sl-margin-note-color", text: `#${model.color}` });
+    head.createSpan({ cls: "sl-margin-note-page", text: `p.${model.page}` });
+    head.createSpan({ cls: "sl-margin-note-color", text: `#${model.color}` });
     if (model.quote.length > 0) {
       note.createDiv({ cls: "sl-margin-note-quote", text: model.quote });
     } else {
@@ -696,7 +698,7 @@ export function mountMarginView(
   COUNTERS.scroll_listeners += 1;
 
   let observer: ResizeObserverLike | null = null;
-  const observerCtor = options.resizeObserver ?? (globalThis as { ResizeObserver?: ResizeObserverCtor }).ResizeObserver;
+  const observerCtor = options.resizeObserver ?? (window as { ResizeObserver?: ResizeObserverCtor }).ResizeObserver;
   if (typeof observerCtor === "function") {
     observer = new observerCtor(() => {
       const width = readWidth(root) || state.viewWidth;
@@ -714,7 +716,7 @@ export function mountMarginView(
   const controls: MarginControls = {
     models: () => built.models,
     noteElements: () => [...live.values()],
-    bodyRect: () => rectOf(bodyEl as unknown as RectReadable),
+    bodyRect: () => rectOf(bodyEl),
     currentPage: () => state.currentPage,
     totalPages: () => state.totalPages,
     renderedCount: () => live.size,
@@ -755,11 +757,11 @@ export function mountMarginView(
         },
       };
     },
-    measureOverlap: () => measureOverlap(bodyEl as unknown as RectReadable, [...live.values()] as unknown as RectReadable[]),
+    measureOverlap: () => measureOverlap(bodyEl, [...live.values()]),
     measureHitArea: (limit?: number): HitAreaReport => {
       const notes = [...live.values()];
       const picked = limit === undefined ? notes : notes.slice(0, limit);
-      return measureHitAreas(picked as unknown as RectReadable[], rectOf(bodyEl as unknown as RectReadable), MIN_TOUCH_PX);
+      return measureHitAreas(picked, rectOf(bodyEl), MIN_TOUCH_PX);
     },
     sweepOverlap(): SweepOverlapResult {
       const measuredIds = new Set<string>();
@@ -768,7 +770,7 @@ export function mountMarginView(
       let areaMax = 0;
       for (let page = 1; page <= state.totalPages; page += 1) {
         renderWindow(page);
-        const report = measureOverlap(bodyEl as unknown as RectReadable, [...live.values()] as unknown as RectReadable[]);
+        const report = measureOverlap(bodyEl, [...live.values()]);
         for (const note of live.values()) {
           const id = note.dataset["annotationId"];
           if (id !== undefined) {
@@ -1109,7 +1111,7 @@ export class MarginView extends ItemView {
       const resolvedPdfPath = this.showAll
         ? null
         : this.state.pdfPath ??
-          findActivePdfLeaf(this.host.app as unknown as PdfSelectionHost)?.pdfPath ??
+          findActivePdfLeaf(this.host.app)?.pdfPath ??
           null;
       if (!this.showAll && this.state.pdfPath === null && resolvedPdfPath !== null) {
         this.state.pdfPath = resolvedPdfPath;
@@ -1123,7 +1125,7 @@ export class MarginView extends ItemView {
       this.unmount = mountMarginView(this.contentEl, read.anns, {
         zoom: this.state.zoom,
         isMobile: platformIsMobile(),
-        viewWidth: readWidth(this.contentEl as unknown as { clientWidth?: number }) || 800,
+        viewWidth: readWidth(this.contentEl) || 800,
         pdfPages: undefined,
         pdfExists: (path) => pdfPaths.has(path),
         target: {
@@ -1154,7 +1156,7 @@ export class MarginView extends ItemView {
             this.mountPdfFrame(pdfPath, model.page);
             return;
           }
-          void openPdfAtPage(this.host.app as unknown as PdfSelectionHost, pdfPath, model.page);
+          void openPdfAtPage(this.host.app, pdfPath, model.page);
         },
       });
       this.mountPdfFrame(resolvedPdfPath, 1);
@@ -1247,10 +1249,10 @@ export interface PdfAnnotCommandHooks {
 }
 
 export function handlePdfAnnotCommand(app: App, hooks: PdfAnnotCommandHooks = {}): PdfAnnotCommandRoute {
-  const find = hooks.findSelection ?? ((target: App) => findPdfSelection(target as unknown as PdfSelectionHost));
+  const find = hooks.findSelection ?? ((target: App) => findPdfSelection(target));
   const findCached =
     hooks.findCachedSelection ??
-    ((target: App) => cachedPdfSelection(target as unknown as PdfSelectionHost));
+    ((target: App) => cachedPdfSelection(target));
   const selection = find(app) ?? findCached(app);
   if (selection !== null) {
     if (hooks.showModal !== undefined) {
@@ -1270,7 +1272,7 @@ export function handlePdfAnnotCommand(app: App, hooks: PdfAnnotCommandHooks = {}
       new Notice(message);
     }
   }
-  const activePdf = findActivePdfLeaf(app as unknown as PdfSelectionHost);
+  const activePdf = findActivePdfLeaf(app);
   const marginState = activePdf !== null ? { pdfPath: activePdf.pdfPath } : undefined;
   if (hooks.openMargin !== undefined) {
     hooks.openMargin(app, marginState);
@@ -1311,7 +1313,7 @@ export function attachPdfAnnotView(plugin: MarginPluginHost): MarginAttachment {
   let disposeSelectionCache: (() => void) | null = null;
   if (attachment.enabled) {
     // 手机命令面板打开时会清空 DOM 选区；缓存监听只在 flag 开启时安装（flag=false 零副作用）。
-    disposeSelectionCache = installPdfSelectionCache(plugin.app as unknown as PdfSelectionHost);
+    disposeSelectionCache = installPdfSelectionCache(plugin.app);
     installMarginProbe(plugin.app);
   }
   return {
@@ -1397,11 +1399,11 @@ function installMarginProbe(app: App): void {
       return { total: read.total, invalid: read.invalid, missing_pdf: read.missing_pdf, anns: read.anns.length };
     },
   };
-  (globalThis as Record<string, unknown>).__SL_MARGIN__ = probe;
+  (window as unknown as Record<string, unknown>).__SL_MARGIN__ = probe;
 }
 
 function uninstallMarginProbe(): void {
-  delete (globalThis as Record<string, unknown>).__SL_MARGIN__;
+  delete (window as unknown as Record<string, unknown>).__SL_MARGIN__;
 }
 
 /** 门控读数（A6 of P-51 / OPEN-61 复验用）：`flags.pdfAnnot=false` 时三处调用数必须为 0。 */

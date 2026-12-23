@@ -1,3 +1,4 @@
+import { asTFile } from "../../core/util/tfile";
 /**
  * P-65 · 生产入口（装配层）：把 `merge.ts` / `oura-import.ts` / `network-guard.ts` / `oauth.ts`
  * 真正接到插件上，而不是只在证据脚本里调用内核模块。
@@ -13,7 +14,7 @@
  *
  * 本文件是「宿主装配」层，允许 import obsidian；life-os 的纯逻辑模块仍不 import obsidian。
  */
-import { Modal, Notice, type App, type TFile } from "obsidian";
+import { Modal, Notice, type App } from "obsidian";
 import type { EventBus } from "../../core/event-bus/bus";
 import { nextMutationId } from "../../core/mutation/mutation-id";
 import type { SunlightSettings } from "../../core/settings/schema";
@@ -68,9 +69,9 @@ export function appMergeVault(app: App): MergeVault {
       return notes;
     },
     async readText(path: string): Promise<string | null> {
-      const file = vault.getAbstractFileByPath(path);
+      const file = asTFile(vault.getAbstractFileByPath(path));
       if (file !== null) {
-        return await vault.read(file as TFile);
+        return await vault.read(file);
       }
       if (await adapter.exists(path)) {
         return await adapter.read(path);
@@ -88,18 +89,19 @@ export function appMergeVault(app: App): MergeVault {
       return undefined;
     },
     async process(path: string, fn: (text: string) => string): Promise<unknown> {
-      const file = vault.getAbstractFileByPath(path);
+      const file = asTFile(vault.getAbstractFileByPath(path));
       if (file !== null && path.toLowerCase().endsWith(".md")) {
-        return await vault.process(file as TFile, fn);
+        return await vault.process(file, fn);
       }
       const current = await adapter.read(path);
       await adapter.write(path, fn(current));
       return undefined;
     },
     async deleteFile(path: string): Promise<unknown> {
-      const file = vault.getAbstractFileByPath(path);
+      const file = asTFile(vault.getAbstractFileByPath(path));
       if (file !== null) {
-        return await vault.delete(file);
+        await app.fileManager.trashFile(file);
+        return undefined;
       }
       if (await adapter.exists(path)) {
         return await adapter.remove(path);
@@ -297,7 +299,7 @@ export function attachOuraRuntime(host: OuraRuntimeHost): OuraImportRuntime {
     name: OURA_IMPORT_COMMAND_NAME,
     callback: () => runtime.open(),
   });
-  (globalThis as Record<string, unknown>).__SL_OURA_PRO__ = runtime;
+  (window as unknown as Record<string, unknown>).__SL_OURA_PRO__ = runtime;
   return runtime;
 }
 

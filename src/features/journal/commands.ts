@@ -1,3 +1,4 @@
+import { asTFile } from "../../core/util/tfile";
 /**
  * P-39 / F2 · 日记命令的 Obsidian 装配层（≥ 20 行以外只做注册与适配）。
  *
@@ -32,7 +33,7 @@ import {
   detectMode,
   journalCommandName,
   parsePeriodicNotesConfig,
-  PERIODIC_NOTES_DATA_PATH,
+  periodicNotesDataPath,
   selfJournalPath,
   type JournalMode,
   type ModeDecision,
@@ -70,8 +71,7 @@ export class JournalFieldsModal extends Modal {
 }
 
 function fileAt(app: App, path: string): TFile | null {
-  const file = app.vault.getAbstractFileByPath(path);
-  return file === null ? null : (file as TFile);
+  return asTFile(app.vault.getAbstractFileByPath(path));
 }
 
 /** App → `JournalHost` 适配（读/建/元数据/原子写/打开/Modal/状态栏）。 */
@@ -167,11 +167,12 @@ export async function readPeriodicNotesRaw(
   app: App,
 ): Promise<{ raw: string | null; status: ParsedPeriodicNotes["status"] }> {
   try {
-    const exists = await app.vault.adapter.exists(PERIODIC_NOTES_DATA_PATH);
+    const dataPath = periodicNotesDataPath(app.vault.configDir);
+    const exists = await app.vault.adapter.exists(dataPath);
     if (!exists) {
       return { raw: null, status: "missing" };
     }
-    const raw = await app.vault.adapter.read(PERIODIC_NOTES_DATA_PATH);
+    const raw = await app.vault.adapter.read(dataPath);
     return { raw, status: "ok" };
   } catch {
     return { raw: null, status: "corrupt" };
@@ -181,7 +182,7 @@ export async function readPeriodicNotesRaw(
 /** sha256（十六进制）：证据里证明 PN 文件前后相等；Node/Electron 渲染进程都有 `crypto.subtle`。 */
 async function sha256Hex(text: string): Promise<string | null> {
   try {
-    const subtle = globalThis.crypto?.subtle;
+    const subtle = window.crypto?.subtle;
     if (subtle === undefined) {
       return null;
     }
@@ -208,8 +209,8 @@ export async function detectJournalModeForApp(
   const { raw, status } = await readPeriodicNotesRaw(plugin.app);
   const parsed: ParsedPeriodicNotes =
     status === "corrupt"
-      ? { status: "corrupt", config: null, detail: `Periodic Notes 配置读取失败：${PERIODIC_NOTES_DATA_PATH}` }
-      : parsePeriodicNotesConfig(raw);
+      ? { status: "corrupt", config: null, detail: `Periodic Notes 配置读取失败：${periodicNotesDataPath(plugin.app.vault.configDir)}` }
+      : parsePeriodicNotesConfig(raw, periodicNotesDataPath(plugin.app.vault.configDir));
   const decision = detectMode(parsed, selfJournalPath(normalizedJournalFolder(plugin.settings), date), now());
   // 冲突抑制看的是 PN **当日笔记**的 mtime（open.ts 的 pn.mtimeMs 语义）；
   // data.json 只是配置，编辑配置不应误触发“PN 刚写过日记”。
@@ -262,7 +263,7 @@ export function attachJournalMode(plugin: JournalCommandPlugin): void {
   const refresh = async (): Promise<void> => {
     try {
       const state = await detectJournalModeForApp(plugin);
-      (globalThis as Record<string, unknown>).__SL_JOURNAL_MODE__ = state;
+      (window as unknown as Record<string, unknown>).__SL_JOURNAL_MODE__ = state;
       syncJournalCommandName(plugin, state.mode);
     } catch (error) {
       console.warn(`[sunlight] 日记模式判定失败：${error instanceof Error ? error.message : String(error)}`);
@@ -362,13 +363,13 @@ export async function openTodayJournal(
   try {
     // P-41：命令执行时再判一次模式（PN 配置可能刚被外部改过），并同步命令名与状态栏。
     const modeState = await detectJournalModeForApp(plugin, now);
-    (globalThis as Record<string, unknown>).__SL_JOURNAL_MODE__ = modeState;
+    (window as unknown as Record<string, unknown>).__SL_JOURNAL_MODE__ = modeState;
     syncJournalCommandName(plugin, modeState.mode);
     const outcome = await openJournalOfDay(
       options.date ?? null,
       createObsidianJournalOpenDeps(plugin, statusEl, now, modeState),
     );
-    (globalThis as Record<string, unknown>).__SL_JOURNAL_LAST__ = { outcome, mode: modeState };
+    (window as unknown as Record<string, unknown>).__SL_JOURNAL_LAST__ = { outcome, mode: modeState };
     return outcome;
   } catch (error) {
     new Notice(t("features.journal.c79bd3fc", { v0: error instanceof Error ? error.message : String(error) }));
@@ -414,7 +415,7 @@ export function registerJournalPeriodCommands(
         try {
           const deps = createObsidianJournalOpenDeps(plugin, statusEl, now);
           await openJournalPeriod(
-            { folder: deps.folder, now: deps.now, fs: deps.fs, open: deps.open },
+            { folder: deps.folder, now: () => deps.now(), fs: deps.fs, open: (path) => deps.open(path) },
             kind,
           );
         } catch (error) {

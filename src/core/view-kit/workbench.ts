@@ -198,7 +198,7 @@ export function normalizeWorkbenchState(raw: unknown): WorkbenchViewState {
       if (typeof value === "string") {
         filters[key] = value;
       } else if (Array.isArray(value) && value.every((item) => typeof item === "string")) {
-        filters[key] = [...(value as string[])];
+        filters[key] = [...(value)];
       }
     }
     next.filters = filters;
@@ -207,7 +207,7 @@ export function normalizeWorkbenchState(raw: unknown): WorkbenchViewState {
     next.scrollTop = source.scrollTop;
   }
   if (Array.isArray(source.selection) && source.selection.every((item) => typeof item === "string")) {
-    next.selection = [...(source.selection as string[])].slice(0, 500);
+    next.selection = [...(source.selection)].slice(0, 500);
   }
   if (typeof source.pageSize === "number" && Number.isInteger(source.pageSize) && source.pageSize >= 50 && source.pageSize <= 1000) {
     next.pageSize = source.pageSize;
@@ -330,13 +330,13 @@ export class WorkbenchView extends ItemView {
     this.statusEl = null;
     this.disabledSectionEl = null;
     // 临时探针（A4）：只由 CDP 置 globalThis.__SL_PROBE_RENDER_ERROR__=true 触发，生产路径永不命中。
-    if ((globalThis as Record<string, unknown>).__SL_PROBE_RENDER_ERROR__ === true) {
+    if ((window as unknown as Record<string, unknown>).__SL_PROBE_RENDER_ERROR__ === true) {
       throw new Error("probe");
     }
     const body = this.bodyEl;
     const header = body.createDiv({ cls: "sl-workbench-header" });
     header.createEl("h2", { text: t("core.view-kit.eb514657") });
-    header.createEl("span", {
+    header.createSpan({
       cls: "sl-workbench-flag",
       text:
         this.state.flag === null
@@ -714,7 +714,7 @@ export class WorkbenchView extends ItemView {
 
 /** A1：壳内 performance.now() 差值写入 open.json（先写 vault，再由代理拷进 QA/P-09/）。 */
 export async function writeOpenMetrics(app: App, metrics: OpenMetrics): Promise<void> {
-  (globalThis as Record<string, unknown>).__SL_OPEN_METRICS__ = metrics;
+  (window as unknown as Record<string, unknown>).__SL_OPEN_METRICS__ = metrics;
   try {
     const dir = "QA/P-09";
     if (!(await app.vault.adapter.exists(dir))) {

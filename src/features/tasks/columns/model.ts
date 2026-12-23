@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../../core/util/stringify";
 /**
  * T22 · 任务表格列注册与布局（纯逻辑，不访问 DOM/Obsidian）。
  *
@@ -326,7 +327,7 @@ export function columnCellDisplay(value: unknown): ColumnCellDisplay {
     return trimmed === "" ? { text: "—", missing: true } : { text: trimmed, missing: false };
   }
   if (typeof value === "number") {
-    return Number.isFinite(value) ? { text: String(value), missing: false } : { text: "—", missing: true };
+    return Number.isFinite(value) ? { text: stringifyUnknown(value), missing: false } : { text: "—", missing: true };
   }
   if (typeof value === "boolean") {
     return { text: value ? "是" : "否", missing: false };
@@ -347,7 +348,7 @@ export function columnCellDisplay(value: unknown): ColumnCellDisplay {
       return { text: "—", missing: true };
     }
   }
-  const text = String(value).trim();
+  const text = stringifyUnknown(value).trim();
   return text === "" ? { text: "—", missing: true } : { text, missing: false };
 }
 

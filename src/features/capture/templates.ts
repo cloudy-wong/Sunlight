@@ -172,11 +172,11 @@ export function slugify(title: string): string {
   const slug = title
     .normalize("NFKC")
     .toLowerCase()
-    .replace(/[<>:"/\\|?*#^[\]\u0000-\u001f]/g, " ")
+    .replace(/[<>:"/\\|?*#^[\]\p{Cc}]/gu, " ")
     .replace(/\s+/g, "-")
     .replace(/-+/g, "-")
-    .replace(/^[.\-]+/, "")
-    .replace(/[.\-]+$/, "")
+    .replace(/^[.-]+/, "")
+    .replace(/[.-]+$/, "")
     .slice(0, MAX_TITLE_LENGTH);
   return slug.length > 0 ? slug : "untitled";
 }

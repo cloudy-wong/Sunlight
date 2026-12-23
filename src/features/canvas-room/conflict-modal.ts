@@ -170,7 +170,7 @@ export class ConflictModal extends Modal {
 
     const rememberRow = contentEl.createEl("label", { cls: "sunlight-conflict-remember" });
     const remember = rememberRow.createEl("input", { attr: { type: "checkbox" } });
-    this.rememberEl = remember as HTMLInputElement;
+    this.rememberEl = remember;
     rememberRow.createSpan({ text: t("features.canvas-room.8cc38bc8") });
   }
 
@@ -228,7 +228,7 @@ export class CanvasErrorModal extends Modal {
     const { contentEl } = this;
     contentEl.empty();
     contentEl.createEl("h3", { text: CANVAS_ERROR_TITLE, cls: "sunlight-canvas-error-title" });
-    contentEl.createEl("div", {
+    contentEl.createDiv({
       text: t("features.canvas-room.cfed3cfc", { v0: this.info.code }),
       cls: "sunlight-canvas-error-code",
       attr: { "data-canvas-error-code": this.info.code },

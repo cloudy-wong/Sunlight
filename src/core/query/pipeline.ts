@@ -35,6 +35,10 @@ export type PipelineSortDir = "asc" | "desc";
 
 export type PipelineFilterValue = string | number | boolean | null | readonly (string | number)[];
 
+function isFilterValueList(value: PipelineFilterValue): value is readonly (string | number)[] {
+  return Array.isArray(value);
+}
+
 /** 一条筛选条件：`fieldId` 来自字段注册表，`operator` 必须在该字段元数据的 operators 内。 */
 export interface PipelineFilterCondition {
   readonly fieldId: string;
@@ -137,7 +141,6 @@ export interface PipelineResult<R> {
 const DEFAULT_ENUMS: EnumCatalog = createDefaultEnumCatalog();
 const TEXT_COLLATOR = new Intl.Collator("zh-Hans-CN", { sensitivity: "base" });
 const VALID_OPERATORS: ReadonlySet<string> = new Set(["=", "!=", ">", ">=", "<", "<=", "contains", "in"]);
-const VALID_FIELD_TYPES: ReadonlySet<string> = new Set(["string", "number", "date", "string[]", "number[]"]);
 
 export const PIPELINE_DEFAULT_PAGE_SIZE = DEFAULT_PAGE_SIZE;
 export const PIPELINE_MAX_PAGE_SIZE = MAX_PAGE_SIZE;
@@ -311,7 +314,7 @@ function validateConditionValue(
   value: PipelineFilterValue,
 ): string | null {
   if (operator === "in") {
-    if (!Array.isArray(value)) {
+    if (!isFilterValueList(value)) {
       return `操作符 \`in\` 需要列表值`;
     }
     for (const item of value) {
@@ -363,7 +366,7 @@ function matchesCompiledCondition(def: FieldDefinition, operator: CompareOp, val
     return !equalsTarget(def, raw, value as Exclude<PipelineFilterValue, readonly unknown[]>);
   }
   if (operator === "in") {
-    const items = Array.isArray(value) ? value : [];
+    const items = isFilterValueList(value) ? value : [];
     if (items.some((item) => item === null) && isStructurallyMissing(def.type, raw)) {
       return true;
     }
@@ -585,7 +588,7 @@ function compareCell(left: SortCell, right: SortCell, dir: PipelineSortDir): num
   if (left.kind === "text-list" && right.kind === "text-list") {
     const limit = Math.min(left.value.length, right.value.length);
     for (let index = 0; index < limit; index += 1) {
-      const diff = compareText(left.value[index] as string, right.value[index] as string);
+      const diff = compareText(left.value[index], right.value[index]);
       if (diff !== 0) {
         return applyDir(diff, dir);
       }
@@ -595,7 +598,7 @@ function compareCell(left: SortCell, right: SortCell, dir: PipelineSortDir): num
   if (left.kind === "number-list" && right.kind === "number-list") {
     const limit = Math.min(left.value.length, right.value.length);
     for (let index = 0; index < limit; index += 1) {
-      const diff = (left.value[index] as number) - (right.value[index] as number);
+      const diff = (left.value[index]) - (right.value[index]);
       if (diff !== 0) {
         return applyDir(diff, dir);
       }
@@ -654,15 +657,15 @@ export function sortRecords<R extends PipelineRecord>(
   }
   const entries: SortEntry<R>[] = rows.map((row, originalIndex) => {
     const cells = keys.map((key, index) => {
-      const def = definitions[index] as FieldDefinition;
+      const def = definitions[index];
       return sortCellFor(def, rawValueOf(row, def.key), key.enumDef);
     });
     return { row, path: row.path, originalIndex, cells };
   });
   entries.sort((left, right) => {
     for (let index = 0; index < keys.length; index += 1) {
-      const key = keys[index] as CompiledSortKey;
-      const diff = compareCell(left.cells[index] as SortCell, right.cells[index] as SortCell, key.dir);
+      const key = keys[index];
+      const diff = compareCell(left.cells[index], right.cells[index], key.dir);
       if (diff !== 0) {
         return diff;
       }

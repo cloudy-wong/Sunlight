@@ -130,7 +130,13 @@ export function registerExportCommand(host: ExportCommandHost): { registered: bo
 }
 
 export async function runExportCommand(host: ExportCommandHost): Promise<ExportOutcome | null> {
-  const notice = host.notice ?? ((message: string) => new Notice(message));
+  const notice = (message: string): void => {
+    if (host.notice === undefined) {
+      new Notice(message);
+    } else {
+      host.notice(message);
+    }
+  };
   const file = host.app.workspace.getActiveFile();
   if (file === null) {
     notice(t("features.docs.ad2664f1"));
@@ -141,7 +147,7 @@ export async function runExportCommand(host: ExportCommandHost): Promise<ExportO
     return null;
   }
   try {
-    const outcome = await exportDocToVault(host.app as unknown as ExportApp, file.path);
+    const outcome = await exportDocToVault(host.app, file.path);
     if (!outcome.ok) {
       notice(t("features.docs.32f7eb69", { v0: outcome.code ?? "D006" }));
     } else {

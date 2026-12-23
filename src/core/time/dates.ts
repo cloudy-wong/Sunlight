@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../util/stringify";
 /**
  * P-24 补建 · C-07 §1/§5 · 本地日历日期工具。
  *
@@ -85,7 +86,7 @@ export function isValidStrictIsoDate(value: unknown): value is IsoDate {
 export function formatIsoDate(value: IsoDate | Ymd): IsoDate {
   const ymd = typeof value === "string" ? parseIsoDate(value) : value;
   if (ymd === null) {
-    throw new Error(`T-01 非法日期: ${String(value)}`);
+    throw new Error(`T-01 非法日期: ${stringifyUnknown(value)}`);
   }
   const year = String(ymd.year).padStart(4, "0");
   const month = String(ymd.month).padStart(2, "0");
@@ -117,7 +118,7 @@ export function localDate(d: Date): IsoDate {
 export function ymdToUtc(value: IsoDate | Ymd): number {
   const ymd = typeof value === "string" ? parseIsoDate(value) : value;
   if (ymd === null) {
-    throw new Error(`T-01 非法日期: ${String(value)}`);
+    throw new Error(`T-01 非法日期: ${stringifyUnknown(value)}`);
   }
   return Date.UTC(ymd.year, ymd.month - 1, ymd.day);
 }

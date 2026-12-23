@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../util/stringify";
 // Sunlight · 设置迁移（C-03 §4 / §5）
 // 规则：缺什么补什么，不覆盖用户已写值；v0（无 schemaVersion）→ 1；前向版本只读；幂等。
 import {
@@ -94,7 +95,7 @@ export function migrateSettings(raw: unknown): MigrateResult {
   if (version !== SETTINGS_SCHEMA_VERSION) {
     changed = true;
     if (version !== undefined) {
-      warnings.push(`ST02 schemaVersion=${String(version)} 非法，回写 ${SETTINGS_SCHEMA_VERSION}`);
+      warnings.push(`ST02 schemaVersion=${stringifyUnknown(version)} 非法，回写 ${SETTINGS_SCHEMA_VERSION}`);
     }
   }
 
@@ -341,7 +342,7 @@ export function migrateSettings(raw: unknown): MigrateResult {
         warnings.push(`ST02 ledger.amountRanges[${index}] 非法，已丢弃`);
         return;
       }
-      ledgerAmountRanges.push({ min: min as number, max: max as number | null, category: category as string });
+      ledgerAmountRanges.push({ min: min, max: max, category: category });
     });
   } else if (rawLedger.amountRanges !== undefined) {
     changed = true;

@@ -54,7 +54,6 @@ export function contextsFromJournalText(
   const source = normalizeLinkPath(sourcePath);
   const sourceVariants = new Set([source, source.replace(/\.md$/i, "")]);
   let context: LinkContext = "mention";
-  let written = 0;
   for (const line of text.split(/\r?\n/)) {
     const heading = headingOf(line);
     if (heading !== null) {
@@ -71,7 +70,6 @@ export function contextsFromJournalText(
         into.set(linkContextKey(sourceVariant, target), context);
         into.set(linkContextKey(sourceVariant, target.replace(/\.md$/i, "")), context);
       }
-      written += 1;
     }
   }
   return into;

@@ -29,7 +29,7 @@ export type EnumSymbolFallbackReason =
 
 export interface ResolveEnumSymbolOptions {
   /** 覆盖枚举默认 displayMode（例如全局预览或设置页试穿）；不传用定义的 displayMode。 */
-  readonly mode?: EnumSymbolMode | string;
+  readonly mode?: string;
   /** 可选的图标可用性探针（真实 Obsidian 由 getIconIds 构造）；返回 false 则回退。 */
   readonly iconExists?: (iconId: string) => boolean;
 }
@@ -54,7 +54,7 @@ export interface EnumSymbolResolution {
 
 const ICON_ID_RE = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const MAX_ICON_ID_LENGTH = 64;
-const CONTROL_RE = /[\u0000-\u001f\u007f]/;
+const CONTROL_RE = /\p{Cc}/u;
 const EMPTY_VALUE_LABEL = "（空值）";
 
 /** icon id 白名单：小写字母/数字/连字符，≤64；html/空格/路径等直接判无效并回退。 */

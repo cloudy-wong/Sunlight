@@ -921,7 +921,7 @@ export interface FolderTemplatesAttachment {
 /** main.ts 只调这一处：监听 create/rename、设置变更，其余业务都在本模块。 */
 export function attachFolderTemplates(host: AutomationPluginHost): FolderTemplatesAttachment {
   const engine = createFolderTemplateEngine({
-    vault: host.app.vault as unknown as VaultLike,
+    vault: host.app.vault,
     settings: () => host.settings.automation,
     save: () => host.saveSettings(),
     ...(host.weatherProvider === undefined ? {} : { weather: host.weatherProvider }),
@@ -950,7 +950,7 @@ export function attachFolderTemplates(host: AutomationPluginHost): FolderTemplat
   );
 
   // QA 探针（与 main.ts 的 `__SL_SETTINGS__` 同口径）：只读快照 + 手动触发，不参与业务。
-  (globalThis as Record<string, unknown>)["__SL_AUTOMATION__"] = {
+  (window as unknown as Record<string, unknown>)["__SL_AUTOMATION__"] = {
     engine,
     snapshot: () => engine.snapshot(),
     rules: () => engine.rules(),

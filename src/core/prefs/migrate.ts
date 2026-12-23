@@ -129,7 +129,7 @@ const FILTER_OPERATOR_SET: ReadonlySet<string> = new Set<string>([
 ]);
 const VIEW_ID_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
 const MODE_PATTERN = /^[a-z][a-z0-9_-]{0,31}$/;
-const CONTROL_RE = /[\u0000-\u001f\u007f]/;
+const CONTROL_RE = /\p{Cc}/u;
 const WHITESPACE_RE = /\s/;
 const RESERVED_OBJECT_KEYS: ReadonlySet<string> = new Set(["__proto__", "prototype", "constructor"]);
 const CURRENT_ROOT_KEYS: ReadonlySet<string> = new Set(["schemaVersion", "views", "enums", "customFields"]);
@@ -207,7 +207,7 @@ function normalizeIdList(raw: unknown, path: string, issues: IssueCollector): re
   const out: string[] = [];
   const seen = new Set<string>();
   for (let index = 0; index < limit; index++) {
-    const item = raw[index];
+    const item: unknown = raw[index];
     if (!isValidReference(item, MAX_COLUMN_ID_LENGTH)) {
       issues.add("INVALID_COLUMN_ID", `${path}[${index}]`, "列 id 必须是非空、无空白/控制符的稳定标识");
       continue;
@@ -279,7 +279,7 @@ function normalizeFilterValue(raw: unknown, path: string, issues: IssueCollector
     let kind: "string" | "number" | null = null;
     const out: (string | number)[] = [];
     for (let index = 0; index < raw.length; index++) {
-      const item = raw[index];
+      const item: unknown = raw[index];
       if (typeof item === "string") {
         if (kind === "number" || item.length > MAX_FILTER_VALUE_LENGTH || CONTROL_RE.test(item)) {
           issues.add("INVALID_FILTER_VALUE", `${path}[${index}]`, "筛选值列表必须是同类型、长度受限且无控制符的文本/数字");
@@ -323,7 +323,7 @@ function normalizeFilters(
   const allowedKeys = allowOpAlias ? LEGACY_FILTER_KEYS : FILTER_KEYS;
   for (let index = 0; index < limit; index++) {
     const itemPath = `${path}[${index}]`;
-    const item = raw[index];
+    const item: unknown = raw[index];
     if (!isRecord(item)) {
       issues.add("INVALID_FILTER", itemPath, "筛选条件必须是对象");
       continue;
@@ -433,7 +433,7 @@ function normalizeCustomFields(
   const seen = new Set<string>();
   for (let index = 0; index < limit; index++) {
     const itemPath = `${path}[${index}]`;
-    const item = raw[index];
+    const item: unknown = raw[index];
     if (!isRecord(item)) {
       issues.add("INVALID_CUSTOM_FIELD", itemPath, "自定义字段定义必须是对象");
       continue;

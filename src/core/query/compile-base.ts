@@ -71,7 +71,7 @@ export function toViewPropertyId(field: string): string {
 export function displayNameOf(field: string): string {
   return field
     .split("_")
-    .map((part) => (part.length === 0 ? part : part[0]!.toUpperCase() + part.slice(1)))
+    .map((part) => (part.length === 0 ? part : part[0].toUpperCase() + part.slice(1)))
     .join(" ");
 }
 

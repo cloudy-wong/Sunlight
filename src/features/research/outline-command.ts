@@ -23,7 +23,7 @@ function outlineCacheOf(app: App, path: string): OutlineCache {
   if (file === null) {
     return null;
   }
-  return app.metadataCache.getFileCache(file as never) as OutlineCache;
+  return app.metadataCache.getFileCache(file as never);
 }
 
 /**
@@ -65,9 +65,8 @@ class OutlineModal extends Modal {
     const list = this.contentEl.createDiv({ cls: "sl-outline-list" });
     for (const node of nodes) {
       const label = node.text.trim() === "" ? t("features.research.5ad97023") : node.text;
-      const item = list.createEl("button", { cls: "sl-outline-item", text: label });
+      const item = list.createEl("button", { cls: `sl-outline-item sl-outline-level-${node.level}`, text: label });
       item.setAttr("data-level", String(node.level));
-      item.style.paddingLeft = `${Math.max(0, node.level - 1) * 12 + 6}px`;
       item.addEventListener("click", () => {
         this.close();
         void this.app.workspace.openLinkText(`${this.path}#${label}`, this.path, true);

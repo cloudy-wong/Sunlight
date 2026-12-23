@@ -1,3 +1,4 @@
+import { asTFile } from "../../core/util/tfile";
 /**
  * P-17 · 采集命令（A1）：`sunlight:capture-uri` / `sunlight:capture-clipboard` /
  * `sunlight:capture-import` 三条命令收在同一处注册，只在 `flags.capture` 为真时注册
@@ -92,7 +93,7 @@ interface ElectronClipboard {
 
 /** Obsidian 桌面端：`window.require("electron").clipboard` 同步读剪贴板。 */
 function electronClipboard(): ElectronClipboard | null {
-  const host = globalThis as { require?: (id: string) => unknown };
+  const host = window as { require?: (id: string) => unknown };
   if (typeof host.require !== "function") {
     return null;
   }
@@ -134,18 +135,18 @@ export async function readClipboardText(): Promise<string> {
       // 落到下面的异步兜底
     }
   }
-  const host = globalThis as {
+  const host = window as unknown as {
     Capacitor?: { Plugins?: Record<string, { read?: () => Promise<{ value?: string }> }> };
   };
   // 移动端 WebView 在无剪贴板权限时 readText() 可能**永不 resolve**（真机实测：点采集后
   // 既无文件也无 Notice），所以每一次读取都必须带超时，超时后继续走下一级兜底。
   const withTimeout = async <T>(promise: Promise<T>, ms: number, label: string): Promise<T | null> => {
-    let timer: ReturnType<typeof setTimeout> | null = null;
+    let timer: number | null = null;
     try {
       return await Promise.race([
         promise,
         new Promise<null>((resolve) => {
-          timer = setTimeout(() => resolve(null), ms);
+          timer = window.setTimeout(() => resolve(null), ms);
         }),
       ]).then((value) => {
         if (value === null) {
@@ -158,7 +159,7 @@ export async function readClipboardText(): Promise<string> {
       return null;
     } finally {
       if (timer !== null) {
-        clearTimeout(timer);
+        window.clearTimeout(timer);
       }
     }
   };
@@ -186,7 +187,7 @@ export async function readClipboardText(): Promise<string> {
 
 /** 剪贴板读取失败原因（只做排障留痕，不参与业务判定）。 */
 function recordClipboardError(reason: string): void {
-  const state = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+  const state = (window as unknown as Record<string, unknown>).__SL_CAPTURE__ as
     | { lastClipboardError?: string }
     | undefined;
   if (state !== undefined) {
@@ -196,14 +197,14 @@ function recordClipboardError(reason: string): void {
 
 /** 读上一次剪贴板失败原因；成功读到内容时应为 null。 */
 function clipboardErrorOf(): string | null {
-  const state = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+  const state = (window as unknown as Record<string, unknown>).__SL_CAPTURE__ as
     | { lastClipboardError?: string }
     | undefined;
   return state?.lastClipboardError ?? null;
 }
 
 function publish(result: CaptureCommandResult): CaptureCommandResult {
-  const state = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+  const state = (window as unknown as Record<string, unknown>).__SL_CAPTURE__ as
     | { last: CaptureCommandResult | null }
     | undefined;
   if (state !== undefined) {
@@ -390,15 +391,14 @@ function resolveImportFile(
   explicit: TFile | { path: string } | null | undefined,
 ): TFile | null {
   if (explicit !== null && explicit !== undefined) {
-    const file = app.vault.getAbstractFileByPath(explicit.path);
-    return file === null ? null : (file as TFile);
+    return asTFile(app.vault.getAbstractFileByPath(explicit.path));
   }
   const active = app.workspace.getActiveFile();
   if (active !== null && active.extension === "md") {
     return active;
   }
   const fallback = app.vault.getAbstractFileByPath(`${CAPTURE_FOLDER}/import-urls.md`);
-  return fallback === null ? null : (fallback as TFile);
+  return asTFile(fallback);
 }
 
 /**
@@ -410,7 +410,7 @@ export function registerCaptureCommands(
   bus?: EventBus,
   bridge: { request?: CaptureRequest } = {},
 ): void {
-  const commands = (globalThis as Record<string, unknown>).__SL_CAPTURE__ as
+  const commands = (window as unknown as Record<string, unknown>).__SL_CAPTURE__ as
     | { commandIds: string[]; last: CaptureCommandResult | null; bus: EventBus | null }
     | undefined;
   if (!host.settings.flags.capture) {
@@ -474,12 +474,17 @@ export function registerCaptureCommands(
     name: "诊断：剪贴板可读性",
     callback: () => {
       void (async () => {
-        const hostGlobal = globalThis as {
+        const hostGlobal = window as Window & {
           Capacitor?: { Plugins?: Record<string, unknown> };
         };
         const capabilities = {
-          platform: { isMobile: Platform.isMobile, isDesktop: Platform.isDesktop },
-          userAgent: typeof navigator === "undefined" ? null : navigator.userAgent.slice(0, 160),
+          platform: {
+            isMobile: Platform.isMobile,
+            isDesktop: Platform.isDesktop,
+            isDesktopApp: Platform.isDesktopApp,
+            isAndroidApp: Platform.isAndroidApp,
+            isIosApp: Platform.isIosApp,
+          },
           navigatorClipboard:
             typeof navigator === "undefined" || navigator.clipboard === undefined
               ? "missing"
@@ -515,7 +520,7 @@ export function registerCaptureCommands(
     },
   });
 
-  (globalThis as Record<string, unknown>).__SL_CAPTURE__ = {
+  (window as unknown as Record<string, unknown>).__SL_CAPTURE__ = {
     commandIds: [
       `sunlight:${CAPTURE_COMMAND_IDS.uri}`,
       `sunlight:${CAPTURE_COMMAND_IDS.clipboard}`,

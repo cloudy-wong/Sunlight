@@ -17,7 +17,7 @@
  * `restoreViewState` 不碰 `obsidian`，单测（tests/unit/slides-virtual.spec.ts）直接调；
  * 视图类只做装配，DOM 渲染走 `mountSlideWindow`（单测用 `tests/mocks/obsidian.ts` 的 MockEl）。
  */
-import { ItemView, type App, type TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
+import { ItemView, TFile, type App, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import { docsEnabled, parseDocStructure, parseFrontmatter, type SlideBlock } from "./doc-schema";
 import { ScrollFrameCoalescer } from "../../core/view-kit/virtual-list";
 import { checklistFilesForDeck, openPublishChecklist } from "./publish-checklist";
@@ -317,20 +317,17 @@ export function buildSlideElement(
   pageHeight: number,
 ): HTMLElement {
   const section = track.createEl("section", {
-    cls: "sl-slide",
+    cls: "sl-slide sl-slide-abs",
     attr: {
       "data-slide": String(page.index),
       "data-slide-index": String(page.index),
       "aria-label": t("features.docs.873fc26d", { v0: page.index }),
     },
   });
-  section.style.position = "absolute";
-  section.style.left = "0";
-  section.style.right = "0";
-  section.style.height = `${pageHeight}px`;
-  section.style.top = `${(page.index - 1) * pageHeight}px`;
-  section.style.boxSizing = "border-box";
-  section.style.overflow = "hidden";
+  section.setCssProps({
+    height: `${pageHeight}px`,
+    top: `${(page.index - 1) * pageHeight}px`,
+  });
   if (page.heading.length > 0) {
     section.createEl("h2", { cls: "sl-slide-heading", text: page.heading });
   }
@@ -551,32 +548,16 @@ export class SlidesView extends ItemView {
     this.state = parseSlidesState(this.state);
     this.contentEl.empty();
 
-    const root = this.contentEl.createDiv({ cls: "sl-slides" });
-    root.style.position = "relative";
-    root.style.height = "100%";
-    root.style.maxWidth = "100%";
-    root.style.minWidth = "0";
-    root.style.overflow = "hidden";
+    const root = this.contentEl.createDiv({ cls: "sl-slides sl-slides-root" });
     this.rootEl = root;
 
     mountViewHeader(root, t("features.docs.6a640a8b"));
-    const scroll = root.createDiv({ cls: "sl-slides-scroll" });
-    scroll.style.position = "relative";
-    // R2-V9：页头占一行，舞台按剩余高度铺开（不再写死 100%）
-    scroll.style.height = "auto";
-    scroll.style.flex = "1 1 auto";
-    scroll.style.maxWidth = "100%";
-    scroll.style.overflowY = "auto";
-    scroll.style.overflowX = "hidden";
-    scroll.style.scrollSnapType = "y mandatory";
-    scroll.style.touchAction = "pan-y";
+    const scroll = root.createDiv({ cls: "sl-slides-scroll sl-slides-stage" });
     scroll.setAttr("tabindex", "0");
     scroll.setAttr("data-slides-scroll", "1");
     this.scrollEl = scroll;
 
     const track = scroll.createDiv({ cls: "sl-slides-track" });
-    track.style.position = "relative";
-    track.style.width = "100%";
     this.trackEl = track;
 
     const indicator = root.createDiv({ cls: "sl-slides-page", text: "0 / 0" });
@@ -593,21 +574,12 @@ export class SlidesView extends ItemView {
       text: t("features.docs.67a246a3"),
       attr: { "data-slide-next": "1", "aria-label": t("features.docs.67a246a3") },
     });
-    for (const button of [prev, next]) {
-      button.style.minWidth = "var(--sl-row-h-touch)";
-      button.style.minHeight = "var(--sl-row-h-touch)";
-      button.style.width = "var(--sl-row-h-touch)";
-      button.style.height = "var(--sl-row-h-touch)";
-      button.style.touchAction = "manipulation";
-    }
     // 人机交接 ②：发布清单按钮 → 12 行清单（第 9 项 blocked-paid，零网络）。
     const checklistButton = root.createEl("button", {
       cls: "sl-slides-checklist",
       text: t("features.docs.7c26bb30"),
       attr: { "data-publish-checklist": "1", "aria-label": t("features.docs.2f54eee8") },
     });
-    checklistButton.style.minWidth = "var(--sl-row-h-touch)";
-    checklistButton.style.minHeight = "var(--sl-row-h-touch)";
     checklistButton.addEventListener("click", () => {
       openPublishChecklist(this.app, {
         files: checklistFilesForDeck(this.state.file),
@@ -638,7 +610,7 @@ export class SlidesView extends ItemView {
       this.slides = [];
       this.text = "";
       this.trackEl.empty();
-      this.trackEl.style.height = "0";
+      this.trackEl.setCssProps({ height: "" });
 
       const loaded = await this.loadDeck();
       if (!loaded.ok) {
@@ -658,12 +630,10 @@ export class SlidesView extends ItemView {
       }
 
       this.pageHeight = this.measurePageHeight();
-      this.trackEl.style.height = `${this.slides.length * this.pageHeight}px`;
+      this.trackEl.setCssProps({ height: `${this.slides.length * this.pageHeight}px` });
       for (let index = 1; index <= this.slides.length; index += 1) {
         const spacer = this.trackEl.createDiv({ cls: "sl-slide-snap" });
-        spacer.style.height = `${this.pageHeight}px`;
-        spacer.style.scrollSnapAlign = "start";
-        spacer.style.width = "100%";
+        spacer.setCssProps({ height: `${this.pageHeight}px` });
         spacer.setAttr("data-slide-snap", String(index));
       }
       this.mountWindow(this.state.page);
@@ -795,8 +765,8 @@ export class SlidesView extends ItemView {
     this.loadedFile = path;
     lastDeckFile = path;
     this.state = { ...this.state, file: path };
-    const file = this.app.vault.getAbstractFileByPath(path) as TFile | null;
-    if (file === null) {
+    const file = this.app.vault.getAbstractFileByPath(path);
+    if (!(file instanceof TFile)) {
       return { ok: true };
     }
     this.text = await this.app.vault.read(file);
@@ -952,17 +922,19 @@ export class SlidesView extends ItemView {
       return;
     }
     this.pageHeight = height;
-    this.trackEl.style.height = `${this.slides.length * this.pageHeight}px`;
+    this.trackEl.setCssProps({ height: `${this.slides.length * this.pageHeight}px` });
     const spacers = this.trackEl.querySelectorAll("[data-slide-snap]");
     for (let index = 0; index < spacers.length; index += 1) {
       const spacer = spacers[index] as HTMLElement | undefined;
       if (spacer !== undefined) {
-        spacer.style.height = `${this.pageHeight}px`;
+        spacer.setCssProps({ height: `${this.pageHeight}px` });
       }
     }
     for (const [index, element] of this.mounted) {
-      element.style.height = `${this.pageHeight}px`;
-      element.style.top = `${(index - 1) * this.pageHeight}px`;
+      element.setCssProps({
+        height: `${this.pageHeight}px`,
+        top: `${(index - 1) * this.pageHeight}px`,
+      });
     }
     this.goToPage(this.state.page);
   };

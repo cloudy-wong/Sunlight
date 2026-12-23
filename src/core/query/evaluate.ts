@@ -254,9 +254,9 @@ function equalityCandidates(ast: Ast, index: VaultIndex): Set<string> | null {
     return null;
   }
   sets.sort((left, right) => left.size - right.size);
-  const base = new Set<string>(sets[0] as ReadonlySet<string>);
+  const base = new Set<string>(sets[0]);
   for (let index = 1; index < sets.length; index += 1) {
-    const next = sets[index] as ReadonlySet<string>;
+    const next = sets[index];
     for (const path of base) {
       if (!next.has(path)) {
         base.delete(path);

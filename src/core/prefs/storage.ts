@@ -12,8 +12,14 @@ export interface PreferenceStorage {
   remove(key: PreferenceStorageKey): Promise<void>;
 }
 
-export const DEFAULT_PREFERENCES_PATH = ".obsidian/plugins/sunlight/preferences.json";
-export const DEFAULT_RECOVERY_PATH = ".obsidian/plugins/sunlight/preferences.recovery.txt";
+/** 由 `Vault#configDir` 派生偏好文件路径（不同用户的配置目录未必是 `.obsidian`）。 */
+export function preferenceFilePaths(configDir: string): { preferences: string; recovery: string } {
+  const base = `${configDir}/plugins/sunlight`;
+  return {
+    preferences: `${base}/preferences.json`,
+    recovery: `${base}/preferences.recovery.txt`,
+  };
+}
 
 /** `Vault.adapter` 满足该结构；测试可为任意文件系统/内存实现。 */
 export interface PreferenceFileAdapter {
@@ -24,6 +30,8 @@ export interface PreferenceFileAdapter {
 }
 
 export interface PreferenceFileStorageOptions {
+  /** 必须来自 `Vault#configDir`；缺省路径按它派生。 */
+  readonly configDir?: string;
   readonly preferencesPath?: string;
   readonly recoveryPath?: string;
 }
@@ -32,9 +40,10 @@ export function createFilePreferenceStorage(
   adapter: PreferenceFileAdapter,
   options: PreferenceFileStorageOptions = {},
 ): PreferenceStorage {
+  const defaults = preferenceFilePaths(options.configDir ?? "");
   const paths: Record<PreferenceStorageKey, string> = {
-    preferences: options.preferencesPath ?? DEFAULT_PREFERENCES_PATH,
-    recovery: options.recoveryPath ?? DEFAULT_RECOVERY_PATH,
+    preferences: options.preferencesPath ?? defaults.preferences,
+    recovery: options.recoveryPath ?? defaults.recovery,
   };
   return {
     async read(key) {

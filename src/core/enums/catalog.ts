@@ -17,13 +17,12 @@ import {
   type EnumCatalogSnapshot,
   type EnumDefinition,
   type EnumOption,
-  type EnumSymbolMode,
   type EnumValueDefinition,
   type EnumValueSymbols,
 } from "./types";
 
 const ENUM_ID_RE = /^[A-Za-z][A-Za-z0-9_-]{0,63}$/;
-const CONTROL_RE = /[\u0000-\u001f\u007f]/;
+const CONTROL_RE = /\p{Cc}/u;
 const MAX_FIELD_LENGTH = 80;
 const MAX_LABEL_LENGTH = 120;
 const MAX_VALUE_LENGTH = 120;

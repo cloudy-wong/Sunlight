@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-59 · 剪藏（`type: clip`）schema：八键、值域校验、未知键透传、`source_hash`
  *
@@ -244,12 +245,12 @@ function yamlScalar(value: unknown): string {
     return "null";
   }
   if (typeof value === "number" || typeof value === "boolean") {
-    return String(value);
+    return stringifyUnknown(value);
   }
   if (typeof value === "object") {
     return JSON.stringify(value);
   }
-  const text = String(value);
+  const text = stringifyUnknown(value);
   if (text.length === 0) {
     return '""';
   }

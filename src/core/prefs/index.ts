@@ -25,8 +25,7 @@ export {
   type PreferenceMigrationResult,
 } from "./migrate";
 export {
-  DEFAULT_PREFERENCES_PATH,
-  DEFAULT_RECOVERY_PATH,
+  preferenceFilePaths,
   createFilePreferenceStorage,
   createMemoryPreferenceStorage,
   type MemoryPreferenceStorage,

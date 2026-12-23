@@ -178,7 +178,9 @@ export function registerReferenceCommand(host: ReferenceCommandHost): { register
 
 /** 命令回调：取当前笔记 → 重建 → Notice 报数（no-op / 失败也明确提示）。 */
 export async function runReferenceCommand(host: ReferenceCommandHost): Promise<UpdateReferenceOutcome | null> {
-  const notice = host.notice ?? (() => undefined);
+  const notice = (message: string): void => {
+    host.notice?.(message);
+  };
   const file = host.app.workspace.getActiveFile();
   if (file === null) {
     notice(t("features.research.ad2664f1"));

@@ -1,3 +1,4 @@
+import { asTFile } from "../../../core/util/tfile";
 /**
  * P-15 / 动作 5 · 任务表格视图（`sunlight-task-table`）：「先筛后排」列管道 + 撤销快捷键绑定。
  *
@@ -12,14 +13,12 @@ import {
   ItemView,
   type App,
   type EventRef,
-  type TFile,
   type WorkspaceLeaf,
 } from "obsidian";
 import { EventBus, toIsoTimestamp } from "../../../core/event-bus/bus";
 import {
   createDefaultEnumCatalog,
   EnumCatalog,
-  type EnumOption,
 } from "../../../core/enums";
 import { applyEnumSymbol, resolveFieldEnumSymbol } from "../../../core/enums/display";
 import { EnumManagerModal } from "../enums/manager-modal";
@@ -41,7 +40,6 @@ import {
   type CustomFieldPreference,
   type PreferenceLoadResult,
   type PreferenceFileAdapter,
-  type SunlightPreferences,
 } from "../../../core/prefs";
 import { UndoStack, type UndoApply, type UndoEntry } from "../../../core/view-kit/undo-stack";
 import { loadDeferredLeaf } from "../../../core/view-kit/workbench";
@@ -76,6 +74,7 @@ import { orphanIndex } from "../recur/orphan-deps";
 import type { TaskRow } from "../deps/graph";
 import { t } from "../../../core/i18n/index";
 import { mountViewHeader } from "../../../ui/view-header";
+import { stringifyUnknown } from "../../../core/util/stringify";
 import {
   MAX_TASK_FILTER_CONDITIONS,
   conditionsToPreferences,
@@ -97,10 +96,8 @@ import {
   type FilterParseResult,
   type TableEmptyKind,
   type TaskFilterCondition,
-  type TaskFilterValue,
 } from "../filter/model";
 import {
-  ACTION_COLUMN,
   buildTableColumns,
   columnCellDisplay,
   moveColumnInOrder,
@@ -181,8 +178,6 @@ export interface TableState {
   sort: TableSort | null;
   /** T20 统一筛选条件（AND）；空数组即全部。 */
   filters: readonly TaskFilterCondition[];
-  /** @deprecated A4 旧调用兼容字段；T20 表格 UI 不再使用。 */
-  filter?: TableFilter;
   selection: string[];
 }
 
@@ -204,7 +199,7 @@ export const TABLE_COLUMNS: readonly {
 export const PRIORITY_RANK: Record<string, number> = { P0: 0, P1: 1, P2: 2, P3: 3 };
 
 export function defaultTableState(): TableState {
-  return { sort: defaultSort(), filters: [], filter: {}, selection: [] };
+  return { sort: defaultSort(), filters: [], selection: [] };
 }
 
 /** `P0` 最高：rank 越小优先级越高。未知值排最后（`P9` 等价 rank 99）。 */
@@ -213,7 +208,7 @@ export function priorityRank(value: string): number {
 }
 
 function text(value: unknown): string {
-  return value === undefined || value === null ? "" : String(value);
+  return value === undefined || value === null ? "" : stringifyUnknown(value);
 }
 
 /** 一条任务笔记 → 一行（frontmatter 缺失/坏 YAML 时按 C-01 默认值显示，不抛异常）。 */
@@ -292,7 +287,7 @@ export function buildTableRows(
     state.filters !== undefined && state.filters.length > 0
       ? filterTableRows(rows, state.filters, filterContext).rows
       : rows.slice();
-  return sortTableRows(filterRows(filtered, state.filter ?? {}), state.sort, filterContext).rows;
+  return sortTableRows(filtered, state.sort, filterContext).rows;
 }
 
 export interface UndoKeyEvent {
@@ -570,11 +565,11 @@ export class TaskTableView extends ItemView {
     this.shellEl = this.contentEl.createDiv({ cls: "sl-task-table" });
     // R2-V7：页面标题层（与工作台/看板同一「页面」字号）
     mountViewHeader(this.shellEl, t("features.tasks.1d791b47"));
-    this.shellEl.style.setProperty("--sl-row-h", `${this.rowHeight}px`);
+    this.shellEl.setCssProps({ "--sl-row-h": `${this.rowHeight}px` });
     this.bannerEl = this.shellEl.createDiv({ cls: "sl-task-table-banner" });
     this.renderToolbar();
-    this.registerDomEvent(document, "pointerdown", (event) => {
-      const target = event.target instanceof Node ? event.target : null;
+    this.registerDomEvent(activeDocument, "pointerdown", (event) => {
+      const target = event.target as Node | null;
       if (this.sortMenuOpen) {
         if (!(target !== null && this.sortGroupEl?.contains(target) === true)) {
           this.closeSortMenu(false);
@@ -614,11 +609,11 @@ export class TaskTableView extends ItemView {
       this.resizeObserver.observe(this.bodyEl);
     }
     // 撤销快捷键：全局 keydown，只在本 leaf 是活动视图时消费（避免抢编辑器里的 Ctrl+Z）。
-    this.registerDomEvent(document, "keydown", (event) => {
-      if (this.host.app.workspace.activeLeaf?.view !== this) {
+    this.registerDomEvent(activeDocument, "keydown", (event) => {
+      if (this.host.app.workspace.getActiveViewOfType(ItemView) !== this) {
         return;
       }
-      void handleUndoShortcut(event as KeyboardEvent, {
+      void handleUndoShortcut(event, {
         undoStack: this.host.undoStack,
         onUndone: () => {
           this.reloadRows();
@@ -755,7 +750,7 @@ export class TaskTableView extends ItemView {
       if (frontmatter === undefined || frontmatter["type"] !== "task") {
         continue;
       }
-      const row = noteToRow(file as TFile, frontmatter);
+      const row = noteToRow(file, frontmatter);
       rows.push(row);
       taskRows.push({
         path: row.path,
@@ -1034,8 +1029,8 @@ export class TaskTableView extends ItemView {
       dirSelect.disabled = def === undefined;
       const labels = sortDirectionLabels(def, context.enums);
       if (dirSelect.options.length >= 2) {
-        (dirSelect.options[0] as HTMLOptionElement).textContent = labels.asc;
-        (dirSelect.options[1] as HTMLOptionElement).textContent = labels.desc;
+        (dirSelect.options[0]).textContent = labels.asc;
+        (dirSelect.options[1]).textContent = labels.desc;
       }
     }
     if (this.sortHintEl !== null) {
@@ -1343,7 +1338,7 @@ export class TaskTableView extends ItemView {
     });
 
     if (focusSelector !== undefined) {
-      const target = el.querySelector(focusSelector) as HTMLElement | null;
+      const target = el.querySelector<HTMLElement>(focusSelector);
       target?.focus();
     }
   }
@@ -2186,7 +2181,7 @@ export class TaskTableView extends ItemView {
     }
     if (this.pagerPageInputEl !== null) {
       this.pagerPageInputEl.max = String(info.pageCount);
-      if (document.activeElement !== this.pagerPageInputEl) {
+      if (activeDocument.activeElement !== this.pagerPageInputEl) {
         this.pagerPageInputEl.value = String(info.page);
       }
     }
@@ -2290,7 +2285,7 @@ export class TaskTableView extends ItemView {
         field.dataset.col = column.id;
         field.createSpan({ cls: "sl-card-field-label", text: column.label });
         if (column.id === "status" || column.id === "priority") {
-          const rawVal = String((data as unknown as Record<string, unknown>)[column.id] ?? "").trim();
+          const rawVal = stringifyUnknown((data as unknown as Record<string, unknown>)[column.id] ?? "").trim();
           const valueEl = field.createSpan({ cls: "sl-card-field-value" });
           if (rawVal === "") {
             valueEl.setText("—");
@@ -2347,12 +2342,12 @@ export class TaskTableView extends ItemView {
   }
 
   private async openTask(path: string): Promise<void> {
-    const file = this.host.app.vault.getAbstractFileByPath(path);
-    if (file === null || file === undefined) {
+    const file = asTFile(this.host.app.vault.getAbstractFileByPath(path));
+    if (file === null) {
       return;
     }
     const target = this.host.app.workspace.getLeaf("tab");
-    await target.openFile(file as TFile);
+    await target.openFile(file);
   }
 
   /** R2-B5：单行勾选；与点击行选中同源，都写 `state.selection`。 */
@@ -2400,11 +2395,9 @@ export class TaskTableView extends ItemView {
       if (row === undefined) {
         return [];
       }
-      const file = this.host.app.vault.getAbstractFileByPath(path);
+      const file = asTFile(this.host.app.vault.getAbstractFileByPath(path));
       const frontmatter =
-        file === null || file === undefined
-          ? undefined
-          : this.host.app.metadataCache.getFileCache(file as TFile)?.frontmatter;
+        file === null ? undefined : this.host.app.metadataCache.getFileCache(file)?.frontmatter;
       return [{ path, frontmatter }];
     });
     const rows = makeSelection(files);
@@ -2415,7 +2408,7 @@ export class TaskTableView extends ItemView {
     this.setBanner(dryRun.banner);
     // 先让提示条渲染出来，再落盘（人机交接②：「先看到 planned=5 skipped=0 的提示条再落盘」）。
     await new Promise<void>((resolve) => {
-      setTimeout(resolve, 0);
+      window.setTimeout(resolve, 0);
     });
     const applied = await applyStatus(this.host.app, rows, status, {
       bus: this.host.bus,
@@ -2449,14 +2442,12 @@ export class TaskTableView extends ItemView {
     if (row === undefined) {
       return;
     }
-    const file = this.host.app.vault.getAbstractFileByPath(path);
+    const file = asTFile(this.host.app.vault.getAbstractFileByPath(path));
     const frontmatter =
-      file === null || file === undefined
-        ? undefined
-        : this.host.app.metadataCache.getFileCache(file as TFile)?.frontmatter;
+      file === null ? undefined : this.host.app.metadataCache.getFileCache(file)?.frontmatter;
     const hasRepeatKey =
       frontmatter !== undefined
-        ? isRecurringFrontmatter(frontmatter as Record<string, unknown>)
+        ? isRecurringFrontmatter(frontmatter)
         : row.repeat !== undefined && row.repeat !== "";
     if (!hasRepeatKey) {
       const result = await commitCellEdit(this.cellEditHost(), path, "status", "done");
@@ -2474,7 +2465,7 @@ export class TaskTableView extends ItemView {
       return;
     }
     const result = await completeRecurring(this.host.app, path, { today: this.localToday() });
-    (globalThis as Record<string, unknown>).__SL_P27__ = { last: result, at: Date.now() };
+    (window as unknown as Record<string, unknown>).__SL_P27__ = { last: result, at: Date.now() };
     if (!result.ok) {
       const code = result.code ?? "RECUR-FAILED";
       this.rowErrors.set(path, code);
@@ -2510,7 +2501,7 @@ export class TaskTableView extends ItemView {
       const el = element as HTMLElement;
       const selected = this.state.selection.includes(el.dataset["path"] ?? "");
       el.toggleClass("is-selected", selected);
-      const box = el.querySelector("[data-select='row']") as HTMLInputElement | null;
+      const box = el.querySelector<HTMLInputElement>("[data-select='row']");
       if (box !== null) {
         box.checked = selected;
       }
@@ -2567,9 +2558,9 @@ export class TaskTableView extends ItemView {
   /** T34：自定义字段就地编辑（单行文本框；空串删除键；不支持的核心字段类型不进入这里）。 */
   private beginCustomEdit(cell: HTMLElement, path: string, definition: CustomFieldPreference): void {
     const original = cell.dataset["value"] ?? cell.getText();
-    const originalHtml = cell.innerHTML;
+    const originalNodes = Array.from(cell.childNodes, (node) => node.cloneNode(true));
     const restoreOriginal = (): void => {
-      cell.innerHTML = originalHtml;
+      cell.replaceChildren(...originalNodes.map((node) => node.cloneNode(true)));
     };
     cell.empty();
     cell.dataset["editing"] = "1";
@@ -2617,9 +2608,6 @@ export class TaskTableView extends ItemView {
       void finish(true);
     });
     input.addEventListener("keydown", (event) => {
-      if (!(event instanceof KeyboardEvent)) {
-        return;
-      }
       const action = cellEditorKeyAction(event.key, event.shiftKey);
       if (action === "cancel") {
         void finish(false);
@@ -2637,9 +2625,9 @@ export class TaskTableView extends ItemView {
 
   private beginEdit(cell: HTMLElement, path: string, field: EditableField): void {
     const original = cell.dataset["value"] ?? cell.getText();
-    const originalHtml = cell.innerHTML;
+    const originalNodes = Array.from(cell.childNodes, (node) => node.cloneNode(true));
     const restoreOriginal = (): void => {
-      cell.innerHTML = originalHtml;
+      cell.replaceChildren(...originalNodes.map((node) => node.cloneNode(true)));
     };
     cell.empty();
     cell.dataset["editing"] = "1";
@@ -2776,7 +2764,7 @@ export class TaskTableView extends ItemView {
     }
     const cardsMode = this.mode === "cards";
     if (this.canvasEl !== null) {
-      this.canvasEl.style.display = cardsMode ? "none" : "";
+      this.canvasEl.hidden = cardsMode;
     }
     if (this.cardsEl !== null) {
       this.cardsEl.hidden = !cardsMode;
@@ -2976,7 +2964,7 @@ export class TaskTableView extends ItemView {
           cell.dataset["path"] = data?.path ?? "";
           const rawValue = data === undefined
             ? "ROW-BAD-FM"
-            : String((data as unknown as Record<string, unknown>)[column.id] ?? "");
+            : stringifyUnknown((data as unknown as Record<string, unknown>)[column.id] ?? "");
           cell.dataset["value"] = rawValue;
           if (data !== undefined && (column.id === "status" || column.id === "priority")) {
             applyEnumSymbol(cell, column.id, rawValue, this.enumDisplay());
@@ -2985,25 +2973,25 @@ export class TaskTableView extends ItemView {
           }
           if (column.id === "title" && data !== undefined) {
             if (missing.length > 0) {
-              const badge = document.createElement("span");
+              const badge = createSpan();
               badge.className = "sl-dep-missing";
               badge.setText("DEP-MISSING ");
               cell.prepend(badge);
             }
             if (rowError !== undefined) {
-              const badge = document.createElement("span");
+              const badge = createSpan();
               badge.className = "sl-row-error";
               badge.setText(`${rowError} `);
               cell.prepend(badge);
             }
           }
         }
-        el.style.top = `${row.top}px`;
+        el.setCssProps({ top: `${row.top}px` });
         const handle: MountedRowHandle = {
           key: row.key,
           el,
           setTop: (top: number) => {
-            el.style.top = `${top}px`;
+            el.setCssProps({ top: `${top}px` });
           },
         };
         return handle;
@@ -3012,12 +3000,12 @@ export class TaskTableView extends ItemView {
       update: (row, handle) => handle.setTop(row.top),
       setOffset: (offsetY) => {
         if (this.layerEl !== null) {
-          this.layerEl.style.transform = `translateY(${offsetY}px)`;
+          this.layerEl.setCssProps({ transform: `translateY(${offsetY}px)` });
         }
       },
       setTotalHeight: (height) => {
         if (this.canvasEl !== null) {
-          this.canvasEl.style.height = `${height}px`;
+          this.canvasEl.setCssProps({ height: `${height}px` });
         }
       },
     };
@@ -3029,7 +3017,7 @@ export class TaskTableView extends ItemView {
     const top = this.bodyEl?.scrollTop ?? this.lastScrollTop;
     const remapped = remapScrollTop(top, this.rowHeight, next);
     this.rowHeight = next;
-    this.shellEl?.style.setProperty("--sl-row-h", `${next}px`);
+    this.shellEl?.setCssProps({ "--sl-row-h": `${next}px` });
     this.lastScrollTop = remapped;
     if (this.bodyEl !== null) {
       this.bodyEl.scrollTop = remapped;
@@ -3049,7 +3037,7 @@ export class TaskTableView extends ItemView {
   /** A2 证据：单帧渲染耗时（rAF 回调内 wheel→scroll→flush→patch 的耗时），由 perf spec 读取。 */
   private recordFrame(started: number): void {
     this.lastFrameMs = performance.now() - started;
-    const scope = globalThis as Record<string, unknown>;
+    const scope = window as unknown as Record<string, unknown>;
     const log = (scope["__SL_TASK_TABLE_FRAME__"] as { frames: { at: number; ms: number }[] } | undefined) ?? {
       frames: [],
     };
@@ -3094,7 +3082,7 @@ export class TaskTableView extends ItemView {
       rangeStart: this.pageInfo.start,
       rangeEnd: this.pageInfo.end,
     };
-    (globalThis as Record<string, unknown>).__SL_TASK_TABLE_STATS__ = stats;
+    (window as unknown as Record<string, unknown>).__SL_TASK_TABLE_STATS__ = stats;
   }
 }
 
@@ -3135,11 +3123,12 @@ function isPreferenceFileAdapter(value: unknown): value is PreferenceFileAdapter
 }
 
 function createTaskTablePreferenceAdapter(app: App): PreferenceAdapter | undefined {
-  const candidate = (app as unknown as { vault?: { adapter?: unknown } }).vault?.adapter;
-  if (!isPreferenceFileAdapter(candidate)) {
+  const vault = (app as unknown as { vault?: { adapter?: unknown; configDir?: unknown } }).vault;
+  const candidate = vault?.adapter;
+  if (!isPreferenceFileAdapter(candidate) || typeof vault?.configDir !== "string") {
     return undefined;
   }
-  return new PreferenceAdapter(createFilePreferenceStorage(candidate));
+  return new PreferenceAdapter(createFilePreferenceStorage(candidate, { configDir: vault.configDir }));
 }
 
 /**
@@ -3169,7 +3158,7 @@ export function attachTaskTable(plugin: TaskTablePluginHost): TaskTableAttachmen
     name: "打开任务表格",
     callback: () => void openTaskTable(plugin.app),
   });
-  (globalThis as Record<string, unknown>).__SL_TASK_TABLE__ = {
+  (window as unknown as Record<string, unknown>).__SL_TASK_TABLE__ = {
     viewType: TASK_TABLE_VIEW_TYPE,
     bus,
     undoStack,

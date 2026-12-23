@@ -144,7 +144,7 @@ function mostRecent(clips: readonly ExistingClip[]): ExistingClip {
     }
   }
   // 调用方保证非空
-  return best as ExistingClip;
+  return best;
 }
 
 /**

@@ -1,3 +1,4 @@
+import { asTFile } from "../../core/util/tfile";
 /**
  * P-56 · 触控层（A3，动作序列 5）：命中区 ≥44×44、单指拖拽与双指平移分离。
  *
@@ -328,11 +329,11 @@ function writeHostFor(vault: CanvasTouchVault): CanvasWriteHost | null {
     },
     read: (path: string) => vault.adapter.read(path),
     process: (path: string, transform: (data: string) => string) => {
-      const file = vault.getAbstractFileByPath(path);
-      if (file === null || file === undefined) {
+      const file = asTFile(vault.getAbstractFileByPath(path));
+      if (file === null) {
         return Promise.reject(new Error("E-CANVAS-GONE"));
       }
-      return process(file as TFile, transform);
+      return process(file, transform);
     },
     exists: (path: string) => vault.getAbstractFileByPath(path) !== null,
   };
@@ -403,7 +404,7 @@ type DragLogEntry = Record<string, unknown>;
 
 /** 证据脚本读的诊断日志（`globalThis.__SL_CANVAS_DRAG_LOG__`），只记录接管/写盘结果。 */
 function dragLog(entry: DragLogEntry): void {
-  const global = globalThis as Record<string, unknown>;
+  const global = window as unknown as Record<string, unknown>;
   const existing = global["__SL_CANVAS_DRAG_LOG__"];
   const log = Array.isArray(existing) ? (existing as DragLogEntry[]) : [];
   if (!Array.isArray(existing)) {
@@ -482,7 +483,7 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
   let scheduled = false;
   let disposed = false;
 
-  const doc: Document | null = host.app.workspace.containerEl?.ownerDocument ?? (typeof document === "undefined" ? null : document);
+  const doc: Document | null = host.app.workspace.containerEl?.ownerDocument ?? (typeof activeDocument === "undefined" ? null : activeDocument);
 
   const readScale = (view: CanvasTouchView, canvasEl: HTMLElement): number => {
     const docWindow = canvasEl.ownerDocument?.defaultView ?? null;
@@ -497,10 +498,10 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
 
   // 诊断开关（证据用）：`__SL_CANVAS_TOUCH_NO_CSS__ = true` 时不写 `sl-canvas-touch` 类，
   // 用来单独测量「扩边样式」的影响（类一旦写上，样式表立即生效）。
-  const cssSuppressed = (): boolean => (globalThis as Record<string, unknown>)["__SL_CANVAS_TOUCH_NO_CSS__"] === true;
+  const cssSuppressed = (): boolean => (window as unknown as Record<string, unknown>)["__SL_CANVAS_TOUCH_NO_CSS__"] === true;
 
   const writeScale = (canvasEl: HTMLElement, scale: number): void => {
-    canvasEl.style.setProperty(SCALE_VAR, `${round(scale)}`);
+    canvasEl.setCssProps({ [SCALE_VAR]: `${round(scale)}` });
     if (!cssSuppressed()) {
       canvasEl.classList?.add(CANVAS_TOUCH_CLASS);
     }
@@ -541,7 +542,7 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
 
     // 诊断开关（证据用，不改默认行为）：`__SL_CANVAS_TOUCH_DISABLED__ = true` 时
     // 连指针计数都不做，等价于「插件这一层完全不存在」，用于对照测量。
-    const handlersDisabled = (): boolean => (globalThis as Record<string, unknown>)["__SL_CANVAS_TOUCH_DISABLED__"] === true;
+    const handlersDisabled = (): boolean => (window as unknown as Record<string, unknown>)["__SL_CANVAS_TOUCH_DISABLED__"] === true;
 
     const pointOf = (pointer: PointerEvent): { x: number; y: number } => ({ x: pointer.clientX, y: pointer.clientY });
     const midpoint = (a: { x: number; y: number }, b: { x: number; y: number }): { x: number; y: number } => ({
@@ -917,7 +918,7 @@ export function attachCanvasTouch(host: CanvasTouchHost): CanvasTouchAttachment 
     if (docWindow !== null && typeof docWindow.requestAnimationFrame === "function") {
       docWindow.requestAnimationFrame(run);
     } else {
-      setTimeout(run, 0);
+      window.setTimeout(run, 0);
     }
   };
 

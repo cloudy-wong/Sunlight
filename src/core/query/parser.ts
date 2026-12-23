@@ -165,7 +165,7 @@ function tokenizeLine(line: string, lineNo: number, startOffset: number, blockSt
     blockStartLine,
   });
   while (index < line.length) {
-    const ch = line[index] as string;
+    const ch = line[index];
     if (ch === " " || ch === "\t") {
       index += 1;
       continue;
@@ -578,17 +578,17 @@ interface ClauseContext {
 
 function parseFrom(tokens: Token[], context: ClauseContext, blockStartLine: number, snippet: string): void {
   if (tokens.length < 2) {
-    fail("Q003", "Q003 from 后缺字符串", tokenPosition(tokens[0] as Token, blockStartLine, snippet));
+    fail("Q003", "Q003 from 后缺字符串", tokenPosition(tokens[0], blockStartLine, snippet));
   }
-  const value = tokens[1] as Token;
+  const value = tokens[1];
   if (value.kind !== "string") {
     fail("Q003", `Q003 from 的值必须是双引号字符串`, tokenPosition(value, blockStartLine, snippet));
   }
   if (tokens.length > 2) {
-    fail("Q001", "Q001 from 子句有多余 token", tokenPosition(tokens[2] as Token, blockStartLine, snippet));
+    fail("Q001", "Q001 from 子句有多余 token", tokenPosition(tokens[2], blockStartLine, snippet));
   }
   context.ast.from = value.text;
-  context.fromToken = tokens[0] as Token;
+  context.fromToken = tokens[0];
 }
 
 function parseWhere(
@@ -598,7 +598,7 @@ function parseWhere(
   snippet: string,
   catalog: FieldCatalog,
 ): void {
-  const keyword = tokens[0] as Token;
+  const keyword = tokens[0];
   const anchor = tokenPosition(keyword, blockStartLine, snippet);
   const parser = new ExpressionParser(tokens.slice(1), blockStartLine, snippet, anchor, catalog);
   const expr = parser.parse();
@@ -617,14 +617,14 @@ function parseSort(
   catalog: FieldCatalog,
 ): void {
   if (tokens.length < 2) {
-    fail("Q001", "Q001 sort 后缺字段", tokenPosition(tokens[0] as Token, blockStartLine, snippet));
+    fail("Q001", "Q001 sort 后缺字段", tokenPosition(tokens[0], blockStartLine, snippet));
   }
   const keys: SortKey[] = [];
   let cursor = 1;
   while (cursor < tokens.length) {
     const fieldToken = tokens[cursor];
     if (fieldToken === undefined || fieldToken.kind !== "ident") {
-      const position = fieldToken === undefined ? tokenPosition(tokens[0] as Token, blockStartLine, snippet) : tokenPosition(fieldToken, blockStartLine, snippet);
+      const position = fieldToken === undefined ? tokenPosition(tokens[0], blockStartLine, snippet) : tokenPosition(fieldToken, blockStartLine, snippet);
       fail("Q001", "Q001 sort 的键必须是字段名", position);
     }
     if (!catalog.has(fieldToken.text)) {
@@ -647,7 +647,7 @@ function parseSort(
           ["asc", "desc"],
         );
       }
-      dir = maybeDir.text as SortDir;
+      dir = maybeDir.text;
       cursor += 1;
     }
     keys.push({ field: fieldToken.text, dir });
@@ -663,26 +663,26 @@ function parseSort(
     cursor += 1;
   }
   if (keys.length === 0) {
-    fail("Q001", "Q001 sort 后缺字段", tokenPosition(tokens[0] as Token, blockStartLine, snippet));
+    fail("Q001", "Q001 sort 后缺字段", tokenPosition(tokens[0], blockStartLine, snippet));
   }
   if (keys.length > 4) {
-    const position = tokenPosition(tokens[0] as Token, blockStartLine, snippet);
+    const position = tokenPosition(tokens[0], blockStartLine, snippet);
     fail("Q005", `Q005 sort 项数超上限：observed=${keys.length} limit=4`, position, ["上限 4"]);
   }
   context.ast.sort = keys;
 }
 
 function parseLimit(tokens: Token[], context: ClauseContext, blockStartLine: number, snippet: string): void {
-  const keyword = tokens[0] as Token;
+  const keyword = tokens[0];
   if (tokens.length < 2) {
     fail("Q003", "Q003 limit 后缺整数", tokenPosition(keyword, blockStartLine, snippet));
   }
-  const value = tokens[1] as Token;
+  const value = tokens[1];
   if (value.kind !== "number" || value.text.includes(".")) {
     fail("Q003", `Q003 limit 必须是整数`, tokenPosition(value, blockStartLine, snippet));
   }
   if (tokens.length > 2) {
-    fail("Q001", "Q001 limit 子句有多余 token", tokenPosition(tokens[2] as Token, blockStartLine, snippet));
+    fail("Q001", "Q001 limit 子句有多余 token", tokenPosition(tokens[2], blockStartLine, snippet));
   }
   const limit = Number(value.text);
   const limitCap = COMPLEXITY_LIMITS.maxLimit;
@@ -705,14 +705,14 @@ function parseSum(
   catalog: FieldCatalog,
 ): void {
   if (tokens.length < 2) {
-    fail("Q001", "Q001 sum 后缺字段", tokenPosition(tokens[0] as Token, blockStartLine, snippet));
+    fail("Q001", "Q001 sum 后缺字段", tokenPosition(tokens[0], blockStartLine, snippet));
   }
   const fields: string[] = [];
   let cursor = 1;
   while (cursor < tokens.length) {
     const fieldToken = tokens[cursor];
     if (fieldToken === undefined || fieldToken.kind !== "ident") {
-      const position = fieldToken === undefined ? tokenPosition(tokens[0] as Token, blockStartLine, snippet) : tokenPosition(fieldToken, blockStartLine, snippet);
+      const position = fieldToken === undefined ? tokenPosition(tokens[0], blockStartLine, snippet) : tokenPosition(fieldToken, blockStartLine, snippet);
       fail("Q001", "Q001 sum 的项必须是字段名", position);
     }
     const definition = catalog.get(fieldToken.text);
@@ -748,7 +748,7 @@ function parseSum(
     fail(
       "Q005",
       `Q005 sum 项数超上限：observed=${fields.length} limit=${COMPLEXITY_LIMITS.maxSum}`,
-      tokenPosition(tokens[0] as Token, blockStartLine, snippet),
+      tokenPosition(tokens[0], blockStartLine, snippet),
       [`上限 ${COMPLEXITY_LIMITS.maxSum}`],
     );
   }
@@ -814,7 +814,7 @@ export function parseQuery(text: string, blockStartLine: number = 1, options: Pa
       lineTexts.set(index + 1, line);
       if (line.trim().length > 0) {
         const tokens = tokenizeLine(line, index + 1, offset, blockStartLine);
-        const keyword = tokens[0] as Token;
+        const keyword = tokens[0];
         if (keyword.kind !== "ident") {
           fail("Q001", "Q001 子句名缺失", tokenPosition(keyword, blockStartLine, line));
         }

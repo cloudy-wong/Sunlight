@@ -405,8 +405,8 @@ export function parseOuraExport(text: string, options: OuraParseOptions = {}): O
     missing.push("readiness");
   }
 
-  const first = days[0] as OuraDay;
-  const last = days[days.length - 1] as OuraDay;
+  const first = days[0];
+  const last = days[days.length - 1];
   return {
     ok: true,
     format,

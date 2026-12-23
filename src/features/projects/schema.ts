@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-32 · F5 项目容器 schema（C-01 §2 追加段，判据以 `devkit/contracts/C-01.md` §2 为准）。
  *
@@ -235,7 +236,7 @@ export function parseProjectLink(value: unknown): ProjectLink | null {
     return null;
   }
   if (typeof value !== "string") {
-    return { raw: String(value), target: "", basename: "", hasLink: true, valid: false };
+    return { raw: stringifyUnknown(value), target: "", basename: "", hasLink: true, valid: false };
   }
   const raw = value.trim();
   if (raw.length === 0) {

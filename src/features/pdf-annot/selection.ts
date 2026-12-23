@@ -83,10 +83,11 @@ export interface PdfSelectionHost {
     activeLeaf?: PdfLeafLike | null;
     getMostRecentLeaf?(): PdfLeafLike | null;
     getLeavesOfType?(type: string): PdfLeafLike[];
+    getLeaf?(newLeaf?: boolean): (PdfLeafLike & { setViewState?(state: unknown): Promise<void> }) | null;
     setActiveLeaf?(leaf: PdfLeafLike, options?: { focus?: boolean }): void;
   } | null;
   vault?: {
-    getAbstractFileByPath?(path: string): unknown | null;
+    getAbstractFileByPath?(path: string): unknown;
     getFiles?(): Array<{ path: string; extension?: string }>;
   } | null;
 }
@@ -316,7 +317,7 @@ function normalizeLayerRect(box: BoxLike): TextLayerRect {
 function getSelectionWindow(environment: SelectionEnvironment): SelectionWindowLike | null {
   return (
     environment.window ??
-    ((globalThis as { window?: SelectionWindowLike }).window ?? null)
+    ((window as unknown as { window?: SelectionWindowLike }).window ?? null)
   );
 }
 
@@ -471,22 +472,22 @@ export function installPdfSelectionCache(
   environment: SelectionEnvironment = {},
 ): () => void {
   const win = getSelectionWindow(environment);
-  const doc = win?.document ?? (globalThis as { document?: SelectionDocumentLike }).document ?? null;
+  const doc = win?.document ?? (window as unknown as { document?: SelectionDocumentLike }).document ?? null;
   if (win === null || doc === null || doc.addEventListener === undefined) {
     return () => {
       /* no document: noop */
     };
   }
-  let timer: ReturnType<typeof setTimeout> | null = null;
+  let timer: number | null = null;
   let disposed = false;
   const onChange = (): void => {
     if (disposed) {
       return;
     }
     if (timer !== null) {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     }
-    timer = setTimeout(() => {
+    timer = window.setTimeout(() => {
       timer = null;
       if (disposed) {
         return;
@@ -501,7 +502,7 @@ export function installPdfSelectionCache(
   return () => {
     disposed = true;
     if (timer !== null) {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
       timer = null;
     }
     doc.removeEventListener?.("selectionchange", onChange);
@@ -540,12 +541,7 @@ export async function openPdfAtPage(
   if (!Number.isFinite(page) || page < 1) {
     return { revealed: false, reason: "bad-page", opened: false };
   }
-  const workspace = app?.workspace as
-    | (NonNullable<PdfSelectionHost["workspace"]> & {
-        getLeaf?(newLeaf?: boolean): (PdfLeafLike & { setViewState?(state: unknown): Promise<void> }) | null;
-      })
-    | null
-    | undefined;
+  const workspace = app?.workspace;
   if (workspace === null || workspace === undefined) {
     return { revealed: false, reason: "no-leaf", opened: false };
   }
@@ -563,7 +559,7 @@ export async function openPdfAtPage(
   await leaf.setViewState({ type: "pdf", active: true, state: { file: pdfPath } });
   // 等布局把 PDF 叶挂上再滚页；否则 scrollPageIntoView 打在尚未挂载的 viewer 上。
   await new Promise<void>((resolve) => {
-    setTimeout(resolve, 200);
+    window.setTimeout(resolve, 200);
   });
   const result = await revealPdfPage(app, pdfPath, page);
   return { ...result, opened: true };
@@ -614,7 +610,7 @@ export async function revealPdfPage(
   if (workspace.activeLeaf !== leaf) {
     workspace.setActiveLeaf?.(leaf, { focus: false });
     await new Promise<void>((resolve) => {
-      setTimeout(resolve, 50);
+      window.setTimeout(resolve, 50);
     });
   }
   viewer.scrollPageIntoView?.({ pageNumber: Math.max(1, Math.round(page)) });

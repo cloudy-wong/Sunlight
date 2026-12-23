@@ -152,7 +152,7 @@ export function renderTemplateEditor(container: HTMLElement, host: TemplateEdito
       statusEl.setText(t("features.automation.952c71e7", { v0: t("features.automation.bb3c1b9c") }));
       return;
     }
-    const result = applyTemplateRule(host.getFolderTemplates(), folder, template, host.exists);
+    const result = applyTemplateRule(host.getFolderTemplates(), folder, template, (path) => host.exists(path));
     if (!result.ok) {
       const detail = result.code === "DUPLICATE" ? result.reason : `${result.code} ${result.reason}`;
       statusEl.setText(t("features.automation.952c71e7", { v0: detail }));

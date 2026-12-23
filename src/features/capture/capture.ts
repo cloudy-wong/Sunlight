@@ -218,7 +218,7 @@ async function commit(draft: CaptureNoteDraft, state: DedupeState, deps: Capture
       contentHash: draft.frontmatter.content_hash,
     };
   }
-  const path = notePath(deps.folder ?? DEFAULT_CAPTURE_FOLDER, draft.frontmatter.title, deps.vault.exists);
+  const path = notePath(deps.folder ?? DEFAULT_CAPTURE_FOLDER, draft.frontmatter.title, (path) => deps.vault.exists(path));
   await deps.vault.create(path, draft.text);
   deps.emit?.({
     name: "sunlight:write",

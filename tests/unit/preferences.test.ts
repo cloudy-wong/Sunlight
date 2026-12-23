@@ -2,8 +2,6 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   DEFAULT_PAGE_SIZE,
-  DEFAULT_PREFERENCES_PATH,
-  DEFAULT_RECOVERY_PATH,
   MAX_FILTER_PREFERENCES,
   MAX_PAGE_SIZE,
   PREFERENCE_SCHEMA_VERSION,
@@ -775,14 +773,16 @@ test("prefs: file storage helper only touches configured preference and recovery
       files.delete(path);
     },
   };
-  const storage = createFilePreferenceStorage(fileAdapter);
+  const defaultPreferencesPath = ".obsidian/plugins/sunlight/preferences.json";
+  const defaultRecoveryPath = ".obsidian/plugins/sunlight/preferences.recovery.txt";
+  const storage = createFilePreferenceStorage(fileAdapter, { configDir: ".obsidian" });
   assert.equal(await storage.read("preferences"), null);
   assert.equal(await storage.read("recovery"), null);
   await storage.write("preferences", "prefs");
   await storage.write("recovery", "backup");
-  assert.deepEqual([...files.keys()].sort(), [DEFAULT_PREFERENCES_PATH, DEFAULT_RECOVERY_PATH].sort());
-  assert.equal(files.get(DEFAULT_PREFERENCES_PATH), "prefs");
-  assert.equal(files.get(DEFAULT_RECOVERY_PATH), "backup");
+  assert.deepEqual([...files.keys()].sort(), [defaultPreferencesPath, defaultRecoveryPath].sort());
+  assert.equal(files.get(defaultPreferencesPath), "prefs");
+  assert.equal(files.get(defaultRecoveryPath), "backup");
   await storage.remove("recovery");
   assert.equal(await storage.read("recovery"), null);
 

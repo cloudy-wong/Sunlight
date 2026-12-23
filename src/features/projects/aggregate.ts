@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-32 · F5 全库待办聚合（C-01 / C-07；只读，不写任何笔记）。
  *
@@ -250,7 +251,7 @@ export function todos(index: VaultIndex, options: TodoOptions = {}): TodoResult 
     const rawPriority = frontmatter.priority;
     let priority = "P2";
     if (rawPriority !== undefined && rawPriority !== null) {
-      priority = typeof rawPriority === "string" ? rawPriority : String(rawPriority);
+      priority = typeof rawPriority === "string" ? rawPriority : stringifyUnknown(rawPriority);
       if (typeof rawPriority !== "string" || priorityRankOf(priority) === INVALID_PRIORITY_RANK) {
         rowCodes.push("PRIORITY_INVALID");
         codes.push({ path, code: "PRIORITY_INVALID", field: "priority", raw: rawPriority });

@@ -354,7 +354,7 @@ function isCitationStyle(style: string): style is CitationStyle {
  */
 export function formatCitationChecked(
   note: SourceNote,
-  style: CitationStyle | string,
+  style: string,
   index = 1,
 ): FormatCitationResult {
   if (!isCitationStyle(style)) {
@@ -376,7 +376,7 @@ export function formatCitationChecked(
  */
 export function formatCitation(
   note: SourceNote,
-  style: CitationStyle | string,
+  style: string,
   index = 1,
 ): string {
   return formatCitationChecked(note, style, index).text;

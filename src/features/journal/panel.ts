@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-39 / A5 · 日记字段行渲染（真实 DOM 面，零 `obsidian` import）。
  *
@@ -57,7 +58,7 @@ export function formatJournalValue(value: unknown): string {
   if (Array.isArray(value)) {
     return `${value.length} 项`;
   }
-  return String(value);
+  return stringifyUnknown(value);
 }
 
 /** 把读取结果转成行模型；`dataInvalid` 里的键标红。 */

@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-53 · C-06 §1 / ANCHORS#VaultProcess · 批注前端只改指定键的原子写回。
  *
@@ -22,7 +23,7 @@ export const ANNOT_READONLY = "E-ANNOT-READONLY" as const;
 export const IMMUTABLE_KEYS: readonly string[] = ["type", "schemaVersion", "annotation_id"];
 
 export interface ReadbackVault {
-  getAbstractFileByPath?(path: string): unknown | null;
+  getAbstractFileByPath?(path: string): unknown;
   read(file: { path: string }): Promise<string>;
   process(file: { path: string }, fn: (data: string) => string): Promise<string>;
 }
@@ -47,7 +48,7 @@ export interface WriteResult {
 }
 
 function errorCode(error: unknown): string {
-  return String((error as { code?: unknown } | null)?.code ?? "");
+  return stringifyUnknown((error as { code?: unknown } | null)?.code ?? "");
 }
 
 function failure(path: string, code: string, error: unknown): WriteResult {

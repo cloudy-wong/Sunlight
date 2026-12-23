@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../util/stringify";
 /**
  * P-11 / C-04 §2 · 原子写封装（只走平台 API，不直接碰磁盘）。
  *
@@ -121,7 +122,7 @@ export function isInvalidVaultPath(path: string): boolean {
 
 function classifyError(error: unknown): MutationFailureReason {
   const shaped = error as { code?: unknown; name?: unknown } | null;
-  const code = String(shaped?.code ?? "");
+  const code = stringifyUnknown(shaped?.code ?? "");
   if (code === "EACCES" || code === "EPERM" || code === "EROFS") {
     return "read-only";
   }

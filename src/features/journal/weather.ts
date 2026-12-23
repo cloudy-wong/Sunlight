@@ -159,15 +159,15 @@ class WeatherTimeoutError extends Error {
 }
 
 async function withTimeout<T>(promise: Promise<T>, timeoutMs: number): Promise<T> {
-  let timer: ReturnType<typeof setTimeout> | undefined;
+  let timer: number | undefined;
   const timeout = new Promise<never>((_resolve, reject) => {
-    timer = setTimeout(() => reject(new WeatherTimeoutError(timeoutMs)), timeoutMs);
+    timer = window.setTimeout(() => reject(new WeatherTimeoutError(timeoutMs)), timeoutMs);
   });
   try {
     return await Promise.race([promise, timeout]);
   } finally {
     if (timer !== undefined) {
-      clearTimeout(timer);
+      window.clearTimeout(timer);
     }
   }
 }

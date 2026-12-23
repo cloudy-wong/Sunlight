@@ -408,7 +408,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
  * 2. Surfaces, host variables, typography, focus & motion
  * -------------------------------------------------------------------------- */
 .workspace-leaf-content[data-type^="sunlight-"],
-.vertical-tab-content:has(.sl-settings-group) {
+.sunlight-settings {
   background-color: var(--lilac-color-background);
   background-image: var(--lilac-page-pattern);
   color: var(--lilac-color-text);
@@ -460,7 +460,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 
 /* Shared control skins: secondary / primary / soft / ghost pills */
 .workspace-leaf-content[data-type^="sunlight-"] button:not(.clickable-icon),
-.vertical-tab-content:has(.sl-settings-group) button:not(.clickable-icon),
+.sunlight-settings button:not(.clickable-icon),
 .modal.sl-lilac-modal button {
   background: var(--lilac-color-surface);
   border: 1px solid var(--lilac-color-border-strong);
@@ -481,7 +481,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
     color var(--lilac-duration-fast) var(--lilac-ease-standard);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button:not(.clickable-icon):hover:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) button:not(.clickable-icon):hover:not(:disabled),
+.sunlight-settings button:not(.clickable-icon):hover:not(:disabled),
 .modal.sl-lilac-modal button:hover:not(:disabled) {
   background: var(--lilac-primary-softer);
   border-color: var(--lilac-color-primary);
@@ -490,12 +490,12 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   transform: translateY(-1px);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button:not(.clickable-icon):active:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) button:not(.clickable-icon):active:not(:disabled) {
+.sunlight-settings button:not(.clickable-icon):active:not(:disabled) {
   transform: scale(0.97);
   box-shadow: none;
 }
 .workspace-leaf-content[data-type^="sunlight-"] button:disabled,
-.vertical-tab-content:has(.sl-settings-group) button:disabled {
+.sunlight-settings button:disabled {
   box-shadow: none;
   cursor: not-allowed;
   opacity: 0.56;
@@ -504,20 +504,20 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 .workspace-leaf-content[data-type^="sunlight-"] button.mod-cta,
 .workspace-leaf-content[data-type^="sunlight-"] button[data-action="sort-apply"],
 .workspace-leaf-content[data-type^="sunlight-"] button[data-action="empty-clear-filters"],
-.vertical-tab-content:has(.sl-settings-group) button.mod-cta {
+.sunlight-settings button.mod-cta {
   background: var(--lilac-color-primary);
   border-color: transparent;
   box-shadow: 0 10px 20px -14px var(--lilac-color-primary);
   color: var(--lilac-color-on-primary);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button.mod-cta:hover:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) button.mod-cta:hover:not(:disabled) {
+.sunlight-settings button.mod-cta:hover:not(:disabled) {
   background: var(--lilac-color-primary);
   color: var(--lilac-color-on-primary);
   transform: translateY(-1px);
 }
 .workspace-leaf-content[data-type^="sunlight-"] button.mod-warning,
-.vertical-tab-content:has(.sl-settings-group) button.mod-warning,
+.sunlight-settings button.mod-warning,
 .modal.sl-lilac-modal button.mod-warning {
   background: var(--lilac-color-danger);
   border-color: transparent;
@@ -534,7 +534,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   input[type="text"], input[type="search"], input[type="number"], input[type="date"],
   input:not([type]), select, textarea
 ),
-.vertical-tab-content:has(.sl-settings-group) :is(
+.sunlight-settings :is(
   input[type="text"], input[type="search"], input[type="number"], input[type="date"],
   input:not([type]), select, textarea
 ),
@@ -558,11 +558,11 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   padding: 10px 12px;
 }
 .workspace-leaf-content[data-type^="sunlight-"] :is(input, select, textarea):hover:not(:disabled),
-.vertical-tab-content:has(.sl-settings-group) :is(input, select, textarea):hover:not(:disabled) {
+.sunlight-settings :is(input, select, textarea):hover:not(:disabled) {
   border-color: var(--lilac-color-primary);
 }
 .workspace-leaf-content[data-type^="sunlight-"] :is(input, select, textarea):focus,
-.vertical-tab-content:has(.sl-settings-group) :is(input, select, textarea):focus,
+.sunlight-settings :is(input, select, textarea):focus,
 .modal.sl-lilac-modal :is(input, select, textarea):focus {
   border-color: var(--lilac-color-primary);
   box-shadow: var(--lilac-focus-ring);
@@ -578,7 +578,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 
 /* Focus rings for every interactive element inside plugin views */
 .workspace-leaf-content[data-type^="sunlight-"] :is(a, button, input, select, textarea, [tabindex]):focus-visible,
-.vertical-tab-content:has(.sl-settings-group) :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+.sunlight-settings :is(a, button, input, select, textarea, [tabindex]):focus-visible {
   box-shadow: var(--lilac-focus-ring);
   outline: none;
 }
@@ -1858,12 +1858,12 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 /* --------------------------------------------------------------------------
  * 6. Settings tab, custom fields, template editor
  * -------------------------------------------------------------------------- */
-.vertical-tab-content:has(.sl-settings-group) {
+.sunlight-settings {
   max-width: 920px;
   padding: 20px 28px 56px;
 }
 .sl-settings-tab h2,
-.vertical-tab-content:has(.sl-settings-group) > h2 {
+.sunlight-settings > h2 {
   color: var(--lilac-color-text);
   font-family: var(--lilac-font-display);
   font-size: var(--lilac-text-3xl);
@@ -2183,12 +2183,12 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  .workspace-leaf-content[data-type^="sunlight-"] *,
-  .vertical-tab-content:has(.sl-settings-group) * {
-    animation-duration: 0.001ms !important;
-    animation-iteration-count: 1 !important;
-    scroll-behavior: auto !important;
-    transition-duration: 0.001ms !important;
+  body[class] .workspace-leaf-content[data-type^="sunlight-"] *,
+  body[class] .sunlight-settings * {
+    animation-duration: 0.001ms;
+    animation-iteration-count: 1;
+    scroll-behavior: auto;
+    transition-duration: 0.001ms;
   }
   .sl-workbench-section:hover,
   .sl-followup-item:hover,
@@ -2198,9 +2198,9 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
   }
 }
 body[data-lilac-motion="reduced"] .workspace-leaf-content[data-type^="sunlight-"] *,
-body[data-lilac-motion="reduced"] .vertical-tab-content:has(.sl-settings-group) * {
-  animation-duration: 0.001ms !important;
-  transition-duration: 0.001ms !important;
+body[data-lilac-motion="reduced"] .sunlight-settings * {
+  animation-duration: 0.001ms;
+  transition-duration: 0.001ms;
 }
 
 /* --------------------------------------------------------------------------

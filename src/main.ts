@@ -1,4 +1,5 @@
-import { Plugin, Notice, requestUrl, type TFile } from "obsidian";
+import { asTFile } from "./core/util/tfile";
+import { Plugin, Notice, requestUrl } from "obsidian";
 import { DOMAIN_FLAGS, createDefaultSettings, type DomainFlag, type SunlightSettings } from "./core/settings/schema";
 import { loadSettings, migrateSettings } from "./core/settings/migrate";
 import { planForSettings, reloadRequiredFlags, type RegistrationPlan } from "./core/settings/gating";
@@ -81,7 +82,7 @@ export default class SunlightPlugin extends Plugin {
 
   override async onload(): Promise<void> {
     await this.applyLoadedSettings();
-    this.prefs = new PreferenceAdapter(createFilePreferenceStorage(this.app.vault.adapter));
+    this.prefs = new PreferenceAdapter(createFilePreferenceStorage(this.app.vault.adapter, { configDir: this.app.vault.configDir }));
     // C 批：读取设置后按平台语言切语言包（en 以 moment.locale() 开头 en 时启用；否则 zh-CN）。
     setLocale(detectLocale());
     // P-65：把真实 requestUrl 注入 NetworkGuard（唯一出网封装）。默认两开关都 false 时它一次都不发。
@@ -124,7 +125,7 @@ export default class SunlightPlugin extends Plugin {
     } else {
       // 审计 p0b F2：tasks 关闭时不注册表格，也不能把上一次运行的 `__SL_TASK_TABLE__` 留给
       // 其他域（capture/lifeOs 读的是本进程内存总线）。
-      delete (globalThis as Record<string, unknown>).__SL_TASK_TABLE__;
+      delete (window as unknown as Record<string, unknown>).__SL_TASK_TABLE__;
     }
     // 无任务表格时仍给 capture/lifeOs 一条总线，避免下游拿到 null。
     const bus = this.taskTable?.bus ?? new EventBus();
@@ -166,11 +167,11 @@ export default class SunlightPlugin extends Plugin {
             getMarkdownFiles: () => this.app.vault.getMarkdownFiles(),
             adapter: this.app.vault.adapter,
             processPath: (path, fn) => {
-              const file = this.app.vault.getAbstractFileByPath(path);
+              const file = asTFile(this.app.vault.getAbstractFileByPath(path));
               if (file === null) {
                 return Promise.reject(new Error(`missing file: ${path}`));
               }
-              return this.app.vault.process(file as TFile, fn);
+              return this.app.vault.process(file, fn);
             },
           },
           metadataCache: this.app.metadataCache,
@@ -317,7 +318,7 @@ export default class SunlightPlugin extends Plugin {
     for (const warning of result.warnings) {
       console.warn(`[sunlight] ${warning}`);
     }
-    (globalThis as Record<string, unknown>).__SL_SETTINGS__ = this.settings;
+    (window as unknown as Record<string, unknown>).__SL_SETTINGS__ = this.settings;
   }
 
   private async reloadSettings(): Promise<void> {
@@ -329,7 +330,7 @@ export default class SunlightPlugin extends Plugin {
     for (const warning of result.warnings) {
       console.warn(`[sunlight] ${warning}`);
     }
-    (globalThis as Record<string, unknown>).__SL_SETTINGS__ = this.settings;
+    (window as unknown as Record<string, unknown>).__SL_SETTINGS__ = this.settings;
     this.applyFlagSideEffects();
     this.tab?.applyExternalChange(previousFlags);
     if (JSON.stringify(this.settings) === before) {
@@ -353,7 +354,7 @@ export default class SunlightPlugin extends Plugin {
       }
     }
     // 命令/视图/设置页读同一份 settings.flags：这里只做一致性日志，不做副本。
-    (globalThis as Record<string, unknown>).__SL_FLAG_SNAPSHOT__ = {
+    (window as unknown as Record<string, unknown>).__SL_FLAG_SNAPSHOT__ = {
       domainFlags: DOMAIN_FLAGS.length,
       enabled: DOMAIN_FLAGS.filter((flag) => this.settings.flags[flag]).length,
       pendingReload: previous === null ? [] : reloadRequiredFlags(previous, this.settings.flags),

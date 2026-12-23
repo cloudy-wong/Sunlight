@@ -1,8 +1,9 @@
+import { stringifyUnknown } from "../util/stringify";
 // Sunlight · 设置页（C-03 §6 映射 + 卡 P-09 动作 6）
 // 硬规则：14 个 flag 各渲染一行开关（false 也渲染，可点开）；data-flag 只在开启时写，
 // 关闭行写 data-flag-off。这样默认 14 行、[data-flag] 计数=开启数，A3 的 tasks=false 时计数仍为 0。
 // 外部变更只重建受影响的 flag 分组；纯值变更走 syncValues()，不重建 DOM、不抢焦点。
-import { Modal, Notice, PluginSettingTab, Setting, type App, type Plugin } from "obsidian";
+import { Modal, Notice, PluginSettingTab, Setting, type App, type Plugin, type SettingDefinitionItem } from "obsidian";
 import { DOMAIN_FLAGS, type DomainFlag, type SunlightSettings } from "./schema";
 import { DOMAIN_TITLE_KEYS } from "../view-kit/domain-copy";
 import { renderTemplateEditor } from "../../features/automation/template-editor";
@@ -158,8 +159,16 @@ export class SunlightSettingTab extends PluginSettingTab {
   private customFieldError: string | null = null;
 
   constructor(host: SunlightSettingsHost) {
-    super(host.app, host as unknown as Plugin);
+    super(host.app, host);
     this.host = host;
+  }
+
+  /**
+   * Obsidian 1.13+ 设置搜索入口。本页分组与控件是动态命令式渲染，minAppVersion=1.10.2 仍需
+   * 保留 `display()`；返回空列表让平台继续走命令式渲染（非空时平台会完全接管并跳过 display）。
+   */
+  override getSettingDefinitions(): SettingDefinitionItem[] {
+    return [];
   }
 
   override display(): void {
@@ -170,11 +179,14 @@ export class SunlightSettingTab extends PluginSettingTab {
     const activeSetting = active?.closest?.("[data-setting]") as HTMLElement | null;
     const focusKey = activeSetting?.dataset.setting ?? null;
     let selection: [number, number] | null = null;
-    if (active instanceof HTMLInputElement && active.type !== "number" && active.type !== "checkbox") {
-      try {
-        selection = [active.selectionStart ?? 0, active.selectionEnd ?? 0];
-      } catch {
-        selection = null;
+    if (active !== null && active.tagName === "INPUT") {
+      const input = active as HTMLInputElement;
+      if (input.type !== "number" && input.type !== "checkbox") {
+        try {
+          selection = [input.selectionStart ?? 0, input.selectionEnd ?? 0];
+        } catch {
+          selection = null;
+        }
       }
     }
     this.groupEls.clear();
@@ -186,7 +198,7 @@ export class SunlightSettingTab extends PluginSettingTab {
     const { containerEl } = this;
     containerEl.empty();
     containerEl.addClass("sunlight-settings");
-    containerEl.createEl("h2", { text: t("core.settings.f3e4f52f") });
+    new Setting(containerEl).setName(t("core.settings.f3e4f52f")).setHeading();
 
     if (this.host.readOnly) {
       const notice = containerEl.createDiv({ cls: "sl-settings-notice" });
@@ -210,11 +222,12 @@ export class SunlightSettingTab extends PluginSettingTab {
       const control = containerEl.querySelector(
         `[data-setting="${focusKey}"] input, [data-setting="${focusKey}"] select`,
       );
-      if (control instanceof HTMLElement) {
-        control.focus();
-        if (selection !== null && control instanceof HTMLInputElement) {
+      if (control !== null && control.tagName !== undefined) {
+        const controlEl = control as HTMLElement;
+        controlEl.focus();
+        if (selection !== null && controlEl.tagName === "INPUT") {
           try {
-            control.setSelectionRange(selection[0], selection[1]);
+            (controlEl as HTMLInputElement).setSelectionRange(selection[0], selection[1]);
           } catch {
             // 数字输入框不支持 selection，忽略。
           }
@@ -282,7 +295,7 @@ export class SunlightSettingTab extends PluginSettingTab {
   }
 
   private renderSection(key: SectionKey, group: HTMLElement): void {
-    group.createEl("h3", { text: t(SECTION_TITLES[key]) });
+    new Setting(group).setName(t(SECTION_TITLES[key])).setHeading();
     if (key === "flags") {
       this.renderFlags(group);
     } else if (key === "capture") {
@@ -556,7 +569,7 @@ export class SunlightSettingTab extends PluginSettingTab {
     confirm: boolean,
     decisionPath: string | null,
   ): void {
-    (globalThis as Record<string, unknown>).__SL_OURA_DIRECT__ = {
+    (window as unknown as Record<string, unknown>).__SL_OURA_DIRECT__ = {
       via: "settings-toggle",
       at: new Date().toISOString(),
       confirm,
@@ -635,7 +648,7 @@ export class SunlightSettingTab extends PluginSettingTab {
   }
 
   private renderPreferencesRecovery(hostEl: HTMLElement): void {
-    hostEl.createEl("h3", { text: t("core.settings.recovery.title") });
+    new Setting(hostEl).setName(t("core.settings.recovery.title")).setHeading();
     hostEl.createEl("p", {
       cls: "sl-settings-hint",
       text: t("core.settings.recovery.desc"),
@@ -786,7 +799,7 @@ export class SunlightSettingTab extends PluginSettingTab {
   }
 
   private renderCustomFields(hostEl: HTMLElement): void {
-    hostEl.createEl("h3", { text: t("core.settings.customFields.title") });
+    new Setting(hostEl).setName(t("core.settings.customFields.title")).setHeading();
     hostEl.createEl("p", {
       cls: "sl-settings-hint",
       text: t("core.settings.customFields.desc"),
@@ -1043,7 +1056,7 @@ export class SunlightSettingTab extends PluginSettingTab {
       });
       this.preferences = next;
       if (failures.length > 0) {
-        const first = failures[0] as { code: string; message: string };
+        const first = failures[0];
         this.customFieldError = this.customFieldErrorMessage(first.code, first.message);
       } else {
         this.customFieldError = null;
@@ -1185,7 +1198,7 @@ export class SunlightSettingTab extends PluginSettingTab {
   }
 
   private readText(key: string): string {
-    return String(this.readPath(key) ?? "");
+    return stringifyUnknown(this.readPath(key) ?? "");
   }
 
   private readPath(key: string): unknown {
@@ -1205,6 +1218,6 @@ export class SunlightSettingTab extends PluginSettingTab {
     for (const part of parts.slice(0, -1)) {
       cursor = cursor[part] as Record<string, unknown>;
     }
-    cursor[parts[parts.length - 1] as string] = value;
+    cursor[parts[parts.length - 1]] = value;
   }
 }

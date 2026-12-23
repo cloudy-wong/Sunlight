@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../core/util/stringify";
 /**
  * P-33 · F5 项目面板（`sunlight-project-panel`）：待办聚合 p95、空态、状态条、三视图同源出口。
  *
@@ -18,7 +19,6 @@
 import { ItemView, Platform, type App, type TFile, type ViewStateResult, type WorkspaceLeaf } from "obsidian";
 import type { EventBus } from "../../core/event-bus/bus";
 import { createMetadataCacheSource, VaultIndex } from "../../core/index/vault-index";
-import type { MutationHost } from "../../core/mutation/process";
 import { toSameSourceRow, type SameSourceRow } from "../../core/view-kit/row-snapshot";
 import { loadDeferredLeaf } from "../../core/view-kit/workbench";
 import { t } from "../../core/i18n/index";
@@ -221,7 +221,7 @@ function rowCodesOf(frontmatter: Record<string, unknown>): { codes: ProjectRowCo
   const rawPriority = frontmatter.priority;
   let priority = "P2";
   if (rawPriority !== undefined && rawPriority !== null) {
-    priority = typeof rawPriority === "string" ? rawPriority : String(rawPriority);
+    priority = typeof rawPriority === "string" ? rawPriority : stringifyUnknown(rawPriority);
     if (typeof rawPriority !== "string" || priorityRankOf(priority) === INVALID_PRIORITY_RANK) {
       codes.push("PRIORITY_INVALID");
     }
@@ -410,7 +410,7 @@ export function projectSnapshotRows(index: VaultIndex, project: string): SameSou
 
 /** 卡面接口契约：`renderPanel(state): HTMLElement`（宽/窄布局都在 `mobile-panel.ts`）。 */
 export function renderPanel(state: PanelState): HTMLElement {
-  return buildPanelDom(state, document);
+  return buildPanelDom(state, activeDocument);
 }
 
 export interface ProjectPanelHost {
@@ -499,7 +499,7 @@ export class ProjectPanelView extends ItemView {
     viewCounter += 1;
     this.viewId = `project-panel-${viewCounter}`;
     this.coordinator = new ProjectWriteCoordinator({
-      host: this.host.app as unknown as MutationHost,
+      host: this.host.app,
       bus: this.host.bus,
       now: this.host.now,
     });
@@ -558,7 +558,7 @@ export class ProjectPanelView extends ItemView {
     this.rootEl = null;
     this.model = null;
     this.index = null;
-    const scope = globalThis as Record<string, unknown>;
+    const scope = window as unknown as Record<string, unknown>;
     const stats = scope["__SL_PROJECT_PANEL_STATS__"] as { viewId?: string } | undefined;
     if (stats !== undefined && stats.viewId === this.viewId) {
       delete scope["__SL_PROJECT_PANEL_STATS__"];
@@ -785,7 +785,7 @@ export class ProjectPanelView extends ItemView {
       at: new Date().toISOString(),
     };
     this.lastStats = stats;
-    (globalThis as Record<string, unknown>)["__SL_PROJECT_PANEL_STATS__"] = stats;
+    (window as unknown as Record<string, unknown>)["__SL_PROJECT_PANEL_STATS__"] = stats;
   }
 
   private resolveProject(): { name: string } {

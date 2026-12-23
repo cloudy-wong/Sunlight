@@ -6,8 +6,8 @@
  * 在无用户手势时返回 rejected；入口只负责把用户带到采集面板，具体动作交给注入的 `run`。
  *
  * 桌面端（`Platform.isMobile === false`）立即 return，不挂任何 DOM。
- * 全部样式内联，避免为一张卡的入口改 `styles.css`；`position:fixed` + `max-width` 保证
- * 375px 下 `document.body.scrollWidth − clientWidth ≤ 0`。
+ * 样式在 `src/ui/audit/misc.css`（`.sl-capture-*` 类），不再写内联样式；`position:fixed` +
+ * `max-width` 保证 375px 下 `document.body.scrollWidth − clientWidth ≤ 0`。
  */
 import { Platform, type App } from "obsidian";
 import { t } from "../../core/i18n/index";
@@ -51,32 +51,13 @@ function safeRemove(doc: Document): void {
   doc.getElementById(PANEL_ID)?.remove();
 }
 
-function styleButton(element: HTMLElement, css: string): void {
-  element.setAttribute("style", css);
-}
-
 function createActionButton(doc: Document, kind: MobileCaptureKind, label: string, run: MobileCaptureRunner): HTMLButtonElement {
-  const button = doc.createElement("button");
+  const button = createEl("button");
   button.type = "button";
   button.textContent = label;
   button.setAttribute(CAPTURE_ACTION_ATTR, kind);
   button.setAttribute("aria-label", label);
-  styleButton(
-    button,
-    [
-      "flex:1 1 0",
-      "min-width:0",
-      `min-height:${CAPTURE_ACTION_MIN_SIZE}px`,
-      "padding:12px 8px",
-      "border:0",
-      "border-radius:12px",
-      "background:var(--interactive-accent)",
-      "color:var(--text-on-accent)",
-      "font-size:15px",
-      "font-weight:600",
-      "cursor:pointer",
-    ].join(";"),
-  );
+  button.className = "sl-capture-action";
   button.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
@@ -87,44 +68,25 @@ function createActionButton(doc: Document, kind: MobileCaptureKind, label: strin
 
 function mountEntry(doc: Document, run: MobileCaptureRunner): void {
   safeRemove(doc);
-  const panel = doc.createElement("div");
+  const panel = createDiv();
   panel.id = PANEL_ID;
   panel.setAttribute(CAPTURE_PANEL_ATTR, "capture");
   panel.setAttribute("role", "dialog");
   panel.setAttribute("aria-label", t("features.capture.e0bf88c1"));
   panel.hidden = true;
-  styleButton(
-    panel,
-    [
-      "position:fixed",
-      "left:12px",
-      "right:12px",
-      "bottom:calc(168px + env(safe-area-inset-bottom, 0px))",
-      "max-width:calc(100vw - 24px)",
-      "box-sizing:border-box",
-      "display:none",
-      "flex-direction:column",
-      "gap:8px",
-      "padding:12px",
-      "border-radius:16px",
-      "background:var(--background-primary)",
-      "border:1px solid var(--sl-line-2, #e6e8eb)",
-      "box-shadow:0 -4px 24px rgba(0,0,0,0.18)",
-      `z-index:${CAPTURE_PANEL_Z_INDEX}`,
-    ].join(";"),
-  );
-  const hint = doc.createElement("div");
+  panel.className = "sl-capture-panel";
+  const hint = createDiv();
   hint.textContent = t("features.capture.19ef9f30");
-  styleButton(hint, "font-size:12px;line-height:1.4;color:var(--text-muted)");
+  hint.className = "sl-capture-hint";
   panel.appendChild(hint);
-  const row = doc.createElement("div");
-  styleButton(row, "display:flex;gap:8px;align-items:stretch;max-width:100%;");
+  const row = createDiv();
+  row.className = "sl-capture-actions";
   for (const action of ACTIONS) {
     row.appendChild(createActionButton(doc, action.kind, action.label, run));
   }
   panel.appendChild(row);
 
-  const entry = doc.createElement("button");
+  const entry = createEl("button");
   entry.id = ENTRY_ID;
   entry.type = "button";
   entry.textContent = t("features.capture.c3f8933d");
@@ -132,39 +94,16 @@ function mountEntry(doc: Document, run: MobileCaptureRunner): void {
   entry.setAttribute("aria-label", t("features.capture.c3f8933d"));
   entry.setAttribute("title", t("features.capture.c3f8933d"));
   const size = CAPTURE_ENTRY_SIZE;
-  styleButton(
-    entry,
-    [
-      "position:fixed",
-      `right:16px`,
-      `bottom:calc(96px + env(safe-area-inset-bottom, 0px))`,
-      `width:${size}px`,
-      `height:${size}px`,
-      "min-width:44px",
-      "min-height:44px",
-      "border:0",
-      "border-radius:50%",
-      "background:var(--interactive-accent)",
-      "color:var(--text-on-accent)",
-      "font-size:14px",
-      "font-weight:700",
-      "cursor:pointer",
-      `z-index:${CAPTURE_ENTRY_Z_INDEX}`,
-      "box-shadow:0 6px 18px rgba(0,0,0,0.24)",
-      "touch-action:manipulation",
-    ].join(";"),
-  );
+  entry.className = "sl-capture-entry";
   entry.addEventListener("click", (event) => {
     event.preventDefault();
     event.stopPropagation();
-    const open = panel.style.display === "none";
-    panel.style.display = open ? "flex" : "none";
-    panel.hidden = !open;
+    panel.hidden = !panel.hidden;
   });
 
   doc.body.appendChild(panel);
   doc.body.appendChild(entry);
-  (globalThis as Record<string, unknown>).__SL_CAPTURE_ENTRY__ = {
+  (window as unknown as Record<string, unknown>).__SL_CAPTURE_ENTRY__ = {
     mounted: true,
     isMobile: Platform.isMobile,
     selector: `[${CAPTURE_ENTRY_ATTR}]`,
@@ -185,11 +124,11 @@ export function registerMobileEntry(app: App, run?: MobileCaptureRunner): void {
   if (typeof document === "undefined") {
     return;
   }
-  const doc = document;
+  const doc = activeDocument;
   const runner: MobileCaptureRunner =
     run ??
     ((kind) => {
-      (globalThis as Record<string, unknown>).__SL_CAPTURE_ENTRY_LAST__ = { kind, at: Date.now() };
+      (window as unknown as Record<string, unknown>).__SL_CAPTURE_ENTRY_LAST__ = { kind, at: Date.now() };
     });
   const workspace = (app as unknown as { workspace?: MobileWorkspace }).workspace;
   const mount = (): void => {

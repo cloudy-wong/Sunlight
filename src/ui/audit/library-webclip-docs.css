@@ -1,0 +1,142 @@
+/* Audit cleanup: static inline styles migrated from
+   src/features/library/library-view.ts, src/features/webclip/view.ts and
+   src/features/docs/slides-view.ts. All selectors are scoped under the existing
+   .sl-* view roots; the build appends src/ui/audit/*.css after src/styles.css
+   and src/ui/lilac/lilac.css. */
+
+/* ── 收藏库（library-view.ts） ───────────────────────────────────── */
+.sl-library.sl-library-shell {
+  display: flex;
+  flex-direction: column;
+  height: 100%;
+  overflow: hidden;
+  position: relative;
+}
+
+.sl-library-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  position: relative;
+}
+
+.sl-library-canvas {
+  position: relative;
+}
+
+.sl-library-layer {
+  left: 0;
+  position: absolute;
+  right: 0;
+  top: 0;
+}
+
+.sl-library .sl-library-mobile-host.is-hidden,
+.sl-library .sl-library-canvas.is-hidden,
+.sl-library .sl-filter-chip.is-hidden {
+  display: none;
+}
+
+.sl-library-layer > .sl-library-row.is-desktop.sl-library-row-virtual {
+  height: 44px;
+  position: absolute;
+  right: auto;
+}
+
+.sl-library-row.is-desktop.is-flagged {
+  color: var(--sl-ink-danger, #b42318);
+}
+
+/* ── 剪藏（webclip/view.ts） ─────────────────────────────────────── */
+.sl-clip-root {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-x: hidden;
+  width: 100%;
+}
+
+.sl-clip-root .sl-clip-header {
+  align-items: center;
+  box-sizing: border-box;
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--sl-gap-inline);
+  padding: var(--sl-gap-inline) 0;
+  width: 100%;
+}
+
+.sl-clip-root .sl-clip-template-label {
+  align-items: center;
+  display: flex;
+  gap: var(--sl-gap-stack);
+  min-width: 0;
+}
+
+.sl-clip-root .sl-clip-template {
+  box-sizing: border-box;
+  max-width: 100%;
+}
+
+.sl-clip-root .sl-clip-capture {
+  box-sizing: border-box;
+  touch-action: manipulation;
+}
+
+.sl-clip-root .sl-clip-list {
+  box-sizing: border-box;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+  width: 100%;
+}
+
+/* ── 幻灯片（docs/slides-view.ts） ───────────────────────────────── */
+.sl-slides.sl-slides-root {
+  height: 100%;
+  max-width: 100%;
+  min-width: 0;
+  overflow: hidden;
+  position: relative;
+}
+
+.sl-slides-stage {
+  flex: 1 1 auto;
+  height: auto;
+  max-width: 100%;
+  overflow-x: hidden;
+  overflow-y: auto;
+  position: relative;
+  scroll-snap-type: y mandatory;
+  touch-action: pan-y;
+}
+
+.sl-slides-track {
+  height: 0;
+  position: relative;
+  width: 100%;
+}
+
+.sl-slide.sl-slide-abs {
+  box-sizing: border-box;
+  left: 0;
+  overflow: hidden;
+  position: absolute;
+  right: 0;
+}
+
+.sl-slides-track .sl-slide-snap {
+  scroll-snap-align: start;
+  width: 100%;
+}
+
+.sl-slides-root .sl-slides-nav {
+  height: var(--sl-row-h-touch);
+  min-height: var(--sl-row-h-touch);
+  min-width: var(--sl-row-h-touch);
+  touch-action: manipulation;
+  width: var(--sl-row-h-touch);
+}
+
+.sl-slides-root .sl-slides-checklist {
+  min-height: var(--sl-row-h-touch);
+  min-width: var(--sl-row-h-touch);
+}

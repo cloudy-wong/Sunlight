@@ -39,7 +39,7 @@ export interface BudgetInput {
 }
 
 export interface BudgetVaultLike {
-  getAbstractFileByPath(path: string): unknown | null;
+  getAbstractFileByPath(path: string): unknown;
   create(path: string, data: string): Promise<unknown>;
   createFolder?(path: string): Promise<unknown>;
   /** 覆盖写通道之一：`vault.process(file, () => text)` 原子整篇写。 */

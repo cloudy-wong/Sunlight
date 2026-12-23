@@ -9,16 +9,18 @@
 export type QaWriter = (path: string, data: string) => void;
 
 declare global {
-  var __SUNLIGHT_QA_WRITE__: QaWriter | undefined;
+  interface Window {
+    __SUNLIGHT_QA_WRITE__?: QaWriter;
+  }
 }
 
 /** Install (or clear with `null`) the QA file writer. */
 export function installQaWriter(writer: QaWriter | null): void {
-  globalThis.__SUNLIGHT_QA_WRITE__ = writer ?? undefined;
+  window.__SUNLIGHT_QA_WRITE__ = writer ?? undefined;
 }
 
 /** Current writer, if a QA harness installed one. */
 export function qaWriter(): QaWriter | null {
-  const writer = globalThis.__SUNLIGHT_QA_WRITE__;
+  const writer = window.__SUNLIGHT_QA_WRITE__;
   return typeof writer === "function" ? writer : null;
 }

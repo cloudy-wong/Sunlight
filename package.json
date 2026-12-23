@@ -10,6 +10,7 @@
     "lint": "node scripts/lint.mjs"
   },
   "dependencies": {
+    "@codemirror/view": "^6.43.13",
     "pdf-lib": "^1.17.1"
   },
   "devDependencies": {

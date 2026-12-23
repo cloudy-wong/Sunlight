@@ -70,7 +70,7 @@ export const CLIENT_DEFAULTS: Readonly<ClientFields> = Object.freeze({
   cadence_days: CRM_DEFAULT_CADENCE_DAYS,
   channel: "",
   order_ids: [] as string[],
-  last_contact_source: "inferred" as LastContactSource,
+  last_contact_source: "inferred",
   ignored_sources: [] as string[],
 });
 
@@ -114,7 +114,7 @@ export function isClientField(key: string): key is ClientField {
 /* ------------------------------- 客户名 / 链接 ---------------- */
 
 /** 路径非法字符（C-01：`[[客户 A/B]]` 里的 `/` 合法，`\ : * ? " < > |` 与控制字符不合法）。 */
-const ILLEGAL_PATH_CHARS = /[\\:*?"<>|\u0000-\u001f]/;
+const ILLEGAL_PATH_CHARS = /[\\:*?"<>|\p{Cc}]/u;
 const MAX_CLIENT_NAME_LENGTH = 128;
 
 export interface ParsedClientLink {

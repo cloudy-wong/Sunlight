@@ -1,3 +1,4 @@
+import { stringifyUnknown } from "../../../core/util/stringify";
 /**
  * T25 · 状态/优先级枚举管理纯逻辑（增/删/改/调序/重置影响评估）。
  * 只操作 EnumCatalog 配置；任务原始值不进入本模块写路径。
@@ -138,7 +139,7 @@ export function countInUseValues(
     if (raw === undefined || raw === null) {
       continue;
     }
-    const text = String(raw).trim();
+    const text = stringifyUnknown(raw).trim();
     if (text === "") {
       continue;
     }

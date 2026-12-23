@@ -44,7 +44,7 @@ export interface LifeOsSaveFail {
 export type LifeOsSaveResult = LifeOsSaveOk | LifeOsSaveFail;
 
 export interface LifeOsVaultLike {
-  getAbstractFileByPath(path: string): unknown | null;
+  getAbstractFileByPath(path: string): unknown;
   process(file: never, fn: (data: string) => string): Promise<string>;
   create(path: string, data: string): Promise<unknown>;
 }

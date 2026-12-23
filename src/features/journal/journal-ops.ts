@@ -93,7 +93,7 @@ function yamlValue(value: unknown): string {
     if (value === "") {
       return '""';
     }
-    return /[:#\[\]{},"\n\r]|^\s|\s$/.test(value) ? JSON.stringify(value) : value;
+    return /[:#[\]{},"\n\r]|^\s|\s$/.test(value) ? JSON.stringify(value) : value;
   }
   if (typeof value === "number" || typeof value === "boolean") {
     return String(value);
