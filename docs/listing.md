@@ -2,7 +2,7 @@
 
 > Copy for the Obsidian community plugin directory. All text is English-only.
 > Character limits: short description 200, long description 1000, categories 3.
-> Drafted for `0.11.0`; keep in sync with `manifest.json`.
+> Drafted for `0.12.0`; keep in sync with `manifest.json`.
 
 ## Short description
 
@@ -71,4 +71,4 @@ The listing form expects 1200×800 (3:2) — crop or add 1–2 more views (board
 - [ ] Release workflow has `id-token: write` + `attestations: write` and `actions/attest-build-provenance@v2`.
 - [ ] Screenshots are 1200×800 (desktop) and 900×1600 (mobile), PNG/JPEG, under 5 MB.
 - [ ] Listing uses the copy above; categories: Tasks, Project management, Research; payment: Free.
-- [ ] Re-run “Check for new releases” after publishing the `0.11.0` release.
+- [ ] Re-run “Check for new releases” after publishing the `0.12.0` release.

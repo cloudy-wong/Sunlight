@@ -1,6 +1,6 @@
 {
   "name": "sunlight",
-  "version": "0.11.0",
+  "version": "0.12.0",
   "private": true,
   "description": "Sunlight Obsidian plugin build/test toolchain (established during sunlight-maker execution T00).",
   "scripts": {
