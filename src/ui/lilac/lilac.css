@@ -2671,3 +2671,29 @@ body[data-lilac-motion="reduced"] .vertical-tab-content:has(.sl-settings-group) 
     min-width: 44px;
   }
 }
+
+/* --------------------------------------------------------------------------
+ * 14. Final P2 polish: modal focus ring + icon-mode enum container
+ * -------------------------------------------------------------------------- */
+.modal.sl-lilac-modal :is(a, button, input, select, textarea, [tabindex]):focus-visible {
+  box-shadow: var(--lilac-focus-ring);
+  outline: none;
+}
+.workspace-leaf-content[data-type^="sunlight-"] .sl-task-table-cell.sl-col-status.sl-enum-symbol[data-symbol-mode="icon"],
+.workspace-leaf-content[data-type^="sunlight-"] .sl-task-table-cell.sl-col-priority.sl-enum-symbol[data-symbol-mode="icon"] {
+  background: var(--lilac-primary-soft);
+  border-radius: var(--lilac-radius-pill);
+  color: var(--lilac-color-primary);
+  justify-content: center;
+  min-height: 24px;
+  min-width: 28px;
+  padding: 0 6px;
+}
+.workspace-leaf-content[data-type^="sunlight-"] .sl-card-field-status .sl-enum-symbol[data-symbol-mode="icon"],
+.workspace-leaf-content[data-type^="sunlight-"] .sl-card-field-priority .sl-enum-symbol[data-symbol-mode="icon"] {
+  background: var(--lilac-primary-soft);
+  border-radius: var(--lilac-radius-pill);
+  color: var(--lilac-color-primary);
+  min-height: 24px;
+  padding: 0 8px;
+}
