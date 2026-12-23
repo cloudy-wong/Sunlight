@@ -505,7 +505,7 @@ body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
 .workspace-leaf-content[data-type^="sunlight-"] button[data-action="sort-apply"],
 .workspace-leaf-content[data-type^="sunlight-"] button[data-action="empty-clear-filters"],
 .vertical-tab-content:has(.sl-settings-group) button.mod-cta {
-  background: var(--lilac-gradient-primary);
+  background: var(--lilac-color-primary);
   border-color: transparent;
   box-shadow: 0 10px 20px -14px var(--lilac-color-primary);
   color: var(--lilac-color-on-primary);
@@ -2696,4 +2696,141 @@ body[data-lilac-motion="reduced"] .vertical-tab-content:has(.sl-settings-group) 
   color: var(--lilac-color-primary);
   min-height: 24px;
   padding: 0 8px;
+}
+
+
+/* --------------------------------------------------------------------------
+ * 15. Dark-mode bridge parity + unscoped Sunlight-in-host elements
+ *     (Bases leaf "bases" and Markdown query blocks are outside sunlight-* leaves)
+ * -------------------------------------------------------------------------- */
+body.theme-dark,
+body[data-lilac-theme="lavender"][data-lilac-resolved="dark"],
+body[data-lilac-theme="playful"][data-lilac-resolved="dark"],
+body[data-lilac-theme="saas-blue"][data-lilac-resolved="dark"] {
+  --sl-font-root: var(--lilac-text-md);
+  --sl-text-micro: var(--lilac-text-xs);
+  --sl-text-meta: var(--lilac-text-sm);
+  --sl-text-body: var(--lilac-text-md);
+  --sl-text-card: var(--lilac-text-md);
+  --sl-text-section: var(--lilac-text-lg);
+  --sl-text-page: var(--lilac-text-3xl);
+  --sl-text-display: var(--lilac-text-4xl);
+  --sl-font-xs: var(--lilac-text-xs);
+  --sl-font-sm: var(--lilac-text-sm);
+  --sl-font-md: var(--lilac-text-md);
+  --sl-font-lg: var(--lilac-text-lg);
+  --sl-font-xl: var(--lilac-text-3xl);
+  --sl-font-2xl: var(--lilac-text-4xl);
+  --sl-weight-regular: var(--lilac-weight-regular);
+  --sl-weight-medium: var(--lilac-weight-medium);
+  --sl-weight-strong: var(--lilac-weight-semibold);
+  --sl-weight-heavy: var(--lilac-weight-bold);
+  --sl-leading: var(--lilac-leading-normal);
+  --sl-leading-tight: var(--lilac-leading-snug);
+  --sl-leading-micro: var(--lilac-leading-snug);
+  --sl-tracking-tight: -0.01em;
+  --sl-control-h: 38px;
+  --sl-control-h-sm: 32px;
+  --sl-row-h: 44px;
+  --sl-radius-xs: var(--lilac-radius-xs);
+  --sl-radius-sm: var(--lilac-radius-sm);
+  --sl-radius-md: var(--lilac-radius-md);
+  --sl-radius-lg: var(--lilac-radius-lg);
+  --sl-radius-pill: var(--lilac-radius-pill);
+  --sl-shadow-1: var(--lilac-shadow-sm);
+  --sl-shadow-2: var(--lilac-shadow-md);
+  --sl-gap-card: var(--lilac-space-5);
+  --sl-gap-view: var(--lilac-space-5);
+  --sl-gap-section: var(--lilac-space-7);
+  --sl-pad-card-sm: var(--lilac-space-4);
+  --sl-pad-card: var(--lilac-space-5);
+  --sl-pad-panel: var(--lilac-space-6);
+  --sl-pad-panel-lg: var(--lilac-space-6);
+  --sl-pad-page: var(--lilac-space-6);
+  --sl-ink-1: var(--lilac-color-text);
+  --sl-ink-2: var(--lilac-color-text-muted);
+  --sl-ink-3: color-mix(in srgb, var(--lilac-color-text-muted) 76%, var(--lilac-color-surface));
+  --sl-ink-invert: var(--lilac-color-on-primary);
+  --sl-ink-accent: var(--lilac-color-primary);
+  --sl-ink-danger: var(--lilac-color-danger);
+  --sl-ink-warn: var(--lilac-color-warning);
+  --sl-ink-ok: var(--lilac-color-success);
+  --sl-fill-1: var(--lilac-color-background);
+  --sl-fill-2: var(--lilac-color-surface);
+  --sl-fill-3: var(--lilac-primary-soft);
+  --sl-line-1: color-mix(in srgb, var(--lilac-color-border-strong) 58%, var(--lilac-color-border));
+  --sl-line-2: var(--lilac-color-border);
+  --sl-color-text: var(--lilac-color-text);
+  --sl-color-muted: var(--lilac-color-text-muted);
+  --sl-color-danger: var(--lilac-color-danger);
+  --sl-color-warn: var(--lilac-color-warning);
+  --sl-color-surface: var(--lilac-color-surface);
+  --sl-color-surface-alt: var(--lilac-color-surface-alt);
+  --sl-accent: var(--lilac-color-primary);
+  --sl-accent-fill: var(--lilac-color-primary);
+  --sl-surface-1: var(--lilac-color-surface);
+  --sl-surface-2: var(--lilac-color-surface);
+  --sl-bg-1: var(--lilac-color-surface);
+  --sl-hover: var(--lilac-primary-softer);
+  --sl-focus: var(--lilac-focus-ring);
+  --sl-focus-ring: var(--lilac-focus-ring);
+  --sunlight-gap: var(--sl-space-4);
+  --sunlight-radius: var(--lilac-radius-sm);
+  --sunlight-row-height: 44px;
+  --sunlight-muted: var(--sl-ink-2);
+  --sunlight-border: var(--sl-line-2);
+}
+.sl-bases-toolbar .sl-bases-sort,
+.sl-query-live .sl-query-write {
+  background: var(--lilac-color-surface);
+  border: 1px solid var(--lilac-color-border-strong);
+  border-radius: var(--lilac-radius-pill);
+  box-shadow: var(--lilac-shadow-sm);
+  color: var(--lilac-color-text);
+  font-family: var(--lilac-font-sans);
+  font-size: var(--lilac-text-sm);
+  font-weight: var(--lilac-weight-semibold);
+  min-height: 34px;
+  padding: 0 14px;
+  transition: background-color var(--lilac-duration-fast) var(--lilac-ease-standard),
+    border-color var(--lilac-duration-fast) var(--lilac-ease-standard),
+    color var(--lilac-duration-fast) var(--lilac-ease-standard);
+}
+.sl-bases-toolbar .sl-bases-sort:hover,
+.sl-query-live .sl-query-write:hover {
+  background: var(--lilac-primary-softer);
+  border-color: var(--lilac-color-primary);
+  color: var(--lilac-color-primary);
+}
+.sl-bases-toolbar :is(input, select),
+.sl-query-live :is(input, select) {
+  background: var(--lilac-color-surface);
+  border: 1px solid var(--lilac-color-border-strong);
+  border-radius: var(--lilac-radius-control);
+  color: var(--lilac-color-text);
+  font-family: var(--lilac-font-sans);
+  min-height: 38px;
+  padding: 0 12px;
+}
+.sl-bases-toolbar :is(input, select):focus,
+.sl-query-live :is(input, select):focus {
+  border-color: var(--lilac-color-primary);
+  box-shadow: var(--lilac-focus-ring);
+  outline: none;
+}
+.sl-bases-table,
+.sl-bases-row {
+  border-color: var(--lilac-color-border);
+  border-radius: var(--lilac-radius-sm);
+}
+.sl-bases-row.sl-bases-head {
+  background: var(--lilac-color-surface-alt);
+  color: var(--lilac-color-text-muted);
+}
+.sl-query-live {
+  background: var(--lilac-color-surface);
+  border: var(--lilac-card-border);
+  border-radius: var(--lilac-radius-md);
+  color: var(--lilac-color-text);
+  font-family: var(--lilac-font-sans);
 }
